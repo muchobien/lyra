@@ -357,10 +357,12 @@ func init() {
 	if err := codeFormatter.WriteCSS(&dark, styles.Get("github-dark")); err != nil {
 		panic(err)
 	}
-	codeCSS = ":root[data-theme=light] {\n" + light.String() +
-		"}\n:root[data-theme=dark] {\n" + dark.String() +
-		"}\n@media (prefers-color-scheme: light) {\n:root:not([data-theme=dark]) {\n" + light.String() +
-		"}\n}\n@media (prefers-color-scheme: dark) {\n:root:not([data-theme=light]) {\n" + dark.String() + "}\n}\n"
+	codeCSS = ":root:has(> head > meta[name=\"color-scheme\"][content=\"light\"]) {\n" + light.String() +
+		"}\n:root:has(> head > meta[name=\"color-scheme\"][content=\"dark\"]) {\n" + dark.String() +
+		"}\n@media (prefers-color-scheme: light) {\n" +
+		":root:not(:has(> head > meta[name=\"color-scheme\"][content=\"dark\"])) {\n" + light.String() +
+		"}\n}\n@media (prefers-color-scheme: dark) {\n" +
+		":root:not(:has(> head > meta[name=\"color-scheme\"][content=\"light\"])) {\n" + dark.String() + "}\n}\n"
 	sum := sha256.Sum256([]byte(codeCSS))
 	codeCSSTag = `"` + hex.EncodeToString(sum[:8]) + `"`
 }
