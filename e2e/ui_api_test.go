@@ -135,7 +135,7 @@ func TestEmbeddedUI(test *testing.T) {
 	styles, _ := io.ReadAll(response.Body)
 	response.Body.Close()
 	tag := response.Header.Get("ETag")
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(styles), ":root[data-theme=dark]") || tag == "" {
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(styles), `[content="dark"]`) || tag == "" {
 		test.Fatalf("highlight theme styles: HTTP %d, ETag %q", response.StatusCode, tag)
 	}
 	if status, _ := call(test, http.MethodGet, srv.url+"/api/code.css", map[string]string{"Tailscale-User-Login": login, "If-None-Match": tag}, ""); status != http.StatusNotModified {
