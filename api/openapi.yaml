@@ -226,6 +226,34 @@ components:
         - markdown
         - binary
       type: object
+    BranchSync:
+      additionalProperties: false
+      properties:
+        branch:
+          type: string
+        local:
+          type: string
+        previous:
+          description: The Lyra branch's commit before the sync, when the sync moved it.
+          type: string
+        result:
+          enum:
+            - created
+            - unchanged
+            - fast-forwarded
+            - followed
+            - reset
+            - diverged
+            - gone
+          type: string
+        upstream:
+          type: string
+      required:
+        - branch
+        - result
+        - local
+        - upstream
+      type: object
     BranchView:
       additionalProperties: false
       properties:
@@ -603,6 +631,9 @@ components:
         name:
           description: owner/name
           type: string
+        upstream:
+          $ref: "#/components/schemas/SetUpstreamRequest"
+          description: "Import from GitHub: set this upstream and sync."
       required:
         - name
       type: object
@@ -1451,6 +1482,224 @@ components:
         - name
         - email
         - date
+      type: object
+    PromoteRequest:
+      additionalProperties: false
+      properties:
+        base:
+          description: The Lyra branch the work is on; defaults to the PR's base.
+          type: string
+        body:
+          description: The GitHub pull request's description; defaults to the pull request's.
+          type: string
+        branch:
+          description: A Lyra branch to promote instead of a pull request.
+          type: string
+        dry_run:
+          description: Return what would be pushed without pushing; needs only read access.
+          type: boolean
+        expect:
+          description: The source commit that was reviewed; required unless dry_run.
+          type: string
+        mode:
+          description: Defaults to rebase; branch pushes as is.
+          enum:
+            - rebase
+            - squash
+            - branch
+          type: string
+        pull:
+          description: "The Lyra pull request to promote: its head, onto its base."
+          format: int64
+          type: integer
+        ready:
+          description: Open the GitHub pull request ready for review instead of as a draft.
+          type: boolean
+        target:
+          description: The GitHub branch to push; defaults to lyra/<branch>.
+          type: string
+        title:
+          description: Defaults to the PR's title or the last subject.
+          type: string
+      type: object
+    PromotedCommit:
+      additionalProperties: false
+      properties:
+        promoted:
+          description: The commit pushed for it; empty when it changed nothing on GitHub's branch.
+          type: string
+        sha:
+          description: The Lyra commit.
+          type: string
+        subject:
+          type: string
+      required:
+        - sha
+        - subject
+        - promoted
+      type: object
+    Promotion:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        base:
+          description: The GitHub branch the GitHub pull request targets.
+          type: string
+        base_sha:
+          type: string
+        body:
+          type: string
+        commit_sha:
+          description: The commit pushed to GitHub.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        draft:
+          type: boolean
+        error:
+          type: string
+        github_pull:
+          format: int64
+          type: integer
+        github_url:
+          type: string
+        id:
+          format: int64
+          type: integer
+        mode:
+          description: rebase, squash or branch.
+          type: string
+        pull:
+          description: The Lyra pull request promoted; 0 for a branch.
+          format: int64
+          type: integer
+        repo:
+          type: string
+        source:
+          description: The Lyra branch promoted.
+          type: string
+        source_sha:
+          type: string
+        status:
+          description: preview, prepared, pushed, opened, merged, closed or failed.
+          type: string
+        target:
+          description: The GitHub branch pushed.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - repo
+        - pull
+        - source
+        - source_sha
+        - mode
+        - base
+        - base_sha
+        - commit_sha
+        - target
+        - title
+        - body
+        - draft
+        - status
+        - error
+        - github_pull
+        - github_url
+        - author
+        - created_at
+        - updated_at
+      type: object
+    PromotionResult:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        base:
+          description: The GitHub branch the GitHub pull request targets.
+          type: string
+        base_sha:
+          type: string
+        body:
+          type: string
+        commit_sha:
+          description: The commit pushed to GitHub.
+          type: string
+        commits:
+          items:
+            $ref: "#/components/schemas/PromotedCommit"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        draft:
+          type: boolean
+        error:
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        github_pull:
+          format: int64
+          type: integer
+        github_url:
+          type: string
+        id:
+          format: int64
+          type: integer
+        mode:
+          description: rebase, squash or branch.
+          type: string
+        pull:
+          description: The Lyra pull request promoted; 0 for a branch.
+          format: int64
+          type: integer
+        repo:
+          type: string
+        source:
+          description: The Lyra branch promoted.
+          type: string
+        source_sha:
+          type: string
+        status:
+          description: preview, prepared, pushed, opened, merged, closed or failed.
+          type: string
+        target:
+          description: The GitHub branch pushed.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - commits
+        - event_id
+        - id
+        - repo
+        - pull
+        - source
+        - source_sha
+        - mode
+        - base
+        - base_sha
+        - commit_sha
+        - target
+        - title
+        - body
+        - draft
+        - status
+        - error
+        - github_pull
+        - github_url
+        - author
+        - created_at
+        - updated_at
       type: object
     Pull:
       additionalProperties: false
@@ -2562,6 +2811,28 @@ components:
       required:
         - pattern
       type: object
+    SetUpstreamRequest:
+      additionalProperties: false
+      properties:
+        sync_interval:
+          description: Minutes between automatic syncs; 0 is off.
+          format: int64
+          minimum: 0
+          type: integer
+        token:
+          description: GitHub token for contents and pull requests; kept when omitted.
+          type: string
+        tracked:
+          description: Branches besides the default branch that sync updates.
+          items:
+            type: string
+          type: array
+        url:
+          description: The GitHub repository, such as https://github.com/acme/api.
+          type: string
+      required:
+        - url
+      type: object
     Signature:
       additionalProperties: false
       properties:
@@ -2578,6 +2849,31 @@ components:
           type: string
       required:
         - status
+      type: object
+    Signer:
+      additionalProperties: false
+      properties:
+        email:
+          description: The login's noreply address, which GitHub always counts as verified.
+          type: string
+        github_key_id:
+          description: The signing key's id on GitHub; 0 when Lyra couldn't add it.
+          format: int64
+          type: integer
+        login:
+          description: The token owner's GitHub login; empty when the token can't read it.
+          type: string
+        name:
+          type: string
+        public_key:
+          description: The key Lyra signs promoted commits with.
+          type: string
+      required:
+        - login
+        - name
+        - email
+        - public_key
+        - github_key_id
       type: object
     SigningKeyView:
       additionalProperties: false
@@ -2640,6 +2936,15 @@ components:
         - repo
         - name
         - path
+      type: object
+    SyncUpstreamRequest:
+      additionalProperties: false
+      properties:
+        reset:
+          description: Tracked branches to move to GitHub's commit even when diverged; admin.
+          items:
+            type: string
+          type: array
       type: object
     Tag:
       additionalProperties: false
@@ -2744,6 +3049,32 @@ components:
         - secret
         - token
       type: object
+    TrackedBranch:
+      additionalProperties: false
+      properties:
+        ahead:
+          description: Commits on the Lyra branch that the GitHub branch doesn't have.
+          format: int64
+          type: integer
+        behind:
+          description: Commits on the GitHub branch that the Lyra branch doesn't have.
+          format: int64
+          type: integer
+        branch:
+          type: string
+        local:
+          description: The Lyra branch's commit; empty when it doesn't exist.
+          type: string
+        upstream:
+          description: The GitHub branch's commit at the last sync; empty when it doesn't exist.
+          type: string
+      required:
+        - branch
+        - local
+        - upstream
+        - ahead
+        - behind
+      type: object
     TreeResponse:
       additionalProperties: false
       properties:
@@ -2773,6 +3104,129 @@ components:
         - entries
         - last
         - readme
+      type: object
+    UpstreamSync:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/BranchSync"
+          type: array
+        default_branch:
+          type: string
+        event_id:
+          format: int64
+          type: integer
+      required:
+        - default_branch
+        - branches
+        - event_id
+      type: object
+    UpstreamView:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/TrackedBranch"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        default_branch:
+          description: The upstream's default branch at the last sync.
+          type: string
+        repo:
+          type: string
+        signer:
+          $ref: "#/components/schemas/Signer"
+          description: The GitHub user promoted commits are committed and signed as.
+        sync_error:
+          type: string
+        sync_interval:
+          description: Minutes between automatic syncs; 0 syncs only on request.
+          format: int64
+          type: integer
+        synced_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        tracked:
+          description: Branches besides the default branch that sync keeps up to date.
+          items:
+            type: string
+          type: array
+        url:
+          type: string
+        user:
+          type: string
+      required:
+        - branches
+        - repo
+        - url
+        - default_branch
+        - tracked
+        - sync_interval
+        - synced_at
+        - sync_error
+        - user
+        - created_at
+        - signer
+      type: object
+    UpstreamWrite:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/TrackedBranch"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        default_branch:
+          description: The upstream's default branch at the last sync.
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        repo:
+          type: string
+        signer:
+          $ref: "#/components/schemas/Signer"
+          description: The GitHub user promoted commits are committed and signed as.
+        sync_error:
+          type: string
+        sync_interval:
+          description: Minutes between automatic syncs; 0 syncs only on request.
+          format: int64
+          type: integer
+        synced_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        tracked:
+          description: Branches besides the default branch that sync keeps up to date.
+          items:
+            type: string
+          type: array
+        url:
+          type: string
+        user:
+          type: string
+      required:
+        - branches
+        - event_id
+        - repo
+        - url
+        - default_branch
+        - tracked
+        - sync_interval
+        - synced_at
+        - sync_error
+        - user
+        - created_at
+        - signer
       type: object
     ValueRequest:
       additionalProperties: false
@@ -4385,6 +4839,151 @@ paths:
       summary: Delete a label
       tags:
         - Issues
+  /api/repos/{owner}/{repo}/promotions:
+    get:
+      description: "Scope: read."
+      operationId: listPromotions
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Promotion"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List promotions, newest first
+      tags:
+        - Promotions
+    post:
+      description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch."
+      operationId: promote
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Promote a pull request or branch to GitHub as a pull request
+      tags:
+        - Promotions
+  /api/repos/{owner}/{repo}/promotions/{number}:
+    get:
+      description: "Scope: read."
+      operationId: getPromotion
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Promotion"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Get a promotion
+      tags:
+        - Promotions
+  /api/repos/{owner}/{repo}/promotions/{number}/retry:
+    post:
+      description: "Scope: admin."
+      operationId: retryPromotion
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Push a failed promotion's commit and open its GitHub pull request again
+      tags:
+        - Promotions
   /api/repos/{owner}/{repo}/pulls:
     get:
       description: "Scope: read."
@@ -6024,6 +6623,140 @@ paths:
       summary: Browse repository files and rendered README
       tags:
         - Workspaces
+  /api/repos/{owner}/{repo}/upstream:
+    delete:
+      description: "Scope: admin. Branches, pull requests and promotions stay."
+      operationId: deleteUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedWithEvent"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Remove the upstream and the refs fetched from it
+      tags:
+        - Upstream
+    get:
+      description: "Scope: read. The token is never returned."
+      operationId: getUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamView"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: The GitHub repository this one syncs from, with its tracked branches
+      tags:
+        - Upstream
+    put:
+      description: "Scope: admin. Doesn't sync; call syncUpstream for that."
+      operationId: setUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUpstreamRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Set the GitHub repository this one syncs from
+      tags:
+        - Upstream
+  /api/repos/{owner}/{repo}/upstream/sync:
+    post:
+      description: "Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched."
+      operationId: syncUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncUpstreamRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamSync"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Fetch the upstream and move the tracked branches
+      tags:
+        - Upstream
   /api/repos/{owner}/{repo}/variables:
     get:
       description: "Scope: read."

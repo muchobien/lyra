@@ -21,6 +21,7 @@ import "@/styles/workspace.css";
 import "@/components/forms/FormDialog/styles.css";
 import "./styles.css";
 import { useConnect, type SettingsProps } from "./connect";
+import { UpstreamSettings } from "./Upstream";
 
 export function Settings({ scope }: SettingsProps) {
   const {
@@ -191,6 +192,8 @@ export function Settings({ scope }: SettingsProps) {
         )}
       </>
     );
+  } else if (area === "upstream") {
+    content = <UpstreamSettings owner={owner} repo={repo} admin={admin} canWrite={canWrite} />;
   } else if (area === "rules") {
     content = (
       <>

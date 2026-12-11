@@ -144,10 +144,26 @@ export interface RepoView {
   name: string;
 }
 
+export interface SetUpstreamRequest {
+  /**
+     * Minutes between automatic syncs; 0 is off.
+     * @minimum 0
+     */
+  sync_interval?: number;
+  /** GitHub token for contents and pull requests; kept when omitted. */
+  token?: string;
+  /** Branches besides the default branch that sync updates. */
+  tracked?: string[];
+  /** The GitHub repository, such as https://github.com/acme/api. */
+  url: string;
+}
+
 export interface CreateRepoRequest {
   description?: string;
   /** owner/name */
   name: string;
+  /** Import from GitHub: set this upstream and sync. */
+  upstream?: SetUpstreamRequest;
 }
 
 export interface DeletedName {
@@ -543,6 +559,111 @@ export interface LabelWrite {
   id: number;
   name: string;
   repo: string;
+}
+
+export interface Promotion {
+  author: Actor;
+  /** The GitHub branch the GitHub pull request targets. */
+  base: string;
+  base_sha: string;
+  body: string;
+  /** The commit pushed to GitHub. */
+  commit_sha: string;
+  created_at: string;
+  draft: boolean;
+  error: string;
+  github_pull: number;
+  github_url: string;
+  id: number;
+  /** rebase, squash or branch. */
+  mode: string;
+  /** The Lyra pull request promoted; 0 for a branch. */
+  pull: number;
+  repo: string;
+  /** The Lyra branch promoted. */
+  source: string;
+  source_sha: string;
+  /** preview, prepared, pushed, opened, merged, closed or failed. */
+  status: string;
+  /** The GitHub branch pushed. */
+  target: string;
+  title: string;
+  updated_at: string;
+}
+
+/**
+ * Defaults to rebase; branch pushes as is.
+ */
+export type PromoteRequestMode = typeof PromoteRequestMode[keyof typeof PromoteRequestMode];
+
+
+export const PromoteRequestMode = {
+  rebase: 'rebase',
+  squash: 'squash',
+  branch: 'branch',
+} as const;
+
+export interface PromoteRequest {
+  /** The Lyra branch the work is on; defaults to the PR's base. */
+  base?: string;
+  /** The GitHub pull request's description; defaults to the pull request's. */
+  body?: string;
+  /** A Lyra branch to promote instead of a pull request. */
+  branch?: string;
+  /** Return what would be pushed without pushing; needs only read access. */
+  dry_run?: boolean;
+  /** The source commit that was reviewed; required unless dry_run. */
+  expect?: string;
+  /** Defaults to rebase; branch pushes as is. */
+  mode?: PromoteRequestMode;
+  /** The Lyra pull request to promote: its head, onto its base. */
+  pull?: number;
+  /** Open the GitHub pull request ready for review instead of as a draft. */
+  ready?: boolean;
+  /** The GitHub branch to push; defaults to lyra/<branch>. */
+  target?: string;
+  /** Defaults to the PR's title or the last subject. */
+  title?: string;
+}
+
+export interface PromotedCommit {
+  /** The commit pushed for it; empty when it changed nothing on GitHub's branch. */
+  promoted: string;
+  /** The Lyra commit. */
+  sha: string;
+  subject: string;
+}
+
+export interface PromotionResult {
+  author: Actor;
+  /** The GitHub branch the GitHub pull request targets. */
+  base: string;
+  base_sha: string;
+  body: string;
+  /** The commit pushed to GitHub. */
+  commit_sha: string;
+  commits: PromotedCommit[];
+  created_at: string;
+  draft: boolean;
+  error: string;
+  event_id: number;
+  github_pull: number;
+  github_url: string;
+  id: number;
+  /** rebase, squash or branch. */
+  mode: string;
+  /** The Lyra pull request promoted; 0 for a branch. */
+  pull: number;
+  repo: string;
+  /** The Lyra branch promoted. */
+  source: string;
+  source_sha: string;
+  /** preview, prepared, pushed, opened, merged, closed or failed. */
+  status: string;
+  /** The GitHub branch pushed. */
+  target: string;
+  title: string;
+  updated_at: string;
 }
 
 export interface CreatePullRequest {
@@ -976,6 +1097,102 @@ export interface TreeResponse {
   readme: string;
   ref: string;
   sha: string;
+}
+
+export interface TrackedBranch {
+  /** Commits on the Lyra branch that the GitHub branch doesn't have. */
+  ahead: number;
+  /** Commits on the GitHub branch that the Lyra branch doesn't have. */
+  behind: number;
+  branch: string;
+  /** The Lyra branch's commit; empty when it doesn't exist. */
+  local: string;
+  /** The GitHub branch's commit at the last sync; empty when it doesn't exist. */
+  upstream: string;
+}
+
+export interface Signer {
+  /** The login's noreply address, which GitHub always counts as verified. */
+  email: string;
+  /** The signing key's id on GitHub; 0 when Lyra couldn't add it. */
+  github_key_id: number;
+  /** The token owner's GitHub login; empty when the token can't read it. */
+  login: string;
+  name: string;
+  /** The key Lyra signs promoted commits with. */
+  public_key: string;
+}
+
+export interface UpstreamView {
+  branches: TrackedBranch[];
+  created_at: string;
+  /** The upstream's default branch at the last sync. */
+  default_branch: string;
+  repo: string;
+  /** The GitHub user promoted commits are committed and signed as. */
+  signer: Signer;
+  sync_error: string;
+  /** Minutes between automatic syncs; 0 syncs only on request. */
+  sync_interval: number;
+  /** @nullable */
+  synced_at: string | null;
+  /** Branches besides the default branch that sync keeps up to date. */
+  tracked: string[];
+  url: string;
+  user: string;
+}
+
+export interface UpstreamWrite {
+  branches: TrackedBranch[];
+  created_at: string;
+  /** The upstream's default branch at the last sync. */
+  default_branch: string;
+  event_id: number;
+  repo: string;
+  /** The GitHub user promoted commits are committed and signed as. */
+  signer: Signer;
+  sync_error: string;
+  /** Minutes between automatic syncs; 0 syncs only on request. */
+  sync_interval: number;
+  /** @nullable */
+  synced_at: string | null;
+  /** Branches besides the default branch that sync keeps up to date. */
+  tracked: string[];
+  url: string;
+  user: string;
+}
+
+export interface SyncUpstreamRequest {
+  /** Tracked branches to move to GitHub's commit even when diverged; admin. */
+  reset?: string[];
+}
+
+export type BranchSyncResult = typeof BranchSyncResult[keyof typeof BranchSyncResult];
+
+
+export const BranchSyncResult = {
+  created: 'created',
+  unchanged: 'unchanged',
+  'fast-forwarded': 'fast-forwarded',
+  followed: 'followed',
+  reset: 'reset',
+  diverged: 'diverged',
+  gone: 'gone',
+} as const;
+
+export interface BranchSync {
+  branch: string;
+  local: string;
+  /** The Lyra branch's commit before the sync, when the sync moved it. */
+  previous?: string;
+  result: BranchSyncResult;
+  upstream: string;
+}
+
+export interface UpstreamSync {
+  branches: BranchSync[];
+  default_branch: string;
+  event_id: number;
 }
 
 export interface Variable {

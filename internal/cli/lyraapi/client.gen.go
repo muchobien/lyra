@@ -15,6 +15,39 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for BranchSyncResult.
+const (
+	Created       BranchSyncResult = "created"
+	Diverged      BranchSyncResult = "diverged"
+	FastForwarded BranchSyncResult = "fast-forwarded"
+	Followed      BranchSyncResult = "followed"
+	Gone          BranchSyncResult = "gone"
+	Reset         BranchSyncResult = "reset"
+	Unchanged     BranchSyncResult = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the BranchSyncResult enum.
+func (e BranchSyncResult) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Diverged:
+		return true
+	case FastForwarded:
+		return true
+	case Followed:
+		return true
+	case Gone:
+		return true
+	case Reset:
+		return true
+	case Unchanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommentRequestSide.
 const (
 	New CommentRequestSide = "new"
@@ -84,6 +117,27 @@ func (e MergeRequestMethod) Valid() bool {
 	case MergeRequestMethodFf:
 		return true
 	case MergeRequestMethodSquash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PromoteRequestMode.
+const (
+	PromoteRequestModeBranch PromoteRequestMode = "branch"
+	PromoteRequestModeRebase PromoteRequestMode = "rebase"
+	PromoteRequestModeSquash PromoteRequestMode = "squash"
+)
+
+// Valid indicates whether the value is a known member of the PromoteRequestMode enum.
+func (e PromoteRequestMode) Valid() bool {
+	switch e {
+	case PromoteRequestModeBranch:
+		return true
+	case PromoteRequestModeRebase:
+		return true
+	case PromoteRequestModeSquash:
 		return true
 	default:
 		return false
@@ -224,6 +278,20 @@ type BlobResponse struct {
 	Path     string `json:"path"`
 	Size     int64  `json:"size"`
 }
+
+// BranchSync defines model for BranchSync.
+type BranchSync struct {
+	Branch string `json:"branch"`
+	Local  string `json:"local"`
+
+	// Previous The Lyra branch's commit before the sync, when the sync moved it.
+	Previous *string          `json:"previous,omitempty"`
+	Result   BranchSyncResult `json:"result"`
+	Upstream string           `json:"upstream"`
+}
+
+// BranchSyncResult defines model for BranchSync.Result.
+type BranchSyncResult string
 
 // BranchView defines model for BranchView.
 type BranchView struct {
@@ -427,7 +495,8 @@ type CreateRepoRequest struct {
 	Description *string `json:"description,omitempty"`
 
 	// Name owner/name
-	Name string `json:"name"`
+	Name     string              `json:"name"`
+	Upstream *SetUpstreamRequest `json:"upstream,omitempty"`
 }
 
 // CreateTokenRequest defines model for CreateTokenRequest.
@@ -775,6 +844,130 @@ type Person struct {
 	Date  string `json:"date"`
 	Email string `json:"email"`
 	Name  string `json:"name"`
+}
+
+// PromoteRequest defines model for PromoteRequest.
+type PromoteRequest struct {
+	// Base The Lyra branch the work is on; defaults to the PR's base.
+	Base *string `json:"base,omitempty"`
+
+	// Body The GitHub pull request's description; defaults to the pull request's.
+	Body *string `json:"body,omitempty"`
+
+	// Branch A Lyra branch to promote instead of a pull request.
+	Branch *string `json:"branch,omitempty"`
+
+	// DryRun Return what would be pushed without pushing; needs only read access.
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Expect The source commit that was reviewed; required unless dry_run.
+	Expect *string `json:"expect,omitempty"`
+
+	// Mode Defaults to rebase; branch pushes as is.
+	Mode *PromoteRequestMode `json:"mode,omitempty"`
+
+	// Pull The Lyra pull request to promote: its head, onto its base.
+	Pull *int64 `json:"pull,omitempty"`
+
+	// Ready Open the GitHub pull request ready for review instead of as a draft.
+	Ready *bool `json:"ready,omitempty"`
+
+	// Target The GitHub branch to push; defaults to lyra/<branch>.
+	Target *string `json:"target,omitempty"`
+
+	// Title Defaults to the PR's title or the last subject.
+	Title *string `json:"title,omitempty"`
+}
+
+// PromoteRequestMode Defaults to rebase; branch pushes as is.
+type PromoteRequestMode string
+
+// PromotedCommit defines model for PromotedCommit.
+type PromotedCommit struct {
+	// Promoted The commit pushed for it; empty when it changed nothing on GitHub's branch.
+	Promoted string `json:"promoted"`
+
+	// Sha The Lyra commit.
+	Sha     string `json:"sha"`
+	Subject string `json:"subject"`
+}
+
+// Promotion defines model for Promotion.
+type Promotion struct {
+	Author Actor `json:"author"`
+
+	// Base The GitHub branch the GitHub pull request targets.
+	Base    string `json:"base"`
+	BaseSha string `json:"base_sha"`
+	Body    string `json:"body"`
+
+	// CommitSha The commit pushed to GitHub.
+	CommitSha  string    `json:"commit_sha"`
+	CreatedAt  time.Time `json:"created_at"`
+	Draft      bool      `json:"draft"`
+	Error      string    `json:"error"`
+	GithubPull int64     `json:"github_pull"`
+	GithubUrl  string    `json:"github_url"`
+	Id         int64     `json:"id"`
+
+	// Mode rebase, squash or branch.
+	Mode string `json:"mode"`
+
+	// Pull The Lyra pull request promoted; 0 for a branch.
+	Pull int64  `json:"pull"`
+	Repo string `json:"repo"`
+
+	// Source The Lyra branch promoted.
+	Source    string `json:"source"`
+	SourceSha string `json:"source_sha"`
+
+	// Status preview, prepared, pushed, opened, merged, closed or failed.
+	Status string `json:"status"`
+
+	// Target The GitHub branch pushed.
+	Target    string    `json:"target"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// PromotionResult defines model for PromotionResult.
+type PromotionResult struct {
+	Author Actor `json:"author"`
+
+	// Base The GitHub branch the GitHub pull request targets.
+	Base    string `json:"base"`
+	BaseSha string `json:"base_sha"`
+	Body    string `json:"body"`
+
+	// CommitSha The commit pushed to GitHub.
+	CommitSha  string           `json:"commit_sha"`
+	Commits    []PromotedCommit `json:"commits"`
+	CreatedAt  time.Time        `json:"created_at"`
+	Draft      bool             `json:"draft"`
+	Error      string           `json:"error"`
+	EventId    int64            `json:"event_id"`
+	GithubPull int64            `json:"github_pull"`
+	GithubUrl  string           `json:"github_url"`
+	Id         int64            `json:"id"`
+
+	// Mode rebase, squash or branch.
+	Mode string `json:"mode"`
+
+	// Pull The Lyra pull request promoted; 0 for a branch.
+	Pull int64  `json:"pull"`
+	Repo string `json:"repo"`
+
+	// Source The Lyra branch promoted.
+	Source    string `json:"source"`
+	SourceSha string `json:"source_sha"`
+
+	// Status preview, prepared, pushed, opened, merged, closed or failed.
+	Status string `json:"status"`
+
+	// Target The GitHub branch pushed.
+	Target    string    `json:"target"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Pull defines model for Pull.
@@ -1194,6 +1387,21 @@ type SetRuleRequest struct {
 // SetRuleRequestMergeMethods defines model for SetRuleRequest.MergeMethods.
 type SetRuleRequestMergeMethods string
 
+// SetUpstreamRequest defines model for SetUpstreamRequest.
+type SetUpstreamRequest struct {
+	// SyncInterval Minutes between automatic syncs; 0 is off.
+	SyncInterval *int64 `json:"sync_interval,omitempty"`
+
+	// Token GitHub token for contents and pull requests; kept when omitted.
+	Token *string `json:"token,omitempty"`
+
+	// Tracked Branches besides the default branch that sync updates.
+	Tracked *[]string `json:"tracked,omitempty"`
+
+	// Url The GitHub repository, such as https://github.com/acme/api.
+	Url string `json:"url"`
+}
+
 // Signature defines model for Signature.
 type Signature struct {
 	Fingerprint *string `json:"fingerprint,omitempty"`
@@ -1201,6 +1409,22 @@ type Signature struct {
 	KeyId       *int64  `json:"key_id,omitempty"`
 	KeyUser     *string `json:"key_user,omitempty"`
 	Status      string  `json:"status"`
+}
+
+// Signer defines model for Signer.
+type Signer struct {
+	// Email The login's noreply address, which GitHub always counts as verified.
+	Email string `json:"email"`
+
+	// GithubKeyId The signing key's id on GitHub; 0 when Lyra couldn't add it.
+	GithubKeyId int64 `json:"github_key_id"`
+
+	// Login The token owner's GitHub login; empty when the token can't read it.
+	Login string `json:"login"`
+	Name  string `json:"name"`
+
+	// PublicKey The key Lyra signs promoted commits with.
+	PublicKey string `json:"public_key"`
 }
 
 // SigningKeyView defines model for SigningKeyView.
@@ -1230,6 +1454,12 @@ type StoredObject struct {
 	Repo   string  `json:"repo"`
 	Sha256 *string `json:"sha256,omitempty"`
 	Size   *int64  `json:"size,omitempty"`
+}
+
+// SyncUpstreamRequest defines model for SyncUpstreamRequest.
+type SyncUpstreamRequest struct {
+	// Reset Tracked branches to move to GitHub's commit even when diverged; admin.
+	Reset *[]string `json:"reset,omitempty"`
 }
 
 // Tag defines model for Tag.
@@ -1272,6 +1502,22 @@ type TokenCreated struct {
 	Token  Token  `json:"token"`
 }
 
+// TrackedBranch defines model for TrackedBranch.
+type TrackedBranch struct {
+	// Ahead Commits on the Lyra branch that the GitHub branch doesn't have.
+	Ahead int64 `json:"ahead"`
+
+	// Behind Commits on the GitHub branch that the Lyra branch doesn't have.
+	Behind int64  `json:"behind"`
+	Branch string `json:"branch"`
+
+	// Local The Lyra branch's commit; empty when it doesn't exist.
+	Local string `json:"local"`
+
+	// Upstream The GitHub branch's commit at the last sync; empty when it doesn't exist.
+	Upstream string `json:"upstream"`
+}
+
 // TreeResponse defines model for TreeResponse.
 type TreeResponse struct {
 	Empty   bool    `json:"empty"`
@@ -1281,6 +1527,56 @@ type TreeResponse struct {
 	Readme  string  `json:"readme"`
 	Ref     string  `json:"ref"`
 	Sha     string  `json:"sha"`
+}
+
+// UpstreamSync defines model for UpstreamSync.
+type UpstreamSync struct {
+	Branches      []BranchSync `json:"branches"`
+	DefaultBranch string       `json:"default_branch"`
+	EventId       int64        `json:"event_id"`
+}
+
+// UpstreamView defines model for UpstreamView.
+type UpstreamView struct {
+	Branches  []TrackedBranch `json:"branches"`
+	CreatedAt time.Time       `json:"created_at"`
+
+	// DefaultBranch The upstream's default branch at the last sync.
+	DefaultBranch string `json:"default_branch"`
+	Repo          string `json:"repo"`
+	Signer        Signer `json:"signer"`
+	SyncError     string `json:"sync_error"`
+
+	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.
+	SyncInterval int64      `json:"sync_interval"`
+	SyncedAt     *time.Time `json:"synced_at"`
+
+	// Tracked Branches besides the default branch that sync keeps up to date.
+	Tracked []string `json:"tracked"`
+	Url     string   `json:"url"`
+	User    string   `json:"user"`
+}
+
+// UpstreamWrite defines model for UpstreamWrite.
+type UpstreamWrite struct {
+	Branches  []TrackedBranch `json:"branches"`
+	CreatedAt time.Time       `json:"created_at"`
+
+	// DefaultBranch The upstream's default branch at the last sync.
+	DefaultBranch string `json:"default_branch"`
+	EventId       int64  `json:"event_id"`
+	Repo          string `json:"repo"`
+	Signer        Signer `json:"signer"`
+	SyncError     string `json:"sync_error"`
+
+	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.
+	SyncInterval int64      `json:"sync_interval"`
+	SyncedAt     *time.Time `json:"synced_at"`
+
+	// Tracked Branches besides the default branch that sync keeps up to date.
+	Tracked []string `json:"tracked"`
+	Url     string   `json:"url"`
+	User    string   `json:"user"`
 }
 
 // ValueRequest defines model for ValueRequest.
@@ -1578,6 +1874,9 @@ type CommentIssueJSONRequestBody = CommentRequest
 // CreateLabelJSONRequestBody defines body for CreateLabel for application/json ContentType.
 type CreateLabelJSONRequestBody = CreateLabelRequest
 
+// PromoteJSONRequestBody defines body for Promote for application/json ContentType.
+type PromoteJSONRequestBody = PromoteRequest
+
 // CreatePullJSONRequestBody defines body for CreatePull for application/json ContentType.
 type CreatePullJSONRequestBody = CreatePullRequest
 
@@ -1604,6 +1903,12 @@ type SetRuleJSONRequestBody = SetRuleRequest
 
 // SetSecretJSONRequestBody defines body for SetSecret for application/json ContentType.
 type SetSecretJSONRequestBody = ValueRequest
+
+// SetUpstreamJSONRequestBody defines body for SetUpstream for application/json ContentType.
+type SetUpstreamJSONRequestBody = SetUpstreamRequest
+
+// SyncUpstreamJSONRequestBody defines body for SyncUpstream for application/json ContentType.
+type SyncUpstreamJSONRequestBody = SyncUpstreamRequest
 
 // SetVariableJSONRequestBody defines body for SetVariable for application/json ContentType.
 type SetVariableJSONRequestBody = ValueRequest
@@ -2096,6 +2401,45 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/repos/{owner}/{repo}/labels/{label} (the `DeleteLabel` operationId).
 	DeleteLabel(ctx context.Context, owner string, repo string, label string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPromotions List promotions, newest first
+	//
+	// Scope: read.
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/promotions (the `ListPromotions` operationId).
+	ListPromotions(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PromoteWithBody Promote a pull request or branch to GitHub as a pull request
+	//
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+	PromoteWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// Promote Promote a pull request or branch to GitHub as a pull request
+	//
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+	Promote(ctx context.Context, owner string, repo string, body PromoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPromotion Get a promotion
+	//
+	// Scope: read.
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/promotions/{number} (the `GetPromotion` operationId).
+	GetPromotion(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryPromotion Push a failed promotion's commit and open its GitHub pull request again
+	//
+	// Scope: admin.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions/{number}/retry (the `RetryPromotion` operationId).
+	RetryPromotion(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListPulls List pull requests
 	//
 	// Scope: read.
@@ -2469,6 +2813,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 	GetRepositoryTree(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUpstream Remove the upstream and the refs fetched from it
+	//
+	// Scope: admin. Branches, pull requests and promotions stay.
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+	DeleteUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpstream The GitHub repository this one syncs from, with its tracked branches
+	//
+	// Scope: read. The token is never returned.
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+	GetUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpstreamWithBody Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpstream Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstream(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncUpstreamWithBody Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncUpstream Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstream(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListVariables List variables
 	//
@@ -3581,6 +3975,95 @@ func (c *Client) DeleteLabel(ctx context.Context, owner string, repo string, lab
 	return c.Client.Do(req)
 }
 
+// ListPromotions List promotions, newest first
+//
+// Scope: read.
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/promotions (the `ListPromotions` operationId).
+func (c *Client) ListPromotions(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPromotionsRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PromoteWithBody Promote a pull request or branch to GitHub as a pull request
+//
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+func (c *Client) PromoteWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// Promote Promote a pull request or branch to GitHub as a pull request
+//
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+func (c *Client) Promote(ctx context.Context, owner string, repo string, body PromoteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteRequest(c.Server, owner, repo, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPromotion Get a promotion
+//
+// Scope: read.
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/promotions/{number} (the `GetPromotion` operationId).
+func (c *Client) GetPromotion(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPromotionRequest(c.Server, owner, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryPromotion Push a failed promotion's commit and open its GitHub pull request again
+//
+// Scope: admin.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions/{number}/retry (the `RetryPromotion` operationId).
+func (c *Client) RetryPromotion(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryPromotionRequest(c.Server, owner, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListPulls List pull requests
 //
 // Scope: read.
@@ -4425,6 +4908,116 @@ func (c *Client) ListTags(ctx context.Context, owner string, repo string, reqEdi
 // Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 func (c *Client) GetRepositoryTree(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRepositoryTreeRequest(c.Server, owner, repo, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteUpstream Remove the upstream and the refs fetched from it
+//
+// Scope: admin. Branches, pull requests and promotions stay.
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+func (c *Client) DeleteUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUpstreamRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpstream The GitHub repository this one syncs from, with its tracked branches
+//
+// Scope: read. The token is never returned.
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+func (c *Client) GetUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpstreamRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpstreamWithBody Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *Client) SetUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpstreamRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpstream Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *Client) SetUpstream(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpstreamRequest(c.Server, owner, repo, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncUpstreamWithBody Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *Client) SyncUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncUpstreamRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncUpstream Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *Client) SyncUpstream(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncUpstreamRequest(c.Server, owner, repo, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7096,6 +7689,197 @@ func NewDeleteLabelRequest(server string, owner string, repo string, label strin
 	return req, nil
 }
 
+// NewListPromotionsRequest constructs an http.Request for the ListPromotions method
+func NewListPromotionsRequest(server string, owner string, repo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/promotions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPromoteRequest calls the generic Promote builder with application/json body
+func NewPromoteRequest(server string, owner string, repo string, body PromoteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPromoteRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewPromoteRequestWithBody constructs an http.Request for the Promote method, with any body, and a specified content type
+func NewPromoteRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/promotions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPromotionRequest constructs an http.Request for the GetPromotion method
+func NewGetPromotionRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/promotions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryPromotionRequest constructs an http.Request for the RetryPromotion method
+func NewRetryPromotionRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/promotions/" + pathParam2 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPullsRequest constructs an http.Request for the ListPulls method
 func NewListPullsRequest(server string, owner string, repo string, params *ListPullsParams) (*http.Request, error) {
 	var err error
@@ -9423,6 +10207,196 @@ func NewGetRepositoryTreeRequest(server string, owner string, repo string, param
 	return req, nil
 }
 
+// NewDeleteUpstreamRequest constructs an http.Request for the DeleteUpstream method
+func NewDeleteUpstreamRequest(server string, owner string, repo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpstreamRequest constructs an http.Request for the GetUpstream method
+func NewGetUpstreamRequest(server string, owner string, repo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetUpstreamRequest calls the generic SetUpstream builder with application/json body
+func NewSetUpstreamRequest(server string, owner string, repo string, body SetUpstreamJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetUpstreamRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewSetUpstreamRequestWithBody constructs an http.Request for the SetUpstream method, with any body, and a specified content type
+func NewSetUpstreamRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncUpstreamRequest calls the generic SyncUpstream builder with application/json body
+func NewSyncUpstreamRequest(server string, owner string, repo string, body SyncUpstreamJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSyncUpstreamRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewSyncUpstreamRequestWithBody constructs an http.Request for the SyncUpstream method, with any body, and a specified content type
+func NewSyncUpstreamRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream/sync"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListVariablesRequest constructs an http.Request for the ListVariables method
 func NewListVariablesRequest(server string, owner string, repo string) (*http.Request, error) {
 	var err error
@@ -10755,6 +11729,51 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/repos/{owner}/{repo}/labels/{label} (the `DeleteLabel` operationId).
 	DeleteLabelWithResponse(ctx context.Context, owner string, repo string, label string, reqEditors ...RequestEditorFn) (*DeleteLabelResponse, error)
 
+	// ListPromotionsWithResponse List promotions, newest first
+	//
+	// Scope: read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/promotions (the `ListPromotions` operationId).
+	ListPromotionsWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*ListPromotionsResponse, error)
+
+	// PromoteWithBodyWithResponse Promote a pull request or branch to GitHub as a pull request
+	//
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+	PromoteWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteResponse, error)
+
+	// PromoteWithResponse Promote a pull request or branch to GitHub as a pull request
+	//
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+	PromoteWithResponse(ctx context.Context, owner string, repo string, body PromoteJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteResponse, error)
+
+	// GetPromotionWithResponse Get a promotion
+	//
+	// Scope: read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/promotions/{number} (the `GetPromotion` operationId).
+	GetPromotionWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetPromotionResponse, error)
+
+	// RetryPromotionWithResponse Push a failed promotion's commit and open its GitHub pull request again
+	//
+	// Scope: admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/promotions/{number}/retry (the `RetryPromotion` operationId).
+	RetryPromotionWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*RetryPromotionResponse, error)
+
 	// ListPullsWithResponse List pull requests
 	//
 	// Scope: read.
@@ -11186,6 +12205,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 	GetRepositoryTreeWithResponse(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*GetRepositoryTreeResponse, error)
+
+	// DeleteUpstreamWithResponse Remove the upstream and the refs fetched from it
+	//
+	// Scope: admin. Branches, pull requests and promotions stay.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+	DeleteUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*DeleteUpstreamResponse, error)
+
+	// GetUpstreamWithResponse The GitHub repository this one syncs from, with its tracked branches
+	//
+	// Scope: read. The token is never returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+	GetUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*GetUpstreamResponse, error)
+
+	// SetUpstreamWithBodyWithResponse Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error)
+
+	// SetUpstreamWithResponse Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithResponse(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error)
+
+	// SyncUpstreamWithBodyWithResponse Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error)
+
+	// SyncUpstreamWithResponse Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithResponse(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error)
 
 	// ListVariablesWithResponse List variables
 	//
@@ -13447,6 +14520,198 @@ func (r DeleteLabelResponse) ContentType() string {
 	return ""
 }
 
+type ListPromotionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Promotion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPromotionsResponse) GetJSON200() *[]Promotion {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPromotionsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPromotionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPromotionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPromotionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPromotionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PromoteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PromotionResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PromoteResponse) GetJSON200() *PromotionResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PromoteResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PromoteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PromoteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PromoteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PromoteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPromotionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Promotion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPromotionResponse) GetJSON200() *Promotion {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPromotionResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPromotionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPromotionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPromotionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPromotionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryPromotionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PromotionResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RetryPromotionResponse) GetJSON200() *PromotionResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryPromotionResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryPromotionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryPromotionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryPromotionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryPromotionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPullsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15293,6 +16558,198 @@ func (r GetRepositoryTreeResponse) ContentType() string {
 	return ""
 }
 
+type DeleteUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedWithEvent
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteUpstreamResponse) GetJSON200() *DeletedWithEvent {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamView
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpstreamResponse) GetJSON200() *UpstreamView {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetUpstreamResponse) GetJSON200() *UpstreamWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamSync
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncUpstreamResponse) GetJSON200() *UpstreamSync {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SyncUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVariablesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16950,6 +18407,81 @@ func (c *ClientWithResponses) DeleteLabelWithResponse(ctx context.Context, owner
 	return ParseDeleteLabelResponse(rsp)
 }
 
+// ListPromotionsWithResponse List promotions, newest first
+//
+// Scope: read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/promotions (the `ListPromotions` operationId).
+func (c *ClientWithResponses) ListPromotionsWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*ListPromotionsResponse, error) {
+	rsp, err := c.ListPromotions(ctx, owner, repo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPromotionsResponse(rsp)
+}
+
+// PromoteWithBodyWithResponse Promote a pull request or branch to GitHub as a pull request
+//
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+func (c *ClientWithResponses) PromoteWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteResponse, error) {
+	rsp, err := c.PromoteWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePromoteResponse(rsp)
+}
+
+// PromoteWithResponse Promote a pull request or branch to GitHub as a pull request
+//
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions (the `Promote` operationId).
+func (c *ClientWithResponses) PromoteWithResponse(ctx context.Context, owner string, repo string, body PromoteJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteResponse, error) {
+	rsp, err := c.Promote(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePromoteResponse(rsp)
+}
+
+// GetPromotionWithResponse Get a promotion
+//
+// Scope: read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/promotions/{number} (the `GetPromotion` operationId).
+func (c *ClientWithResponses) GetPromotionWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetPromotionResponse, error) {
+	rsp, err := c.GetPromotion(ctx, owner, repo, number, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPromotionResponse(rsp)
+}
+
+// RetryPromotionWithResponse Push a failed promotion's commit and open its GitHub pull request again
+//
+// Scope: admin.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/promotions/{number}/retry (the `RetryPromotion` operationId).
+func (c *ClientWithResponses) RetryPromotionWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*RetryPromotionResponse, error) {
+	rsp, err := c.RetryPromotion(ctx, owner, repo, number, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryPromotionResponse(rsp)
+}
+
 // ListPullsWithResponse List pull requests
 //
 // Scope: read.
@@ -17668,6 +19200,96 @@ func (c *ClientWithResponses) GetRepositoryTreeWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetRepositoryTreeResponse(rsp)
+}
+
+// DeleteUpstreamWithResponse Remove the upstream and the refs fetched from it
+//
+// Scope: admin. Branches, pull requests and promotions stay.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+func (c *ClientWithResponses) DeleteUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*DeleteUpstreamResponse, error) {
+	rsp, err := c.DeleteUpstream(ctx, owner, repo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUpstreamResponse(rsp)
+}
+
+// GetUpstreamWithResponse The GitHub repository this one syncs from, with its tracked branches
+//
+// Scope: read. The token is never returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+func (c *ClientWithResponses) GetUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*GetUpstreamResponse, error) {
+	rsp, err := c.GetUpstream(ctx, owner, repo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpstreamResponse(rsp)
+}
+
+// SetUpstreamWithBodyWithResponse Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *ClientWithResponses) SetUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error) {
+	rsp, err := c.SetUpstreamWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpstreamResponse(rsp)
+}
+
+// SetUpstreamWithResponse Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *ClientWithResponses) SetUpstreamWithResponse(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error) {
+	rsp, err := c.SetUpstream(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpstreamResponse(rsp)
+}
+
+// SyncUpstreamWithBodyWithResponse Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *ClientWithResponses) SyncUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error) {
+	rsp, err := c.SyncUpstreamWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncUpstreamResponse(rsp)
+}
+
+// SyncUpstreamWithResponse Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *ClientWithResponses) SyncUpstreamWithResponse(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error) {
+	rsp, err := c.SyncUpstream(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncUpstreamResponse(rsp)
 }
 
 // ListVariablesWithResponse List variables
@@ -19434,6 +21056,138 @@ func ParseDeleteLabelResponse(rsp *http.Response) (*DeleteLabelResponse, error) 
 	return response, nil
 }
 
+// ParseListPromotionsResponse parses an HTTP response from a ListPromotionsWithResponse call
+func ParseListPromotionsResponse(rsp *http.Response) (*ListPromotionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPromotionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Promotion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePromoteResponse parses an HTTP response from a PromoteWithResponse call
+func ParsePromoteResponse(rsp *http.Response) (*PromoteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PromoteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PromotionResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPromotionResponse parses an HTTP response from a GetPromotionWithResponse call
+func ParseGetPromotionResponse(rsp *http.Response) (*GetPromotionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPromotionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Promotion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryPromotionResponse parses an HTTP response from a RetryPromotionWithResponse call
+func ParseRetryPromotionResponse(rsp *http.Response) (*RetryPromotionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryPromotionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PromotionResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListPullsResponse parses an HTTP response from a ListPullsWithResponse call
 func ParseListPullsResponse(rsp *http.Response) (*ListPullsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20702,6 +22456,138 @@ func ParseGetRepositoryTreeResponse(rsp *http.Response) (*GetRepositoryTreeRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TreeResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUpstreamResponse parses an HTTP response from a DeleteUpstreamWithResponse call
+func ParseDeleteUpstreamResponse(rsp *http.Response) (*DeleteUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedWithEvent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpstreamResponse parses an HTTP response from a GetUpstreamWithResponse call
+func ParseGetUpstreamResponse(rsp *http.Response) (*GetUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetUpstreamResponse parses an HTTP response from a SetUpstreamWithResponse call
+func ParseSetUpstreamResponse(rsp *http.Response) (*SetUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncUpstreamResponse parses an HTTP response from a SyncUpstreamWithResponse call
+func ParseSyncUpstreamResponse(rsp *http.Response) (*SyncUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamSync
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

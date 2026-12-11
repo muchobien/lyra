@@ -219,6 +219,33 @@ func (s *Store) SetPullConflicts(
 	})
 }
 
+type pullRetargetedEvent struct {
+	After  string `json:"after"`
+	Before string `json:"before"`
+	Number int64  `json:"number"`
+}
+
+func (s *Store) SetPullBase(ctx context.Context, repo string, number int64, actor Actor, base string) error {
+	return s.inTx(ctx, func(q *queries.Queries) error {
+		row, err := getPull(ctx, q, repo, number)
+		if err != nil {
+			return err
+		}
+		if err := q.SetPullBase(ctx, queries.SetPullBaseParams{Base: base, ItemID: row.Item.ID}); err != nil {
+			return err
+		}
+		if err := q.TouchItem(ctx, queries.TouchItemParams{UpdatedAt: now(), ID: row.Item.ID}); err != nil {
+			return err
+		}
+		_, err = addEvent(ctx, q, "pr.retargeted", repo, number, actor, pullRetargetedEvent{
+			After:  base,
+			Before: row.Pull.Base,
+			Number: number,
+		})
+		return err
+	})
+}
+
 func (s *Store) MarkPullMerged(
 	ctx context.Context,
 	repo string,

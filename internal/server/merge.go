@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hiddeco/sshsig"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/store"
@@ -160,7 +161,13 @@ func (s *Server) planMerge(ctx context.Context, repo string, pull store.Pull) (m
 	}
 	policy := policyFor(rules, pull.Base)
 	plan.Methods = policy.methods
-	plan.Blocked, err = s.planBlocks(ctx, repo, pull, plan, policy)
+	if plan.Blocked, err = s.planBlocks(ctx, repo, pull, plan, policy); err != nil {
+		return plan, err
+	}
+	synced, err := syncedBranches(ctx, s.store, repo)
+	if slices.Contains(synced, pull.Base) {
+		plan.Blocked = append(plan.Blocked, pull.Base+" is synced from GitHub; promote the pull request instead")
+	}
 	return plan, err
 }
 
@@ -260,7 +267,20 @@ func (s *Server) squashCommit(
 	headers := "tree " + plan.tree + "\nparent " + plan.BaseSHA +
 		"\nauthor " + gitIdentity(author.Name, author.Email, now) +
 		"\ncommitter " + gitIdentity("Lyra", "lyra@"+host, now) + "\n"
-	signature, err := sshsig.Sign(strings.NewReader(headers+"\n"+text), s.signer, sshsig.HashSHA512, "git")
+	return s.writeSignedCommit(ctx, dir, headers, text)
+}
+
+func (s *Server) writeSignedCommit(ctx context.Context, dir, headers, text string) (string, error) {
+	return s.writeCommitSignedBy(ctx, dir, s.signer, headers, text)
+}
+
+func (s *Server) writeCommitSignedBy(
+	ctx context.Context,
+	dir string,
+	signer ssh.Signer,
+	headers, text string,
+) (string, error) {
+	signature, err := sshsig.Sign(strings.NewReader(headers+"\n"+text), signer, sshsig.HashSHA512, "git")
 	if err != nil {
 		return "", err
 	}

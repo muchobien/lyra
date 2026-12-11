@@ -153,6 +153,9 @@ UPDATE pulls SET head_sha = ?, base_sha = ? WHERE item_id = ?;
 -- name: SetPullConflicted :exec
 UPDATE pulls SET conflicted = ? WHERE item_id = ?;
 
+-- name: SetPullBase :exec
+UPDATE pulls SET base = ? WHERE item_id = ?;
+
 -- name: MergePull :exec
 UPDATE pulls SET merge_sha = ?, base_sha = ?, merged_at = ? WHERE item_id = ?;
 
@@ -482,3 +485,52 @@ SELECT status, COUNT(*) AS count FROM jobs GROUP BY status;
 
 -- name: CountRepos :one
 SELECT COUNT(*) FROM repos;
+
+-- name: SetUpstream :one
+INSERT INTO upstreams (repo, url, token, tracked, sync_interval, user, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (repo) DO UPDATE SET
+	url = excluded.url,
+	token = excluded.token,
+	tracked = excluded.tracked,
+	sync_interval = excluded.sync_interval
+RETURNING *;
+
+-- name: GetUpstream :one
+SELECT * FROM upstreams WHERE repo = ?;
+
+-- name: ListUpstreams :many
+SELECT * FROM upstreams ORDER BY repo;
+
+-- name: DeleteUpstream :execrows
+DELETE FROM upstreams WHERE repo = ?;
+
+-- name: SetUpstreamSigner :exec
+UPDATE upstreams
+SET signing_key = ?, signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
+WHERE repo = ?;
+
+-- name: RecordUpstreamSync :exec
+UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?;
+
+-- name: CreatePromotion :one
+INSERT INTO promotions (
+	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
+	user, via, agent, session, created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: GetPromotion :one
+SELECT * FROM promotions WHERE repo = ? AND id = ?;
+
+-- name: ListPromotions :many
+SELECT * FROM promotions WHERE repo = ? ORDER BY id DESC;
+
+-- name: ListOpenedPromotions :many
+SELECT * FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id;
+
+-- name: UpdatePromotion :one
+UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
+WHERE id = ?
+RETURNING *;
