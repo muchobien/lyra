@@ -5,6 +5,7 @@ import {
   GitBranchIcon,
   KeyIcon,
   LockIcon,
+  MarkGithubIcon,
   PaintbrushIcon,
   ServerIcon,
   SlidersIcon,
@@ -373,6 +374,7 @@ export function useConnect({ scope }: Pick<SettingsProps, "scope">) {
     { id: "variables", name: "Variables", icon: SlidersIcon, visible: !instance },
     { id: "rules", name: "Branch rules", icon: GitBranchIcon, visible: !instance },
     { id: "labels", name: "Labels", icon: PaintbrushIcon, visible: !instance },
+    { id: "upstream", name: "GitHub upstream", icon: MarkGithubIcon, visible: !instance },
     { id: "access", name: "Access", icon: KeyIcon, visible: instance && instanceAdmin },
     { id: "runners", name: "Runners", icon: ServerIcon, visible: instance && instanceAdmin },
   ];

@@ -39,6 +39,8 @@ export type {
   Key as SigningKey,
   RunnerView as Runner,
   RunnerToken,
+  Promotion,
+  PromoteRequestMode,
 } from "./api/generated/models";
 export const IdentityContext = createContext<MeView | null>(null);
 export const ConnectionContext = createContext("connecting");
