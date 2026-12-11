@@ -185,6 +185,18 @@ func (hub *fakeGitHub) pull(slug, number string) *fakePull {
 	return nil
 }
 
+func (hub *fakeGitHub) merge(test *testing.T, slug, number string) string {
+	test.Helper()
+	pull := hub.pull(slug, number)
+	dir := filepath.Join(hub.root, slug+".git")
+	sha := mustGit(test, "", "--git-dir", dir, "rev-parse", "refs/heads/"+pull.Head.Ref)
+	mustGit(test, "", "--git-dir", dir, "update-ref", "refs/heads/"+pull.Base.Ref, sha)
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	pull.State, pull.Merged, pull.MergeSHA = "closed", true, sha
+	return sha
+}
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

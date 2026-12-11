@@ -274,4 +274,5 @@ func (s *Server) queueScheduled(ctx context.Context, minute time.Time) {
 			s.queueRepoSchedules(ctx, repo.Name, minute)
 		}
 	}
+	s.syncDueUpstreams(ctx, minute)
 }

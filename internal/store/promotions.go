@@ -144,8 +144,8 @@ func (s *Store) Promotions(ctx context.Context, repo string) ([]Promotion, error
 	return promotions, nil
 }
 
-func (s *Store) OpenedPromotions(ctx context.Context) ([]Promotion, error) {
-	rows, err := s.queries.ListOpenedPromotions(ctx)
+func (s *Store) OpenedPromotions(ctx context.Context, repo string) ([]Promotion, error) {
+	rows, err := s.queries.ListOpenedPromotions(ctx, repo)
 	if err != nil {
 		return nil, err
 	}

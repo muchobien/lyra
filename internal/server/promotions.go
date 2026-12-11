@@ -63,6 +63,7 @@ type promotionSource struct {
 	upstream store.Upstream
 	synced   []string
 	lyraBase string
+	merged   []string
 	onto     string
 	host     string
 }
@@ -194,6 +195,15 @@ func (s *Server) promotionBase(
 		return source, notFound("branch " + promotion.Base + " not found")
 	}
 	source.lyraBase = lyraBase
+	promotions, err := s.store.Promotions(ctx, upstream.Repo)
+	if err != nil {
+		return source, err
+	}
+	for _, promoted := range promotions {
+		if promoted.Status == "merged" {
+			source.merged = append(source.merged, promoted.SourceSHA)
+		}
+	}
 	if slices.Contains(source.synced, promotion.Base) {
 		source.onto, err = s.git.ResolveCommit(ctx, dir, upstreamBranches+promotion.Base)
 		if err != nil {
@@ -241,7 +251,8 @@ func (s *Server) promotionCommits(
 	promotion *store.Promotion,
 ) ([]promotedCommit, error) {
 	dir := s.repoDir(promotion.Repo)
-	log, err := s.git.Log(ctx, dir, promotion.SourceSHA, squashCommitLimit, source.lyraBase)
+	excluded := append([]string{source.lyraBase}, source.merged...)
+	log, err := s.git.Log(ctx, dir, promotion.SourceSHA, squashCommitLimit, excluded...)
 	if err != nil {
 		return nil, err
 	}
@@ -283,11 +294,10 @@ func (s *Server) squashPromotion(
 	log []repos.Commit,
 ) error {
 	dir := s.repoDir(promotion.Repo)
-	mergeBase, err := s.git.MergeBase(ctx, dir, source.lyraBase, promotion.SourceSHA)
-	if err != nil {
-		return err
+	if len(log[0].Parents) == 0 {
+		return store.InvalidError(promotion.Source + " has no commits in common with " + promotion.Base)
 	}
-	tree, conflicts, err := s.git.MergeTreeFrom(ctx, dir, mergeBase, source.onto, promotion.SourceSHA)
+	tree, conflicts, err := s.git.MergeTreeFrom(ctx, dir, log[0].Parents[0], source.onto, promotion.SourceSHA)
 	if err != nil {
 		return err
 	}

@@ -2793,11 +2793,11 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 }
 
 const listOpenedPromotions = `-- name: ListOpenedPromotions :many
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE status = 'opened' ORDER BY id
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id
 `
 
-func (q *Queries) ListOpenedPromotions(ctx context.Context) ([]Promotion, error) {
-	rows, err := q.db.QueryContext(ctx, listOpenedPromotions)
+func (q *Queries) ListOpenedPromotions(ctx context.Context, repo string) ([]Promotion, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenedPromotions, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -4003,6 +4003,20 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 		&i.PushedAt,
 	)
 	return i, err
+}
+
+const setPullBase = `-- name: SetPullBase :exec
+UPDATE pulls SET base = ? WHERE item_id = ?
+`
+
+type SetPullBaseParams struct {
+	Base   string `json:"base"`
+	ItemID int64  `json:"item_id"`
+}
+
+func (q *Queries) SetPullBase(ctx context.Context, arg SetPullBaseParams) error {
+	_, err := q.db.ExecContext(ctx, setPullBase, arg.Base, arg.ItemID)
+	return err
 }
 
 const setPullConflicted = `-- name: SetPullConflicted :exec

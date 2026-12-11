@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/muchobien/lyra/internal/store"
 )
@@ -304,7 +307,94 @@ func (s *Server) syncLocked(ctx context.Context, repo string, actor store.Actor,
 		return upstreamSync{}, err
 	}
 	eventID, err := s.announceSync(ctx, repo, actor, synced)
+	if err == nil {
+		err = s.trackPromotions(ctx, upstream, actor)
+	}
 	return upstreamSync{DefaultBranch: synced.DefaultBranch, Branches: synced.Branches, EventID: eventID}, err
+}
+
+func (s *Server) trackPromotions(ctx context.Context, upstream store.Upstream, actor store.Actor) error {
+	promotions, err := s.store.OpenedPromotions(ctx, upstream.Repo)
+	if err != nil || len(promotions) == 0 {
+		return err
+	}
+	token, err := s.openSecret(upstream.Token)
+	if err != nil {
+		return err
+	}
+	slug := s.githubSlug(upstream)
+	for _, promotion := range promotions {
+		var pull githubPull
+		path := "/repos/" + slug + "/pulls/" + strconv.FormatInt(promotion.GitHubPull, 10)
+		if err := s.github(ctx, token, http.MethodGet, path, nil, &pull); err != nil {
+			return err
+		}
+		switch {
+		case pull.Merged:
+			promotion.Status = "merged"
+			if _, _, err := s.store.UpdatePromotion(ctx, actor, promotion, "promotion.merged"); err != nil {
+				return err
+			}
+			if err := s.closePromotedPull(ctx, actor, promotion, pull.MergeSHA); err != nil {
+				return err
+			}
+		case pull.State == "closed":
+			promotion.Status = "closed"
+			if _, _, err := s.store.UpdatePromotion(ctx, actor, promotion, "promotion.closed"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Server) closePromotedPull(
+	ctx context.Context,
+	actor store.Actor,
+	promotion store.Promotion,
+	mergeSHA string,
+) error {
+	if promotion.Pull == 0 {
+		return nil
+	}
+	pull, err := s.store.Pull(ctx, promotion.Repo, promotion.Pull)
+	if err != nil || pull.State != stateOpen {
+		return err
+	}
+	if _, err := s.store.MarkPullMerged(ctx, promotion.Repo, pull.Number, actor, mergeSHA, promotion.BaseSHA,
+		"github"); err != nil {
+		return err
+	}
+	stacked, err := s.store.Pulls(ctx, promotion.Repo, stateOpen)
+	if err != nil {
+		return err
+	}
+	for _, child := range stacked {
+		if child.Base == pull.Head {
+			if err := s.store.SetPullBase(ctx, promotion.Repo, child.Number, actor, pull.Base); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Server) syncDueUpstreams(ctx context.Context, minute time.Time) {
+	upstreams, err := s.store.Upstreams(ctx)
+	if err != nil {
+		slog.Error("upstream sync", "error", err)
+		return
+	}
+	for _, upstream := range upstreams {
+		interval := time.Duration(upstream.SyncInterval) * time.Minute
+		if interval == 0 || upstream.SyncedAt != nil && minute.Sub(*upstream.SyncedAt) < interval-time.Second {
+			continue
+		}
+		actor := store.Actor{User: lyraUser, Via: "schedule"}
+		if _, err := s.syncUpstream(ctx, upstream.Repo, actor, nil); err != nil {
+			slog.Warn("upstream sync", "repo", upstream.Repo, "error", err)
+		}
+	}
 }
 
 func (s *Server) fetchUpstream(ctx context.Context, upstream store.Upstream, reset []string) (syncedEvent, error) {

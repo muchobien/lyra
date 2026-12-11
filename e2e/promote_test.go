@@ -188,4 +188,39 @@ func TestPromote(test *testing.T) {
 	if actions["promotion.opened"] != 5 || actions["promotion.pushed"] != 5 || actions["promotion.failed"] != 1 {
 		test.Errorf("events = %v", actions)
 	}
+
+	merged := hub.merge(test, "acme/api", "1")
+	hub.pull("acme/api", "3").State = "closed"
+	lyraJSON(test, srv, writer, &struct{}{}, "upstream", "sync", "-R", "acme/api")
+	lyraJSON(test, srv, writer, &list, "promotion", "list", "-R", "acme/api")
+	statuses := []string{}
+	for _, promoted := range list {
+		statuses = append(statuses, promoted.Status)
+	}
+	if got := strings.Join(statuses, ","); got != "closed,opened,merged,opened,merged" {
+		test.Errorf("statuses after the GitHub merge = %s", got)
+	}
+	var pulls []struct {
+		Number   int64  `json:"number"`
+		State    string `json:"state"`
+		Base     string `json:"base"`
+		MergeSHA string `json:"merge_sha"`
+	}
+	lyraJSON(test, srv, writer, &pulls, "pr", "list", "-R", "acme/api", "--state", "all")
+	for _, pull := range pulls {
+		switch {
+		case pull.Number == 1 && (pull.State != "merged" || pull.MergeSHA != merged):
+			test.Errorf("Lyra pull 1 after the GitHub merge = %+v", pull)
+		case pull.Number == 2 && (pull.State != "open" || pull.Base != "main"):
+			test.Errorf("stacked pull 2 after the GitHub merge = %+v", pull)
+		}
+	}
+	var onMain promotion
+	lyraJSON(test, srv, token, &onMain, "promote", "-R", "acme/api", "2")
+	if onMain.Base != "main" || onMain.BaseSHA != merged || onMain.GitHubPull != 2 || len(onMain.Commits) != 1 {
+		test.Errorf("promote 2 after its base merged = %+v", onMain)
+	}
+	if pull := hub.pull("acme/api", "2"); pull.Base.Ref != "main" {
+		test.Errorf("GitHub pull 2 base = %s, want main", pull.Base.Ref)
+	}
 }

@@ -96,6 +96,18 @@ are replayed onto what was pushed there. After the base branch gets new commits,
 again before promoting the pull requests stacked on it; promoting the same pull request again
 updates its GitHub branch and pull request.
 
+### After GitHub merges
+
+Every sync also checks the GitHub pull request of each opened promotion. When it was merged,
+the promotion becomes `merged` and its Lyra pull request is marked merged with GitHub's merge
+commit, which sync has already brought into the tracked branch. Open Lyra pull requests based
+on the merged one's branch are retargeted to its base (`pr.retargeted`). Their next promotion
+leaves out the commits GitHub merged and moves their GitHub pull request to the same base.
+A GitHub pull request closed without merging makes the promotion `closed`.
+
+`lyra upstream set --interval 15m` syncs, and so checks promotions, every 15 minutes; it
+doesn't run while Lyra is read-only.
+
 ### Failures
 
 A promotion whose push or GitHub request fails is kept with its error and commit

@@ -153,6 +153,9 @@ UPDATE pulls SET head_sha = ?, base_sha = ? WHERE item_id = ?;
 -- name: SetPullConflicted :exec
 UPDATE pulls SET conflicted = ? WHERE item_id = ?;
 
+-- name: SetPullBase :exec
+UPDATE pulls SET base = ? WHERE item_id = ?;
+
 -- name: MergePull :exec
 UPDATE pulls SET merge_sha = ?, base_sha = ?, merged_at = ? WHERE item_id = ?;
 
@@ -520,7 +523,7 @@ SELECT * FROM promotions WHERE repo = ? AND id = ?;
 SELECT * FROM promotions WHERE repo = ? ORDER BY id DESC;
 
 -- name: ListOpenedPromotions :many
-SELECT * FROM promotions WHERE status = 'opened' ORDER BY id;
+SELECT * FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id;
 
 -- name: UpdatePromotion :one
 UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
