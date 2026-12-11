@@ -138,6 +138,11 @@ func checkBranchPush(
 }
 
 func CheckPush(ctx context.Context, db *store.Store, git repos.Git, dir, repo string, updates []RefUpdate) error {
+	for _, update := range updates {
+		if strings.HasPrefix(update.Ref, "refs/upstream/") || strings.HasPrefix(update.Ref, "refs/promotions/") {
+			return fmt.Errorf("%s is managed by Lyra and can't be pushed", update.Ref)
+		}
+	}
 	rules, err := db.Rules(ctx, repo)
 	if err != nil || len(rules) == 0 {
 		return err
