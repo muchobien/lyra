@@ -2850,6 +2850,31 @@ components:
       required:
         - status
       type: object
+    Signer:
+      additionalProperties: false
+      properties:
+        email:
+          description: The login's noreply address, which GitHub always counts as verified.
+          type: string
+        github_key_id:
+          description: The signing key's id on GitHub; 0 when Lyra couldn't add it.
+          format: int64
+          type: integer
+        login:
+          description: The token owner's GitHub login; empty when the token can't read it.
+          type: string
+        name:
+          type: string
+        public_key:
+          description: The key Lyra signs promoted commits with.
+          type: string
+      required:
+        - login
+        - name
+        - email
+        - public_key
+        - github_key_id
+      type: object
     SigningKeyView:
       additionalProperties: false
       properties:
@@ -3112,6 +3137,9 @@ components:
           type: string
         repo:
           type: string
+        signer:
+          $ref: "#/components/schemas/Signer"
+          description: The GitHub user promoted commits are committed and signed as.
         sync_error:
           type: string
         sync_interval:
@@ -3143,6 +3171,7 @@ components:
         - sync_error
         - user
         - created_at
+        - signer
       type: object
     UpstreamWrite:
       additionalProperties: false
@@ -3162,6 +3191,9 @@ components:
           type: integer
         repo:
           type: string
+        signer:
+          $ref: "#/components/schemas/Signer"
+          description: The GitHub user promoted commits are committed and signed as.
         sync_error:
           type: string
         sync_interval:
@@ -3194,6 +3226,7 @@ components:
         - sync_error
         - user
         - created_at
+        - signer
       type: object
     ValueRequest:
       additionalProperties: false

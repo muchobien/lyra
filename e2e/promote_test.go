@@ -100,9 +100,18 @@ func TestPromote(test *testing.T) {
 	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/a~2"); got != m2 {
 		test.Errorf("promoted commits start from %s, want GitHub's main %s", got, m2)
 	}
+	octo := githubName + " <" + githubEmail + ">"
 	if raw := mustGit(test, "", "--git-dir", github, "cat-file", "-p", "lyra/agent/a"); !strings.Contains(raw, "gpgsig") ||
-		!strings.Contains(raw, "author Test Agent <agent@example.com>") || !strings.Contains(raw, "committer Lyra") {
+		!strings.Contains(raw, "author "+octo) || !strings.Contains(raw, "committer "+octo) ||
+		!strings.HasSuffix(raw, "a2\n\nCo-authored-by: Test Agent <agent@example.com>") {
 		test.Errorf("promoted commit:\n%s", raw)
+	}
+	signers := filepath.Join(test.TempDir(), "allowed_signers")
+	if err := os.WriteFile(signers, []byte(hub.allowedSigners()), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	for _, commit := range []string{"lyra/agent/a", "lyra/agent/a~1"} {
+		mustGit(test, "", "--git-dir", github, "-c", "gpg.ssh.allowedSignersFile="+signers, "verify-commit", commit)
 	}
 	if pull := hub.pull("acme/api", "1"); pull.Base.Ref != "main" || pull.Head.Ref != "lyra/agent/a" || pull.Title != "Feature A" || !pull.Draft {
 		test.Errorf("GitHub pull 1 = %+v", pull)
@@ -159,8 +168,8 @@ func TestPromote(test *testing.T) {
 	if got := mustGit(test, "", "--git-dir", github, "rev-list", "--count", "main..lyra/agent/c"); got != "1" {
 		test.Errorf("squash pushed %s commits", got)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s", "lyra/agent/c"); got != "Feature C" {
-		test.Errorf("squash subject = %q", got)
+	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "lyra/agent/c"); got != "Feature C\n"+githubName+"\nTest Agent <agent@example.com>" {
+		test.Errorf("squash commit = %q", got)
 	}
 	if result := runLyra(test, srv, token, "promotion", "retry", "-R", "acme/api", "5"); result.code != 1 || !strings.Contains(result.stderr, "only failed promotions") {
 		test.Errorf("retry an opened promotion: %+v", result)

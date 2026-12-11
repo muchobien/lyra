@@ -19,7 +19,17 @@ type Upstream struct {
 	SyncError     string     `json:"sync_error"`
 	User          string     `json:"user"`
 	CreatedAt     time.Time  `json:"created_at"`
+	Signer        Signer     `json:"signer" doc:"The GitHub user promoted commits are committed and signed as."`
 	Token         []byte     `json:"-"`
+	SigningKey    []byte     `json:"-"`
+}
+
+type Signer struct {
+	Login     string `json:"login" doc:"The token owner's GitHub login; empty when the token can't read it."`
+	Name      string `json:"name"`
+	Email     string `json:"email" doc:"The login's noreply address, which GitHub always counts as verified."`
+	PublicKey string `json:"public_key" doc:"The key Lyra signs promoted commits with."`
+	GitHubKey int64  `json:"github_key_id" doc:"The signing key's id on GitHub; 0 when Lyra couldn't add it."`
 }
 
 type upstreamSetEvent struct {
@@ -38,6 +48,14 @@ func upstreamFromRow(row queries.Upstream) (Upstream, error) {
 		User:          row.User,
 		CreatedAt:     row.CreatedAt,
 		Token:         row.Token,
+		SigningKey:    row.SigningKey,
+		Signer: Signer{
+			Login:     row.SignerLogin,
+			Name:      row.SignerName,
+			Email:     row.SignerEmail,
+			PublicKey: row.SigningPublicKey,
+			GitHubKey: row.GithubKeyID,
+		},
 	}
 	if row.SyncedAt.Valid {
 		upstream.SyncedAt = &row.SyncedAt.Time
@@ -113,6 +131,18 @@ func (s *Store) DeleteUpstream(ctx context.Context, actor Actor, repo string) (i
 		return err
 	})
 	return eventID, err
+}
+
+func (s *Store) SetUpstreamSigner(ctx context.Context, repo string, signer Signer, key []byte) error {
+	return s.queries.SetUpstreamSigner(ctx, queries.SetUpstreamSignerParams{
+		SigningKey:       key,
+		SigningPublicKey: signer.PublicKey,
+		SignerLogin:      signer.Login,
+		SignerName:       signer.Name,
+		SignerEmail:      signer.Email,
+		GithubKeyID:      signer.GitHubKey,
+		Repo:             repo,
+	})
 }
 
 func (s *Store) RecordUpstreamSync(ctx context.Context, repo, defaultBranch, syncError string) error {

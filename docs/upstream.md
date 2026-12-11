@@ -21,6 +21,9 @@ lyra upstream sync -R acme/api
 - **Token:** a fine-grained GitHub token limited to the repository, with read and write
   access to contents and pull requests. It's stored encrypted with the secrets key and never
   returned. Unlike Actions secrets, jobs never receive it.
+  To have promoted commits show as yours and verified (see below), also grant the account
+  permission **SSH signing keys: read and write** (the `admin:ssh_signing_key` scope on a
+  classic token).
 - **Host:** upstreams must live on `--github-url` (default `https://github.com`). Lyra talks
   to it only over that URL's scheme.
 - **Scope:** setting, changing and removing the upstream needs `admin`. Syncing needs
@@ -77,8 +80,9 @@ lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "F
    - `--mode branch` pushes the commits as they are, and only works when the source starts
      from commits GitHub has.
 
-   Replayed commits keep their author and dates, are committed and signed by Lyra, and are
-   kept in `refs/promotions/<id>`.
+   Replayed commits keep their dates, are signed as described in
+   [Who promoted commits come from](#who-promoted-commits-come-from), and are kept in
+   `refs/promotions/<id>`.
 3. The result is pushed to the GitHub branch `lyra/<branch>` (`--target`) with
    `--force-with-lease`. The lease is the commit the last promotion pushed there, or no branch
    at all, so a branch someone else created or pushed to on GitHub is never overwritten.
@@ -87,6 +91,24 @@ lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "F
 
 Without `--expect <sha>`, `lyra promote` runs a dry run first and promotes the commit it
 reports. The API requires `expect`, so a branch that moved after review is refused.
+
+### Who promoted commits come from
+
+Setting the upstream reads the token's GitHub user and gives the upstream an ed25519 key of
+its own, which Lyra adds to that user's SSH signing keys on GitHub. Promoted commits are then
+authored and committed by that user, with their `<id>+<login>@users.noreply.github.com`
+address, and signed with the key, so GitHub shows them as the user's and **Verified**. The
+original authors are credited with `Co-authored-by` trailers.
+
+`lyra upstream view` shows the user and key under `signer`. `github_key_id` is 0 when the
+token may not add signing keys: add `public_key` as a **signing key** at GitHub's
+Settings → SSH and GPG keys, or grant the permission and run `lyra upstream set` again, which
+retries. Deleting the upstream removes the key from GitHub when Lyra added it.
+
+A token that can't read its user, such as a GitHub App's, leaves `signer` empty: promoted
+commits keep their authors and are committed and signed by Lyra, which GitHub shows as
+unverified. Setting a token for a different user makes a new key; remove the old one from
+the previous account yourself.
 
 ### Stacked pull requests
 

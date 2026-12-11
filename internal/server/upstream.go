@@ -201,6 +201,9 @@ func (s *Server) handleSetUpstream(r *http.Request, input *setUpstreamInput) (*b
 	if err != nil {
 		return nil, err
 	}
+	if upstream, err = s.refreshSigner(ctx, upstream); err != nil {
+		return nil, err
+	}
 	view, err := s.viewUpstream(ctx, upstream)
 	if err != nil {
 		return nil, err
@@ -219,8 +222,10 @@ func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo str
 	}
 	upstream := store.Upstream{Repo: repo, URL: url, Tracked: request.Tracked, SyncInterval: request.SyncInterval}
 	upstream.Token = sealed
-	if _, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
-		_, err = s.syncUpstream(ctx, repo, actor, nil)
+	if upstream, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
+		if _, err = s.refreshSigner(ctx, upstream); err == nil {
+			_, err = s.syncUpstream(ctx, repo, actor, nil)
+		}
 	}
 	if err == nil {
 		return nil
@@ -240,10 +245,15 @@ func (s *Server) handleDeleteUpstream(r *http.Request, input *RepoPath) (*body[d
 	if err != nil {
 		return nil, err
 	}
+	upstream, err := s.store.Upstream(ctx, repo.Name)
+	if err != nil {
+		return nil, missing(err, repo.Name+" has no upstream")
+	}
 	eventID, err := s.store.DeleteUpstream(ctx, identityFrom(r).actor, repo.Name)
 	if err != nil {
 		return nil, missing(err, repo.Name+" has no upstream")
 	}
+	s.removeGitHubSigningKey(ctx, upstream)
 	dir := s.repoDir(repo.Name)
 	refs, err := s.git.Refs(ctx, dir)
 	if err != nil {

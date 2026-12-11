@@ -343,16 +343,22 @@ type Token struct {
 }
 
 type Upstream struct {
-	Repo          string       `json:"repo"`
-	Url           string       `json:"url"`
-	Token         []byte       `json:"token"`
-	DefaultBranch string       `json:"default_branch"`
-	Tracked       string       `json:"tracked"`
-	SyncInterval  int64        `json:"sync_interval"`
-	SyncedAt      sql.NullTime `json:"synced_at"`
-	SyncError     string       `json:"sync_error"`
-	User          string       `json:"user"`
-	CreatedAt     time.Time    `json:"created_at"`
+	Repo             string       `json:"repo"`
+	Url              string       `json:"url"`
+	Token            []byte       `json:"token"`
+	DefaultBranch    string       `json:"default_branch"`
+	Tracked          string       `json:"tracked"`
+	SyncInterval     int64        `json:"sync_interval"`
+	SyncedAt         sql.NullTime `json:"synced_at"`
+	SyncError        string       `json:"sync_error"`
+	User             string       `json:"user"`
+	CreatedAt        time.Time    `json:"created_at"`
+	SigningKey       []byte       `json:"signing_key"`
+	SigningPublicKey string       `json:"signing_public_key"`
+	SignerLogin      string       `json:"signer_login"`
+	SignerName       string       `json:"signer_name"`
+	SignerEmail      string       `json:"signer_email"`
+	GithubKeyID      int64        `json:"github_key_id"`
 }
 
 type Variable struct {

@@ -1411,6 +1411,22 @@ type Signature struct {
 	Status      string  `json:"status"`
 }
 
+// Signer defines model for Signer.
+type Signer struct {
+	// Email The login's noreply address, which GitHub always counts as verified.
+	Email string `json:"email"`
+
+	// GithubKeyId The signing key's id on GitHub; 0 when Lyra couldn't add it.
+	GithubKeyId int64 `json:"github_key_id"`
+
+	// Login The token owner's GitHub login; empty when the token can't read it.
+	Login string `json:"login"`
+	Name  string `json:"name"`
+
+	// PublicKey The key Lyra signs promoted commits with.
+	PublicKey string `json:"public_key"`
+}
+
 // SigningKeyView defines model for SigningKeyView.
 type SigningKeyView struct {
 	AllowedSigners string `json:"allowed_signers"`
@@ -1528,6 +1544,7 @@ type UpstreamView struct {
 	// DefaultBranch The upstream's default branch at the last sync.
 	DefaultBranch string `json:"default_branch"`
 	Repo          string `json:"repo"`
+	Signer        Signer `json:"signer"`
 	SyncError     string `json:"sync_error"`
 
 	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.
@@ -1549,6 +1566,7 @@ type UpstreamWrite struct {
 	DefaultBranch string `json:"default_branch"`
 	EventId       int64  `json:"event_id"`
 	Repo          string `json:"repo"`
+	Signer        Signer `json:"signer"`
 	SyncError     string `json:"sync_error"`
 
 	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.

@@ -16,11 +16,20 @@ import (
 const githubToken = "ghs_e2e_token"
 
 type fakeGitHub struct {
-	url   string
-	root  string
-	mutex sync.Mutex
-	pulls map[string][]*fakePull
+	url           string
+	root          string
+	mutex         sync.Mutex
+	pulls         map[string][]*fakePull
+	keys          map[int64]string
+	nextKey       int64
+	keysForbidden bool
 }
+
+const (
+	githubLogin = "octo"
+	githubName  = "Octo Cat"
+	githubEmail = "42+octo@users.noreply.github.com"
+)
 
 type fakePull struct {
 	Number   int64  `json:"number"`
@@ -45,7 +54,7 @@ func startGitHub(test *testing.T) *fakeGitHub {
 	if err != nil {
 		test.Fatal(err)
 	}
-	hub := &fakeGitHub{root: test.TempDir(), pulls: map[string][]*fakePull{}}
+	hub := &fakeGitHub{root: test.TempDir(), pulls: map[string][]*fakePull{}, keys: map[int64]string{}}
 	backend := &cgi.Handler{
 		Path: gitPath,
 		Args: []string{"http-backend"},
@@ -62,6 +71,13 @@ func startGitHub(test *testing.T) *fakeGitHub {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls", hub.handlePulls)
 	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls/{number}", hub.handlePull)
+	mux.HandleFunc("GET /api/user", func(w http.ResponseWriter, r *http.Request) {
+		if hub.authorized(w, r) {
+			writeJSON(w, http.StatusOK, map[string]any{"id": 42, "login": githubLogin, "name": githubName})
+		}
+	})
+	mux.HandleFunc("/api/user/ssh_signing_keys", hub.handleSigningKeys)
+	mux.HandleFunc("DELETE /api/user/ssh_signing_keys/{id}", hub.handleDeleteSigningKey)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
 		if !ok || user != "x-access-token" || password != githubToken {
@@ -172,6 +188,61 @@ func (hub *fakeGitHub) handlePull(w http.ResponseWriter, r *http.Request) {
 		pull.Base.Ref = request.Base
 	}
 	writeJSON(w, http.StatusOK, pull)
+}
+
+func (hub *fakeGitHub) handleSigningKeys(w http.ResponseWriter, r *http.Request) {
+	if !hub.authorized(w, r) {
+		return
+	}
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	if r.Method == http.MethodGet {
+		keys := []map[string]any{}
+		for id, key := range hub.keys {
+			keys = append(keys, map[string]any{"id": id, "key": key})
+		}
+		writeJSON(w, http.StatusOK, keys)
+		return
+	}
+	if hub.keysForbidden {
+		http.Error(w, `{"message":"Resource not accessible by personal access token"}`, http.StatusForbidden)
+		return
+	}
+	var request struct {
+		Key string `json:"key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Key == "" {
+		http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
+		return
+	}
+	hub.nextKey++
+	hub.keys[hub.nextKey] = request.Key
+	writeJSON(w, http.StatusCreated, map[string]any{"id": hub.nextKey, "key": request.Key})
+}
+
+func (hub *fakeGitHub) handleDeleteSigningKey(w http.ResponseWriter, r *http.Request) {
+	if !hub.authorized(w, r) {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	if _, found := hub.keys[id]; !found {
+		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+		return
+	}
+	delete(hub.keys, id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (hub *fakeGitHub) allowedSigners() string {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	lines := ""
+	for _, key := range hub.keys {
+		lines += githubEmail + " namespaces=\"git\" " + key + "\n"
+	}
+	return lines
 }
 
 func (hub *fakeGitHub) pull(slug, number string) *fakePull {

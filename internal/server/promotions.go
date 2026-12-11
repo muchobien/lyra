@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/store"
 )
@@ -66,6 +68,8 @@ type promotionSource struct {
 	merged   []string
 	onto     string
 	host     string
+	signer   ssh.Signer
+	as       store.Signer
 }
 
 func (s *Server) handlePromote(r *http.Request, input *promoteInput) (*body[promotionResult], error) {
@@ -136,6 +140,9 @@ func (s *Server) planPromotion(
 		return promotion, nil, err
 	}
 	source.host = host
+	if source.signer, source.as, err = s.promotionSigner(upstream); err != nil {
+		return promotion, nil, err
+	}
 	commits, err := s.promotionCommits(ctx, source, &promotion)
 	if err != nil {
 		return promotion, nil, err
@@ -312,7 +319,11 @@ func (s *Server) squashPromotion(
 	if promotion.Body != "" {
 		text += "\n" + strings.TrimSpace(promotion.Body) + "\n"
 	}
-	promotion.CommitSHA, err = s.promotionCommit(ctx, dir, source, tree, log[0].Author,
+	credits := []repos.Person{}
+	for _, commit := range log {
+		credits = append(credits, commit.Author)
+	}
+	promotion.CommitSHA, err = s.promotionCommit(ctx, dir, source, tree, log[0].Author, credits,
 		log[len(log)-1].Committer.Date, text)
 	return err
 }
@@ -351,7 +362,8 @@ func (s *Server) rebasePromotion(
 		}
 		step := source
 		step.onto = onto
-		if onto, err = s.promotionCommit(ctx, dir, step, tree, commit.Author, commit.Committer.Date, text); err != nil {
+		if onto, err = s.promotionCommit(ctx, dir, step, tree, commit.Author,
+			[]repos.Person{commit.Author}, commit.Committer.Date, text); err != nil {
 			return err
 		}
 		commits[index].Promoted = onto
@@ -369,6 +381,7 @@ func (s *Server) promotionCommit(
 	source promotionSource,
 	tree string,
 	author repos.Person,
+	credits []repos.Person,
 	date, text string,
 ) (string, error) {
 	authored, err := time.Parse(time.RFC3339, author.Date)
@@ -379,10 +392,15 @@ func (s *Server) promotionCommit(
 	if err != nil {
 		return "", err
 	}
-	headers := "tree " + tree + "\nparent " + source.onto +
-		"\nauthor " + gitIdentity(author.Name, author.Email, authored) +
-		"\ncommitter " + gitIdentity("Lyra", "lyra@"+source.host, committed) + "\n"
-	return s.writeSignedCommit(ctx, dir, headers, text)
+	authorLine := gitIdentity(author.Name, author.Email, authored)
+	committer := gitIdentity("Lyra", "lyra@"+source.host, committed)
+	if source.as.Login != "" {
+		authorLine = gitIdentity(source.as.Name, source.as.Email, authored)
+		committer = gitIdentity(source.as.Name, source.as.Email, committed)
+		text = coauthorTrailers(text, source.as, credits)
+	}
+	headers := "tree " + tree + "\nparent " + source.onto + "\nauthor " + authorLine + "\ncommitter " + committer + "\n"
+	return s.writeCommitSignedBy(ctx, dir, source.signer, headers, text)
 }
 
 func (s *Server) publishPromotion(
@@ -516,6 +534,9 @@ func (s *Server) github(ctx context.Context, token []byte, method, path string, 
 			failure.Message += "; " + detail.Message
 		}
 		return fmt.Errorf("GitHub %s %s: %s: %s", method, path, response.Status, failure.Message)
+	}
+	if result == nil {
+		return nil
 	}
 	return json.Unmarshal(data, result)
 }

@@ -125,6 +125,38 @@ export function UpstreamSettings({ owner, repo, admin, canWrite }: UpstreamProps
                 {current.sync_error && <p className="lyra-workspace-meta">{current.sync_error}</p>}
               </div>
             </article>
+            <article className="lyra-workspace-row">
+              <div className="lyra-workspace-grow">
+                <strong>Promoted commits</strong>
+                {current.signer.login ? (
+                  <>
+                    <p className="lyra-workspace-meta">
+                      Committed and signed as {current.signer.name} (
+                      <code>{current.signer.login}</code>)
+                    </p>
+                    {current.signer.github_key_id === 0 && (
+                      <>
+                        <p className="lyra-workspace-meta">
+                          The token can’t add signing keys, so GitHub shows these commits as
+                          unverified. Add this key as a signing key on{" "}
+                          <a href="https://github.com/settings/ssh/new">GitHub</a>:
+                        </p>
+                        <pre className="lyra-workspace-meta">
+                          <code>{current.signer.public_key}</code>
+                        </pre>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <p className="lyra-workspace-meta">
+                    Committed and signed by Lyra: the token can’t read its GitHub user.
+                  </p>
+                )}
+              </div>
+              {current.signer.github_key_id > 0 && (
+                <span className="lyra-workspace-label">Verified on GitHub</span>
+              )}
+            </article>
             {current.branches.map((branch) => (
               <article className="lyra-workspace-row" key={branch.branch}>
                 <div className="lyra-workspace-grow">

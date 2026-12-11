@@ -82,12 +82,40 @@ func TestUpstreamImport(test *testing.T) {
 			SHA  string `json:"sha"`
 		} `json:"branches"`
 	}
+	hub.mutex.Lock()
+	hub.keysForbidden = true
+	hub.mutex.Unlock()
 	lyraJSON(test, srv, token, &repo, "repo", "create", "acme/api", "--upstream", hub.url+"/acme/api", "--token-file", tokenFile)
 	if repo.DefaultBranch != "trunk" || len(repo.Branches) != 1 || repo.Branches[0].SHA != mustGit(test, team, "rev-parse", "trunk") {
 		test.Errorf("imported repository = %+v", repo)
 	}
 	if tags := runLyra(test, srv, token, "tag", "list", "-R", "acme/api"); !strings.Contains(tags.stdout, "[]") {
 		test.Errorf("imported tags are visible: %s", tags.stdout)
+	}
+
+	var view struct {
+		Signer struct {
+			Login     string `json:"login"`
+			Email     string `json:"email"`
+			PublicKey string `json:"public_key"`
+			GitHubKey int64  `json:"github_key_id"`
+		} `json:"signer"`
+	}
+	lyraJSON(test, srv, token, &view, "upstream", "view", "-R", "acme/api")
+	if view.Signer.Login != githubLogin || view.Signer.Email != githubEmail || view.Signer.GitHubKey != 0 ||
+		!strings.HasPrefix(view.Signer.PublicKey, "ssh-ed25519 ") {
+		test.Errorf("signer when GitHub refuses the key = %+v", view.Signer)
+	}
+	hub.mutex.Lock()
+	hub.keysForbidden = false
+	hub.mutex.Unlock()
+	lyraJSON(test, srv, token, &view, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api")
+	if view.Signer.GitHubKey != 1 || hub.allowedSigners() != githubEmail+` namespaces="git" `+view.Signer.PublicKey+"\n" {
+		test.Errorf("signer after setting the upstream again = %+v, GitHub has %q", view.Signer, hub.allowedSigners())
+	}
+	lyraJSON(test, srv, token, &struct{}{}, "upstream", "delete", "-R", "acme/api", "--yes")
+	if signers := hub.allowedSigners(); signers != "" {
+		test.Errorf("GitHub keeps the signing key after delete: %q", signers)
 	}
 }
 

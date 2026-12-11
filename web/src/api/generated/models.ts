@@ -1111,12 +1111,26 @@ export interface TrackedBranch {
   upstream: string;
 }
 
+export interface Signer {
+  /** The login's noreply address, which GitHub always counts as verified. */
+  email: string;
+  /** The signing key's id on GitHub; 0 when Lyra couldn't add it. */
+  github_key_id: number;
+  /** The token owner's GitHub login; empty when the token can't read it. */
+  login: string;
+  name: string;
+  /** The key Lyra signs promoted commits with. */
+  public_key: string;
+}
+
 export interface UpstreamView {
   branches: TrackedBranch[];
   created_at: string;
   /** The upstream's default branch at the last sync. */
   default_branch: string;
   repo: string;
+  /** The GitHub user promoted commits are committed and signed as. */
+  signer: Signer;
   sync_error: string;
   /** Minutes between automatic syncs; 0 syncs only on request. */
   sync_interval: number;
@@ -1135,6 +1149,8 @@ export interface UpstreamWrite {
   default_branch: string;
   event_id: number;
   repo: string;
+  /** The GitHub user promoted commits are committed and signed as. */
+  signer: Signer;
   sync_error: string;
   /** Minutes between automatic syncs; 0 syncs only on request. */
   sync_interval: number;

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hiddeco/sshsig"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/store"
@@ -270,7 +271,16 @@ func (s *Server) squashCommit(
 }
 
 func (s *Server) writeSignedCommit(ctx context.Context, dir, headers, text string) (string, error) {
-	signature, err := sshsig.Sign(strings.NewReader(headers+"\n"+text), s.signer, sshsig.HashSHA512, "git")
+	return s.writeCommitSignedBy(ctx, dir, s.signer, headers, text)
+}
+
+func (s *Server) writeCommitSignedBy(
+	ctx context.Context,
+	dir string,
+	signer ssh.Signer,
+	headers, text string,
+) (string, error) {
+	signature, err := sshsig.Sign(strings.NewReader(headers+"\n"+text), signer, sshsig.HashSHA512, "git")
 	if err != nil {
 		return "", err
 	}
