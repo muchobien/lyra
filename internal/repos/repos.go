@@ -616,6 +616,66 @@ func (g Git) Refs(ctx context.Context, dir string) (map[string]string, error) {
 	return refs, nil
 }
 
+func (g Git) remote(ctx context.Context, dir string, config []string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(
+		os.Environ(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_CONFIG_COUNT="+strconv.Itoa(len(config)),
+	)
+	for index, entry := range config {
+		key, value, _ := strings.Cut(entry, "=")
+		cmd.Env = append(cmd.Env,
+			"GIT_CONFIG_KEY_"+strconv.Itoa(index)+"="+key,
+			"GIT_CONFIG_VALUE_"+strconv.Itoa(index)+"="+value,
+		)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(stderr.String()))
+	}
+	return stdout.Bytes(), nil
+}
+
+func (g Git) RemoteHead(ctx context.Context, dir, url string, config []string) (string, error) {
+	stdout, err := g.remote(ctx, dir, config, "ls-remote", "--symref", url, "HEAD")
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(stdout), "\n") {
+		target, found := strings.CutPrefix(line, "ref: refs/heads/")
+		if found {
+			branch, _, _ := strings.Cut(target, "\t")
+			return branch, nil
+		}
+	}
+	return "", nil
+}
+
+func (g Git) Fetch(ctx context.Context, dir, url string, config []string, refspecs ...string) error {
+	args := append([]string{"fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", url}, refspecs...)
+	_, err := g.remote(ctx, dir, config, args...)
+	return err
+}
+
+func (g Git) Push(ctx context.Context, dir, url string, config []string, sha, ref, expected string) error {
+	lease := "--force-with-lease=" + ref + ":" + expected
+	_, err := g.remote(ctx, dir, config, "push", "--quiet", "--porcelain", lease, url, sha+":"+ref)
+	return err
+}
+
+func (g Git) SetHead(ctx context.Context, dir, branch string) error {
+	if _, stderr, err := g.run(ctx, dir, "symbolic-ref", "HEAD", "refs/heads/"+branch); err != nil {
+		return fmt.Errorf("symbolic-ref: %v: %s", err, stderr)
+	}
+	return nil
+}
+
 func (g Git) Fsck(ctx context.Context, dir string) error {
 	if _, stderr, err := g.run(ctx, dir, "fsck", "--connectivity-only", "--no-dangling", "--no-progress"); err != nil {
 		return fmt.Errorf("git fsck: %v: %s", err, strings.TrimSpace(string(stderr)))

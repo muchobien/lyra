@@ -65,6 +65,7 @@ LYRA_REPO, then the git remote of the working directory that points at the Lyra 
 		app.prCommand(),
 		app.labelCommand(),
 		app.ruleCommand(),
+		app.upstreamCommand(),
 		app.releaseCommand(),
 		app.imageCommand(),
 		app.runnerCommand(),

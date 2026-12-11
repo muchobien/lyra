@@ -482,3 +482,25 @@ SELECT status, COUNT(*) AS count FROM jobs GROUP BY status;
 
 -- name: CountRepos :one
 SELECT COUNT(*) FROM repos;
+
+-- name: SetUpstream :one
+INSERT INTO upstreams (repo, url, token, tracked, sync_interval, user, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (repo) DO UPDATE SET
+	url = excluded.url,
+	token = excluded.token,
+	tracked = excluded.tracked,
+	sync_interval = excluded.sync_interval
+RETURNING *;
+
+-- name: GetUpstream :one
+SELECT * FROM upstreams WHERE repo = ?;
+
+-- name: ListUpstreams :many
+SELECT * FROM upstreams ORDER BY repo;
+
+-- name: DeleteUpstream :execrows
+DELETE FROM upstreams WHERE repo = ?;
+
+-- name: RecordUpstreamSync :exec
+UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?;

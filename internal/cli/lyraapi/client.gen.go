@@ -15,6 +15,39 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for BranchSyncResult.
+const (
+	Created       BranchSyncResult = "created"
+	Diverged      BranchSyncResult = "diverged"
+	FastForwarded BranchSyncResult = "fast-forwarded"
+	Followed      BranchSyncResult = "followed"
+	Gone          BranchSyncResult = "gone"
+	Reset         BranchSyncResult = "reset"
+	Unchanged     BranchSyncResult = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the BranchSyncResult enum.
+func (e BranchSyncResult) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Diverged:
+		return true
+	case FastForwarded:
+		return true
+	case Followed:
+		return true
+	case Gone:
+		return true
+	case Reset:
+		return true
+	case Unchanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommentRequestSide.
 const (
 	New CommentRequestSide = "new"
@@ -224,6 +257,20 @@ type BlobResponse struct {
 	Path     string `json:"path"`
 	Size     int64  `json:"size"`
 }
+
+// BranchSync defines model for BranchSync.
+type BranchSync struct {
+	Branch string `json:"branch"`
+	Local  string `json:"local"`
+
+	// Previous The Lyra branch's commit before the sync, when the sync moved it.
+	Previous *string          `json:"previous,omitempty"`
+	Result   BranchSyncResult `json:"result"`
+	Upstream string           `json:"upstream"`
+}
+
+// BranchSyncResult defines model for BranchSync.Result.
+type BranchSyncResult string
 
 // BranchView defines model for BranchView.
 type BranchView struct {
@@ -1194,6 +1241,21 @@ type SetRuleRequest struct {
 // SetRuleRequestMergeMethods defines model for SetRuleRequest.MergeMethods.
 type SetRuleRequestMergeMethods string
 
+// SetUpstreamRequest defines model for SetUpstreamRequest.
+type SetUpstreamRequest struct {
+	// SyncInterval Minutes between automatic syncs; 0 is off.
+	SyncInterval *int64 `json:"sync_interval,omitempty"`
+
+	// Token GitHub token for contents and pull requests; kept when omitted.
+	Token *string `json:"token,omitempty"`
+
+	// Tracked Branches besides the default branch that sync updates.
+	Tracked *[]string `json:"tracked,omitempty"`
+
+	// Url The GitHub repository, such as https://github.com/acme/api.
+	Url string `json:"url"`
+}
+
 // Signature defines model for Signature.
 type Signature struct {
 	Fingerprint *string `json:"fingerprint,omitempty"`
@@ -1230,6 +1292,12 @@ type StoredObject struct {
 	Repo   string  `json:"repo"`
 	Sha256 *string `json:"sha256,omitempty"`
 	Size   *int64  `json:"size,omitempty"`
+}
+
+// SyncUpstreamRequest defines model for SyncUpstreamRequest.
+type SyncUpstreamRequest struct {
+	// Reset Tracked branches to move to GitHub's commit even when diverged; admin.
+	Reset *[]string `json:"reset,omitempty"`
 }
 
 // Tag defines model for Tag.
@@ -1272,6 +1340,22 @@ type TokenCreated struct {
 	Token  Token  `json:"token"`
 }
 
+// TrackedBranch defines model for TrackedBranch.
+type TrackedBranch struct {
+	// Ahead Commits on the Lyra branch that the GitHub branch doesn't have.
+	Ahead int64 `json:"ahead"`
+
+	// Behind Commits on the GitHub branch that the Lyra branch doesn't have.
+	Behind int64  `json:"behind"`
+	Branch string `json:"branch"`
+
+	// Local The Lyra branch's commit; empty when it doesn't exist.
+	Local string `json:"local"`
+
+	// Upstream The GitHub branch's commit at the last sync; empty when it doesn't exist.
+	Upstream string `json:"upstream"`
+}
+
 // TreeResponse defines model for TreeResponse.
 type TreeResponse struct {
 	Empty   bool    `json:"empty"`
@@ -1281,6 +1365,54 @@ type TreeResponse struct {
 	Readme  string  `json:"readme"`
 	Ref     string  `json:"ref"`
 	Sha     string  `json:"sha"`
+}
+
+// UpstreamSync defines model for UpstreamSync.
+type UpstreamSync struct {
+	Branches      []BranchSync `json:"branches"`
+	DefaultBranch string       `json:"default_branch"`
+	EventId       int64        `json:"event_id"`
+}
+
+// UpstreamView defines model for UpstreamView.
+type UpstreamView struct {
+	Branches  []TrackedBranch `json:"branches"`
+	CreatedAt time.Time       `json:"created_at"`
+
+	// DefaultBranch The upstream's default branch at the last sync.
+	DefaultBranch string `json:"default_branch"`
+	Repo          string `json:"repo"`
+	SyncError     string `json:"sync_error"`
+
+	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.
+	SyncInterval int64      `json:"sync_interval"`
+	SyncedAt     *time.Time `json:"synced_at"`
+
+	// Tracked Branches besides the default branch that sync keeps up to date.
+	Tracked []string `json:"tracked"`
+	Url     string   `json:"url"`
+	User    string   `json:"user"`
+}
+
+// UpstreamWrite defines model for UpstreamWrite.
+type UpstreamWrite struct {
+	Branches  []TrackedBranch `json:"branches"`
+	CreatedAt time.Time       `json:"created_at"`
+
+	// DefaultBranch The upstream's default branch at the last sync.
+	DefaultBranch string `json:"default_branch"`
+	EventId       int64  `json:"event_id"`
+	Repo          string `json:"repo"`
+	SyncError     string `json:"sync_error"`
+
+	// SyncInterval Minutes between automatic syncs; 0 syncs only on request.
+	SyncInterval int64      `json:"sync_interval"`
+	SyncedAt     *time.Time `json:"synced_at"`
+
+	// Tracked Branches besides the default branch that sync keeps up to date.
+	Tracked []string `json:"tracked"`
+	Url     string   `json:"url"`
+	User    string   `json:"user"`
 }
 
 // ValueRequest defines model for ValueRequest.
@@ -1604,6 +1736,12 @@ type SetRuleJSONRequestBody = SetRuleRequest
 
 // SetSecretJSONRequestBody defines body for SetSecret for application/json ContentType.
 type SetSecretJSONRequestBody = ValueRequest
+
+// SetUpstreamJSONRequestBody defines body for SetUpstream for application/json ContentType.
+type SetUpstreamJSONRequestBody = SetUpstreamRequest
+
+// SyncUpstreamJSONRequestBody defines body for SyncUpstream for application/json ContentType.
+type SyncUpstreamJSONRequestBody = SyncUpstreamRequest
 
 // SetVariableJSONRequestBody defines body for SetVariable for application/json ContentType.
 type SetVariableJSONRequestBody = ValueRequest
@@ -2469,6 +2607,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 	GetRepositoryTree(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUpstream Remove the upstream and the refs fetched from it
+	//
+	// Scope: admin. Branches, pull requests and promotions stay.
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+	DeleteUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpstream The GitHub repository this one syncs from, with its tracked branches
+	//
+	// Scope: read. The token is never returned.
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+	GetUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpstreamWithBody Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpstream Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstream(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncUpstreamWithBody Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncUpstream Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstream(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListVariables List variables
 	//
@@ -4425,6 +4613,116 @@ func (c *Client) ListTags(ctx context.Context, owner string, repo string, reqEdi
 // Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 func (c *Client) GetRepositoryTree(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRepositoryTreeRequest(c.Server, owner, repo, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteUpstream Remove the upstream and the refs fetched from it
+//
+// Scope: admin. Branches, pull requests and promotions stay.
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+func (c *Client) DeleteUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUpstreamRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpstream The GitHub repository this one syncs from, with its tracked branches
+//
+// Scope: read. The token is never returned.
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+func (c *Client) GetUpstream(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpstreamRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpstreamWithBody Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *Client) SetUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpstreamRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpstream Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *Client) SetUpstream(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpstreamRequest(c.Server, owner, repo, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncUpstreamWithBody Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *Client) SyncUpstreamWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncUpstreamRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncUpstream Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *Client) SyncUpstream(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncUpstreamRequest(c.Server, owner, repo, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9423,6 +9721,196 @@ func NewGetRepositoryTreeRequest(server string, owner string, repo string, param
 	return req, nil
 }
 
+// NewDeleteUpstreamRequest constructs an http.Request for the DeleteUpstream method
+func NewDeleteUpstreamRequest(server string, owner string, repo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpstreamRequest constructs an http.Request for the GetUpstream method
+func NewGetUpstreamRequest(server string, owner string, repo string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetUpstreamRequest calls the generic SetUpstream builder with application/json body
+func NewSetUpstreamRequest(server string, owner string, repo string, body SetUpstreamJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetUpstreamRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewSetUpstreamRequestWithBody constructs an http.Request for the SetUpstream method, with any body, and a specified content type
+func NewSetUpstreamRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncUpstreamRequest calls the generic SyncUpstream builder with application/json body
+func NewSyncUpstreamRequest(server string, owner string, repo string, body SyncUpstreamJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSyncUpstreamRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewSyncUpstreamRequestWithBody constructs an http.Request for the SyncUpstream method, with any body, and a specified content type
+func NewSyncUpstreamRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/upstream/sync"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListVariablesRequest constructs an http.Request for the ListVariables method
 func NewListVariablesRequest(server string, owner string, repo string) (*http.Request, error) {
 	var err error
@@ -11186,6 +11674,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tree (the `GetRepositoryTree` operationId).
 	GetRepositoryTreeWithResponse(ctx context.Context, owner string, repo string, params *GetRepositoryTreeParams, reqEditors ...RequestEditorFn) (*GetRepositoryTreeResponse, error)
+
+	// DeleteUpstreamWithResponse Remove the upstream and the refs fetched from it
+	//
+	// Scope: admin. Branches, pull requests and promotions stay.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+	DeleteUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*DeleteUpstreamResponse, error)
+
+	// GetUpstreamWithResponse The GitHub repository this one syncs from, with its tracked branches
+	//
+	// Scope: read. The token is never returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+	GetUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*GetUpstreamResponse, error)
+
+	// SetUpstreamWithBodyWithResponse Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error)
+
+	// SetUpstreamWithResponse Set the GitHub repository this one syncs from
+	//
+	// Scope: admin. Doesn't sync; call syncUpstream for that.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+	SetUpstreamWithResponse(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error)
+
+	// SyncUpstreamWithBodyWithResponse Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error)
+
+	// SyncUpstreamWithResponse Fetch the upstream and move the tracked branches
+	//
+	// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+	SyncUpstreamWithResponse(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error)
 
 	// ListVariablesWithResponse List variables
 	//
@@ -15293,6 +15835,198 @@ func (r GetRepositoryTreeResponse) ContentType() string {
 	return ""
 }
 
+type DeleteUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedWithEvent
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteUpstreamResponse) GetJSON200() *DeletedWithEvent {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamView
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpstreamResponse) GetJSON200() *UpstreamView {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetUpstreamResponse) GetJSON200() *UpstreamWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncUpstreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpstreamSync
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncUpstreamResponse) GetJSON200() *UpstreamSync {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SyncUpstreamResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncUpstreamResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncUpstreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncUpstreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncUpstreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVariablesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17668,6 +18402,96 @@ func (c *ClientWithResponses) GetRepositoryTreeWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetRepositoryTreeResponse(rsp)
+}
+
+// DeleteUpstreamWithResponse Remove the upstream and the refs fetched from it
+//
+// Scope: admin. Branches, pull requests and promotions stay.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/upstream (the `DeleteUpstream` operationId).
+func (c *ClientWithResponses) DeleteUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*DeleteUpstreamResponse, error) {
+	rsp, err := c.DeleteUpstream(ctx, owner, repo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUpstreamResponse(rsp)
+}
+
+// GetUpstreamWithResponse The GitHub repository this one syncs from, with its tracked branches
+//
+// Scope: read. The token is never returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/upstream (the `GetUpstream` operationId).
+func (c *ClientWithResponses) GetUpstreamWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*GetUpstreamResponse, error) {
+	rsp, err := c.GetUpstream(ctx, owner, repo, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpstreamResponse(rsp)
+}
+
+// SetUpstreamWithBodyWithResponse Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *ClientWithResponses) SetUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error) {
+	rsp, err := c.SetUpstreamWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpstreamResponse(rsp)
+}
+
+// SetUpstreamWithResponse Set the GitHub repository this one syncs from
+//
+// Scope: admin. Doesn't sync; call syncUpstream for that.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/upstream (the `SetUpstream` operationId).
+func (c *ClientWithResponses) SetUpstreamWithResponse(ctx context.Context, owner string, repo string, body SetUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpstreamResponse, error) {
+	rsp, err := c.SetUpstream(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpstreamResponse(rsp)
+}
+
+// SyncUpstreamWithBodyWithResponse Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *ClientWithResponses) SyncUpstreamWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error) {
+	rsp, err := c.SyncUpstreamWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncUpstreamResponse(rsp)
+}
+
+// SyncUpstreamWithResponse Fetch the upstream and move the tracked branches
+//
+// Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/upstream/sync (the `SyncUpstream` operationId).
+func (c *ClientWithResponses) SyncUpstreamWithResponse(ctx context.Context, owner string, repo string, body SyncUpstreamJSONRequestBody, reqEditors ...RequestEditorFn) (*SyncUpstreamResponse, error) {
+	rsp, err := c.SyncUpstream(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncUpstreamResponse(rsp)
 }
 
 // ListVariablesWithResponse List variables
@@ -20702,6 +21526,138 @@ func ParseGetRepositoryTreeResponse(rsp *http.Response) (*GetRepositoryTreeRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TreeResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUpstreamResponse parses an HTTP response from a DeleteUpstreamWithResponse call
+func ParseDeleteUpstreamResponse(rsp *http.Response) (*DeleteUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedWithEvent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpstreamResponse parses an HTTP response from a GetUpstreamWithResponse call
+func ParseGetUpstreamResponse(rsp *http.Response) (*GetUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetUpstreamResponse parses an HTTP response from a SetUpstreamWithResponse call
+func ParseSetUpstreamResponse(rsp *http.Response) (*SetUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncUpstreamResponse parses an HTTP response from a SyncUpstreamWithResponse call
+func ParseSyncUpstreamResponse(rsp *http.Response) (*SyncUpstreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncUpstreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpstreamSync
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

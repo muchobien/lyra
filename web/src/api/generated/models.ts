@@ -978,6 +978,100 @@ export interface TreeResponse {
   sha: string;
 }
 
+export interface TrackedBranch {
+  /** Commits on the Lyra branch that the GitHub branch doesn't have. */
+  ahead: number;
+  /** Commits on the GitHub branch that the Lyra branch doesn't have. */
+  behind: number;
+  branch: string;
+  /** The Lyra branch's commit; empty when it doesn't exist. */
+  local: string;
+  /** The GitHub branch's commit at the last sync; empty when it doesn't exist. */
+  upstream: string;
+}
+
+export interface UpstreamView {
+  branches: TrackedBranch[];
+  created_at: string;
+  /** The upstream's default branch at the last sync. */
+  default_branch: string;
+  repo: string;
+  sync_error: string;
+  /** Minutes between automatic syncs; 0 syncs only on request. */
+  sync_interval: number;
+  /** @nullable */
+  synced_at: string | null;
+  /** Branches besides the default branch that sync keeps up to date. */
+  tracked: string[];
+  url: string;
+  user: string;
+}
+
+export interface SetUpstreamRequest {
+  /**
+     * Minutes between automatic syncs; 0 is off.
+     * @minimum 0
+     */
+  sync_interval?: number;
+  /** GitHub token for contents and pull requests; kept when omitted. */
+  token?: string;
+  /** Branches besides the default branch that sync updates. */
+  tracked?: string[];
+  /** The GitHub repository, such as https://github.com/acme/api. */
+  url: string;
+}
+
+export interface UpstreamWrite {
+  branches: TrackedBranch[];
+  created_at: string;
+  /** The upstream's default branch at the last sync. */
+  default_branch: string;
+  event_id: number;
+  repo: string;
+  sync_error: string;
+  /** Minutes between automatic syncs; 0 syncs only on request. */
+  sync_interval: number;
+  /** @nullable */
+  synced_at: string | null;
+  /** Branches besides the default branch that sync keeps up to date. */
+  tracked: string[];
+  url: string;
+  user: string;
+}
+
+export interface SyncUpstreamRequest {
+  /** Tracked branches to move to GitHub's commit even when diverged; admin. */
+  reset?: string[];
+}
+
+export type BranchSyncResult = typeof BranchSyncResult[keyof typeof BranchSyncResult];
+
+
+export const BranchSyncResult = {
+  created: 'created',
+  unchanged: 'unchanged',
+  'fast-forwarded': 'fast-forwarded',
+  followed: 'followed',
+  reset: 'reset',
+  diverged: 'diverged',
+  gone: 'gone',
+} as const;
+
+export interface BranchSync {
+  branch: string;
+  local: string;
+  /** The Lyra branch's commit before the sync, when the sync moved it. */
+  previous?: string;
+  result: BranchSyncResult;
+  upstream: string;
+}
+
+export interface UpstreamSync {
+  branches: BranchSync[];
+  default_branch: string;
+  event_id: number;
+}
+
 export interface Variable {
   name: string;
   updated_at: string;

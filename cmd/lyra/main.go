@@ -124,7 +124,24 @@ func serveCommand() *cobra.Command {
 	addListenFlags(command, &options)
 	addStorageFlags(command, &options.config)
 	addActionsFlags(command, &options.config)
+	addUpstreamFlags(command, &options.config)
 	return command
+}
+
+func addUpstreamFlags(command *cobra.Command, config *server.Config) {
+	flags := command.Flags()
+	flags.StringVar(
+		&config.GitHubURL,
+		"github-url",
+		envOr("LYRA_GITHUB_URL", "https://github.com"),
+		"GitHub host that upstream repositories are fetched from and promoted to (LYRA_GITHUB_URL)",
+	)
+	flags.StringVar(
+		&config.GitHubAPIURL,
+		"github-api-url",
+		envOr("LYRA_GITHUB_API_URL", "https://api.github.com"),
+		"GitHub REST API that promotions open pull requests through (LYRA_GITHUB_API_URL)",
+	)
 }
 
 func addListenFlags(command *cobra.Command, options *serveOptions) {

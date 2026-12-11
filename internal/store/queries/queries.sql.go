@@ -1252,6 +1252,18 @@ func (q *Queries) DeleteToken(ctx context.Context, arg DeleteTokenParams) (int64
 	return result.RowsAffected()
 }
 
+const deleteUpstream = `-- name: DeleteUpstream :execrows
+DELETE FROM upstreams WHERE repo = ?
+`
+
+func (q *Queries) DeleteUpstream(ctx context.Context, repo string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUpstream, repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteVariable = `-- name: DeleteVariable :execrows
 DELETE FROM variables WHERE repo = ? AND name = ?
 `
@@ -1752,6 +1764,28 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 		&i.StartedAt,
 		&i.StoppedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUpstream = `-- name: GetUpstream :one
+SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at FROM upstreams WHERE repo = ?
+`
+
+func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error) {
+	row := q.db.QueryRowContext(ctx, getUpstream, repo)
+	var i Upstream
+	err := row.Scan(
+		&i.Repo,
+		&i.Url,
+		&i.Token,
+		&i.DefaultBranch,
+		&i.Tracked,
+		&i.SyncInterval,
+		&i.SyncedAt,
+		&i.SyncError,
+		&i.User,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -3431,6 +3465,44 @@ func (q *Queries) ListTokens(ctx context.Context, user string) ([]Token, error) 
 	return items, nil
 }
 
+const listUpstreams = `-- name: ListUpstreams :many
+SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at FROM upstreams ORDER BY repo
+`
+
+func (q *Queries) ListUpstreams(ctx context.Context) ([]Upstream, error) {
+	rows, err := q.db.QueryContext(ctx, listUpstreams)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Upstream
+	for rows.Next() {
+		var i Upstream
+		if err := rows.Scan(
+			&i.Repo,
+			&i.Url,
+			&i.Token,
+			&i.DefaultBranch,
+			&i.Tracked,
+			&i.SyncInterval,
+			&i.SyncedAt,
+			&i.SyncError,
+			&i.User,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserKeys = `-- name: ListUserKeys :many
 SELECT id, user, title, agent, public_key, fingerprint, signing, created_at FROM keys WHERE user = ? ORDER BY id
 `
@@ -3598,6 +3670,27 @@ func (q *Queries) MergePull(ctx context.Context, arg MergePullParams) error {
 		arg.BaseSha,
 		arg.MergedAt,
 		arg.ItemID,
+	)
+	return err
+}
+
+const recordUpstreamSync = `-- name: RecordUpstreamSync :exec
+UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?
+`
+
+type RecordUpstreamSyncParams struct {
+	DefaultBranch string       `json:"default_branch"`
+	SyncedAt      sql.NullTime `json:"synced_at"`
+	SyncError     string       `json:"sync_error"`
+	Repo          string       `json:"repo"`
+}
+
+func (q *Queries) RecordUpstreamSync(ctx context.Context, arg RecordUpstreamSyncParams) error {
+	_, err := q.db.ExecContext(ctx, recordUpstreamSync,
+		arg.DefaultBranch,
+		arg.SyncedAt,
+		arg.SyncError,
+		arg.Repo,
 	)
 	return err
 }
@@ -3792,6 +3885,53 @@ type SetTaskLogParams struct {
 func (q *Queries) SetTaskLog(ctx context.Context, arg SetTaskLogParams) error {
 	_, err := q.db.ExecContext(ctx, setTaskLog, arg.LogLength, arg.LogObject, arg.ID)
 	return err
+}
+
+const setUpstream = `-- name: SetUpstream :one
+INSERT INTO upstreams (repo, url, token, tracked, sync_interval, user, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (repo) DO UPDATE SET
+	url = excluded.url,
+	token = excluded.token,
+	tracked = excluded.tracked,
+	sync_interval = excluded.sync_interval
+RETURNING repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at
+`
+
+type SetUpstreamParams struct {
+	Repo         string    `json:"repo"`
+	Url          string    `json:"url"`
+	Token        []byte    `json:"token"`
+	Tracked      string    `json:"tracked"`
+	SyncInterval int64     `json:"sync_interval"`
+	User         string    `json:"user"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+func (q *Queries) SetUpstream(ctx context.Context, arg SetUpstreamParams) (Upstream, error) {
+	row := q.db.QueryRowContext(ctx, setUpstream,
+		arg.Repo,
+		arg.Url,
+		arg.Token,
+		arg.Tracked,
+		arg.SyncInterval,
+		arg.User,
+		arg.CreatedAt,
+	)
+	var i Upstream
+	err := row.Scan(
+		&i.Repo,
+		&i.Url,
+		&i.Token,
+		&i.DefaultBranch,
+		&i.Tracked,
+		&i.SyncInterval,
+		&i.SyncedAt,
+		&i.SyncError,
+		&i.User,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const setVariable = `-- name: SetVariable :exec

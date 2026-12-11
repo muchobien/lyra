@@ -226,6 +226,34 @@ components:
         - markdown
         - binary
       type: object
+    BranchSync:
+      additionalProperties: false
+      properties:
+        branch:
+          type: string
+        local:
+          type: string
+        previous:
+          description: The Lyra branch's commit before the sync, when the sync moved it.
+          type: string
+        result:
+          enum:
+            - created
+            - unchanged
+            - fast-forwarded
+            - followed
+            - reset
+            - diverged
+            - gone
+          type: string
+        upstream:
+          type: string
+      required:
+        - branch
+        - result
+        - local
+        - upstream
+      type: object
     BranchView:
       additionalProperties: false
       properties:
@@ -2562,6 +2590,28 @@ components:
       required:
         - pattern
       type: object
+    SetUpstreamRequest:
+      additionalProperties: false
+      properties:
+        sync_interval:
+          description: Minutes between automatic syncs; 0 is off.
+          format: int64
+          minimum: 0
+          type: integer
+        token:
+          description: GitHub token for contents and pull requests; kept when omitted.
+          type: string
+        tracked:
+          description: Branches besides the default branch that sync updates.
+          items:
+            type: string
+          type: array
+        url:
+          description: The GitHub repository, such as https://github.com/acme/api.
+          type: string
+      required:
+        - url
+      type: object
     Signature:
       additionalProperties: false
       properties:
@@ -2640,6 +2690,15 @@ components:
         - repo
         - name
         - path
+      type: object
+    SyncUpstreamRequest:
+      additionalProperties: false
+      properties:
+        reset:
+          description: Tracked branches to move to GitHub's commit even when diverged; admin.
+          items:
+            type: string
+          type: array
       type: object
     Tag:
       additionalProperties: false
@@ -2744,6 +2803,32 @@ components:
         - secret
         - token
       type: object
+    TrackedBranch:
+      additionalProperties: false
+      properties:
+        ahead:
+          description: Commits on the Lyra branch that the GitHub branch doesn't have.
+          format: int64
+          type: integer
+        behind:
+          description: Commits on the GitHub branch that the Lyra branch doesn't have.
+          format: int64
+          type: integer
+        branch:
+          type: string
+        local:
+          description: The Lyra branch's commit; empty when it doesn't exist.
+          type: string
+        upstream:
+          description: The GitHub branch's commit at the last sync; empty when it doesn't exist.
+          type: string
+      required:
+        - branch
+        - local
+        - upstream
+        - ahead
+        - behind
+      type: object
     TreeResponse:
       additionalProperties: false
       properties:
@@ -2773,6 +2858,121 @@ components:
         - entries
         - last
         - readme
+      type: object
+    UpstreamSync:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/BranchSync"
+          type: array
+        default_branch:
+          type: string
+        event_id:
+          format: int64
+          type: integer
+      required:
+        - default_branch
+        - branches
+        - event_id
+      type: object
+    UpstreamView:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/TrackedBranch"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        default_branch:
+          description: The upstream's default branch at the last sync.
+          type: string
+        repo:
+          type: string
+        sync_error:
+          type: string
+        sync_interval:
+          description: Minutes between automatic syncs; 0 syncs only on request.
+          format: int64
+          type: integer
+        synced_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        tracked:
+          description: Branches besides the default branch that sync keeps up to date.
+          items:
+            type: string
+          type: array
+        url:
+          type: string
+        user:
+          type: string
+      required:
+        - branches
+        - repo
+        - url
+        - default_branch
+        - tracked
+        - sync_interval
+        - synced_at
+        - sync_error
+        - user
+        - created_at
+      type: object
+    UpstreamWrite:
+      additionalProperties: false
+      properties:
+        branches:
+          items:
+            $ref: "#/components/schemas/TrackedBranch"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        default_branch:
+          description: The upstream's default branch at the last sync.
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        repo:
+          type: string
+        sync_error:
+          type: string
+        sync_interval:
+          description: Minutes between automatic syncs; 0 syncs only on request.
+          format: int64
+          type: integer
+        synced_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        tracked:
+          description: Branches besides the default branch that sync keeps up to date.
+          items:
+            type: string
+          type: array
+        url:
+          type: string
+        user:
+          type: string
+      required:
+        - branches
+        - event_id
+        - repo
+        - url
+        - default_branch
+        - tracked
+        - sync_interval
+        - synced_at
+        - sync_error
+        - user
+        - created_at
       type: object
     ValueRequest:
       additionalProperties: false
@@ -6024,6 +6224,140 @@ paths:
       summary: Browse repository files and rendered README
       tags:
         - Workspaces
+  /api/repos/{owner}/{repo}/upstream:
+    delete:
+      description: "Scope: admin. Branches, pull requests and promotions stay."
+      operationId: deleteUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedWithEvent"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Remove the upstream and the refs fetched from it
+      tags:
+        - Upstream
+    get:
+      description: "Scope: read. The token is never returned."
+      operationId: getUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamView"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: The GitHub repository this one syncs from, with its tracked branches
+      tags:
+        - Upstream
+    put:
+      description: "Scope: admin. Doesn't sync; call syncUpstream for that."
+      operationId: setUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUpstreamRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Set the GitHub repository this one syncs from
+      tags:
+        - Upstream
+  /api/repos/{owner}/{repo}/upstream/sync:
+    post:
+      description: "Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched."
+      operationId: syncUpstream
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncUpstreamRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamSync"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Fetch the upstream and move the tracked branches
+      tags:
+        - Upstream
   /api/repos/{owner}/{repo}/variables:
     get:
       description: "Scope: read."

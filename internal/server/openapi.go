@@ -69,6 +69,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerIssues(api)
 	s.registerPulls(api)
 	s.registerReviews(api)
+	s.registerUpstreams(api)
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
 	s.registerRuns(api)
@@ -325,6 +326,32 @@ func (s *Server) registerReviews(api huma.API) {
 		OperationID: "deleteRule", Method: http.MethodDelete, Path: rules, Tags: tags,
 		Summary: "Delete a branch rule", Description: "Scope: admin.",
 	}, s.handleDeleteRule)
+}
+
+func (s *Server) registerUpstreams(api huma.API) {
+	upstream := "/api/repos/{owner}/{repo}/upstream"
+	tags := []string{"Upstream"}
+	register(api, huma.Operation{
+		OperationID: "getUpstream", Method: http.MethodGet, Path: upstream, Tags: tags,
+		Summary:     "The GitHub repository this one syncs from, with its tracked branches",
+		Description: "Scope: read. The token is never returned.",
+	}, s.handleGetUpstream)
+	register(api, huma.Operation{
+		OperationID: "setUpstream", Method: http.MethodPut, Path: upstream, Tags: tags,
+		Summary:     "Set the GitHub repository this one syncs from",
+		Description: "Scope: admin. Doesn't sync; call syncUpstream for that.",
+	}, s.handleSetUpstream)
+	register(api, huma.Operation{
+		OperationID: "deleteUpstream", Method: http.MethodDelete, Path: upstream, Tags: tags,
+		Summary:     "Remove the upstream and the refs fetched from it",
+		Description: "Scope: admin. Branches, pull requests and promotions stay.",
+	}, s.handleDeleteUpstream)
+	register(api, huma.Operation{
+		OperationID: "syncUpstream", Method: http.MethodPost, Path: upstream + "/sync", Tags: tags,
+		Summary: "Fetch the upstream and move the tracked branches",
+		Description: "Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, " +
+			"then moves each tracked branch when it has no commits of its own. Other branches are never touched.",
+	}, s.handleSyncUpstream)
 }
 
 func pathParams(names ...string) []*huma.Param {

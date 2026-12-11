@@ -109,15 +109,20 @@ import type {
   Secret,
   SecretSet,
   SetRuleRequest,
+  SetUpstreamRequest,
   SigningKeyView,
   StatusView,
   StorageCheck,
+  SyncUpstreamRequest,
   Tag,
   Token,
   TokenCreated,
   TreeResponse,
   UploadAssetParams,
   UploadAttachmentParams,
+  UpstreamSync,
+  UpstreamView,
+  UpstreamWrite,
   ValueRequest,
   Variable,
   VariableSet,
@@ -9174,6 +9179,392 @@ export function useGetRepositoryTree<TData = Awaited<ReturnType<typeof getReposi
 
 
 
+
+export const getDeleteUpstreamUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/upstream`
+}
+
+/**
+ * Scope: admin. Branches, pull requests and promotions stay.
+ * @summary Remove the upstream and the refs fetched from it
+ */
+export const deleteUpstream = async (owner: string,
+    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedWithEvent> => {
+
+  return orvalFetch<DeletedWithEvent>(getDeleteUpstreamUrl(owner,repo),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteUpstreamMutationKey = () => ['deleteUpstream'] as const;
+
+export const getDeleteUpstreamMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUpstream>>, TError,DeleteUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteUpstream>>, TError,DeleteUpstreamMutationVariables, TContext> => {
+
+const mutationKey = getDeleteUpstreamMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteUpstream>>, DeleteUpstreamMutationVariables> = (props) => {
+          const {owner,repo} = props ?? {};
+
+          return  deleteUpstream(owner,repo,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteUpstreamMutationResult = NonNullable<Awaited<ReturnType<typeof deleteUpstream>>>
+
+    export type DeleteUpstreamMutationError = ErrorType<ErrorBody>
+    export type DeleteUpstreamMutationVariables = {owner: string;repo: string}
+
+    /**
+ * Scope: admin. Branches, pull requests and promotions stay.
+ * @summary Remove the upstream and the refs fetched from it
+ */
+export const useDeleteUpstream = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUpstream>>, TError,DeleteUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteUpstream>>,
+        TError,
+        DeleteUpstreamMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteUpstreamMutationOptions(options), queryClient);
+    }
+
+export const getGetUpstreamUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/upstream`
+}
+
+/**
+ * Scope: read. The token is never returned.
+ * @summary The GitHub repository this one syncs from, with its tracked branches
+ */
+export const getUpstream = async (owner: string,
+    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamView> => {
+
+  return orvalFetch<UpstreamView>(getGetUpstreamUrl(owner,repo),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUpstreamQueryKey = (owner: string,
+    repo: string,) => {
+    return [
+    `/api/repos/${owner}/${repo}/upstream`
+    ] as const;
+    }
+
+
+export const getGetUpstreamQueryOptions = <TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUpstreamQueryKey(owner,repo);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUpstream>>> = ({ signal }) => getUpstream(owner,repo, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetUpstreamQueryResult = NonNullable<Awaited<ReturnType<typeof getUpstream>>>
+export type GetUpstreamQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read. The token is never returned.
+ * @summary The GitHub repository this one syncs from, with its tracked branches
+ */
+export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUpstream>>,
+          TError,
+          Awaited<ReturnType<typeof getUpstream>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. The token is never returned.
+ * @summary The GitHub repository this one syncs from, with its tracked branches
+ */
+export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUpstream>>,
+          TError,
+          Awaited<ReturnType<typeof getUpstream>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. The token is never returned.
+ * @summary The GitHub repository this one syncs from, with its tracked branches
+ */
+export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. The token is never returned.
+ * @summary The GitHub repository this one syncs from, with its tracked branches
+ */
+export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpstream>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetUpstreamQueryOptions(owner,repo,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetUpstreamUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/upstream`
+}
+
+/**
+ * Scope: admin. Doesn't sync; call syncUpstream for that.
+ * @summary Set the GitHub repository this one syncs from
+ */
+export const setUpstream = async (owner: string,
+    repo: string,
+    setUpstreamRequest: SetUpstreamRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<UpstreamWrite>(getSetUpstreamUrl(owner,repo),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setUpstreamRequest)
+  }
+);}
+
+
+
+
+
+export const getSetUpstreamMutationKey = () => ['setUpstream'] as const;
+
+export const getSetUpstreamMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUpstream>>, TError,SetUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setUpstream>>, TError,SetUpstreamMutationVariables, TContext> => {
+
+const mutationKey = getSetUpstreamMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setUpstream>>, SetUpstreamMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  setUpstream(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetUpstreamMutationResult = NonNullable<Awaited<ReturnType<typeof setUpstream>>>
+    export type SetUpstreamMutationBody = SetUpstreamRequest
+    export type SetUpstreamMutationError = ErrorType<ErrorBody>
+    export type SetUpstreamMutationVariables = {owner: string;repo: string;data: SetUpstreamRequest}
+
+    /**
+ * Scope: admin. Doesn't sync; call syncUpstream for that.
+ * @summary Set the GitHub repository this one syncs from
+ */
+export const useSetUpstream = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUpstream>>, TError,SetUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setUpstream>>,
+        TError,
+        SetUpstreamMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetUpstreamMutationOptions(options), queryClient);
+    }
+
+export const getSyncUpstreamUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/upstream/sync`
+}
+
+/**
+ * Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+ * @summary Fetch the upstream and move the tracked branches
+ */
+export const syncUpstream = async (owner: string,
+    repo: string,
+    syncUpstreamRequest: SyncUpstreamRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamSync> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<UpstreamSync>(getSyncUpstreamUrl(owner,repo),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(syncUpstreamRequest)
+  }
+);}
+
+
+
+
+
+export const getSyncUpstreamMutationKey = () => ['syncUpstream'] as const;
+
+export const getSyncUpstreamMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncUpstream>>, TError,SyncUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncUpstream>>, TError,SyncUpstreamMutationVariables, TContext> => {
+
+const mutationKey = getSyncUpstreamMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncUpstream>>, SyncUpstreamMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  syncUpstream(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncUpstreamMutationResult = NonNullable<Awaited<ReturnType<typeof syncUpstream>>>
+    export type SyncUpstreamMutationBody = SyncUpstreamRequest
+    export type SyncUpstreamMutationError = ErrorType<ErrorBody>
+    export type SyncUpstreamMutationVariables = {owner: string;repo: string;data: SyncUpstreamRequest}
+
+    /**
+ * Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
+ * @summary Fetch the upstream and move the tracked branches
+ */
+export const useSyncUpstream = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncUpstream>>, TError,SyncUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof syncUpstream>>,
+        TError,
+        SyncUpstreamMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSyncUpstreamMutationOptions(options), queryClient);
+    }
 
 export const getListVariablesUrl = (owner: string,
     repo: string,) => {

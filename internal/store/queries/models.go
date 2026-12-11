@@ -316,6 +316,19 @@ type Token struct {
 	LastUsedAt sql.NullTime `json:"last_used_at"`
 }
 
+type Upstream struct {
+	Repo          string       `json:"repo"`
+	Url           string       `json:"url"`
+	Token         []byte       `json:"token"`
+	DefaultBranch string       `json:"default_branch"`
+	Tracked       string       `json:"tracked"`
+	SyncInterval  int64        `json:"sync_interval"`
+	SyncedAt      sql.NullTime `json:"synced_at"`
+	SyncError     string       `json:"sync_error"`
+	User          string       `json:"user"`
+	CreatedAt     time.Time    `json:"created_at"`
+}
+
 type Variable struct {
 	Repo      string    `json:"repo"`
 	Name      string    `json:"name"`
