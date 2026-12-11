@@ -631,6 +631,9 @@ components:
         name:
           description: owner/name
           type: string
+        upstream:
+          $ref: "#/components/schemas/SetUpstreamRequest"
+          description: "Import from GitHub: set this upstream and sync."
       required:
         - name
       type: object

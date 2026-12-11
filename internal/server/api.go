@@ -34,8 +34,9 @@ type meView struct {
 }
 
 type createRepoRequest struct {
-	Name        string `json:"name" doc:"owner/name"`
-	Description string `json:"description,omitzero"`
+	Name        string              `json:"name" doc:"owner/name"`
+	Description string              `json:"description,omitzero"`
+	Upstream    *setUpstreamRequest `json:"upstream,omitzero" doc:"Import from GitHub: set this upstream and sync."`
 }
 
 type repoCreated struct {
@@ -123,6 +124,14 @@ func (s *Server) handleCreateRepo(r *http.Request, input *bodyInput[createRepoRe
 	if !id.can(scopeAdmin, request.Name) {
 		return nil, forbidden("token lacks admin access to " + request.Name)
 	}
+	if request.Upstream != nil {
+		if _, err := s.upstreamURL(request.Upstream.URL); err != nil {
+			return nil, err
+		}
+		if request.Upstream.Token == "" {
+			return nil, badRequest("a token is required to import from GitHub")
+		}
+	}
 	repo, err := s.store.CreateRepo(ctx, request.Name, request.Description, id.actor.User)
 	if store.IsUniqueViolation(err) {
 		return nil, conflict("repository already exists")
@@ -139,6 +148,11 @@ func (s *Server) handleCreateRepo(r *http.Request, input *bodyInput[createRepoRe
 	created := repoCreated{Description: repo.Description}
 	if _, err := s.store.AddEvent(ctx, "repo.create", repo.Name, id.actor, created); err != nil {
 		return nil, err
+	}
+	if request.Upstream != nil {
+		if err := s.importUpstream(ctx, id.actor, repo.Name, *request.Upstream); err != nil {
+			return nil, err
+		}
 	}
 	view, err := s.repoView(r, repo)
 	if err != nil {

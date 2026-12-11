@@ -8,6 +8,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -96,17 +97,36 @@ saved file's path and size.`,
 }
 
 func (app *app) repoCreateCommand() *cobra.Command {
-	var description string
+	var description, upstream, tokenFile string
+	var tracked []string
 	create := &cobra.Command{
 		Use:   "create <owner>/<name>",
-		Short: "Create a repository under an existing owner",
-		Args:  ExactArgs(1),
+		Short: "Create a repository under an existing owner, optionally imported from GitHub",
+		Long: `Create a repository under an existing owner. With --upstream and --token-file, import
+it from GitHub: the upstream is set and synced before the command returns, and the repository
+isn't created when that fails. See lyra upstream --help.`,
+		Args: ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body := lyraapi.CreateRepoRequest{Name: args[0], Description: &description}
+			if upstream != "" {
+				if tokenFile == "" {
+					return UsageError{errors.New("--upstream needs --token-file")}
+				}
+				token, err := readInput(cmd, tokenFile)
+				if err != nil {
+					return err
+				}
+				value := strings.TrimSpace(string(token))
+				body.Upstream = &lyraapi.SetUpstreamRequest{Url: upstream, Token: &value, Tracked: &tracked}
+			}
 			return app.show(cmd)(app.client.api.CreateRepo(cmd.Context(), body))
 		},
 	}
-	create.Flags().StringVar(&description, "description", "", "repository description")
+	flags := create.Flags()
+	flags.StringVar(&description, "description", "", "repository description")
+	flags.StringVar(&upstream, "upstream", "", "GitHub repository to import, such as https://github.com/acme/api")
+	flags.StringVar(&tokenFile, "token-file", "", "file with the GitHub token for --upstream, or - for stdin")
+	flags.StringSliceVar(&tracked, "track", nil, "branches besides the default branch to keep in sync")
 	return create
 }
 

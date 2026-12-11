@@ -4,7 +4,14 @@ A repository can sync from a GitHub repository, its upstream, while staying a se
 repository: agents clone, push and open pull requests in Lyra, and nothing reaches GitHub
 until it's promoted.
 
-## Setting an upstream
+## Importing and setting an upstream
+
+```sh
+lyra repo create acme/api --upstream https://github.com/acme/api --token-file gh-token
+```
+
+imports the repository: the upstream is set and synced before the command returns, and the
+repository isn't created when that fails. An existing repository gets one with:
 
 ```sh
 lyra upstream set -R acme/api https://github.com/acme/api --token-file gh-token

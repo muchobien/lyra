@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -192,6 +193,32 @@ func (s *Server) handleSetUpstream(r *http.Request, input *setUpstreamInput) (*b
 		return nil, err
 	}
 	return reply(upstreamWrite{Upstream: view.Upstream, Branches: view.Branches, EventID: eventID})
+}
+
+func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo string, request setUpstreamRequest) error {
+	url, err := s.upstreamURL(request.URL)
+	if err != nil {
+		return err
+	}
+	sealed, err := s.sealSecret([]byte(request.Token))
+	if err != nil {
+		return err
+	}
+	upstream := store.Upstream{Repo: repo, URL: url, Tracked: request.Tracked, SyncInterval: request.SyncInterval}
+	upstream.Token = sealed
+	if _, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
+		_, err = s.syncUpstream(ctx, repo, actor, nil)
+	}
+	if err == nil {
+		return nil
+	}
+	if cleanup := s.store.DeleteRepo(ctx, repo); cleanup != nil {
+		return cleanup
+	}
+	if cleanup := os.RemoveAll(s.repoDir(repo)); cleanup != nil {
+		return cleanup
+	}
+	return conflict("importing from " + url + " failed, so the repository wasn't created: " + err.Error())
 }
 
 func (s *Server) handleDeleteUpstream(r *http.Request, input *RepoPath) (*body[deletedWithEvent], error) {

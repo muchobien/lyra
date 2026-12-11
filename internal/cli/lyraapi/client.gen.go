@@ -474,7 +474,8 @@ type CreateRepoRequest struct {
 	Description *string `json:"description,omitempty"`
 
 	// Name owner/name
-	Name string `json:"name"`
+	Name     string              `json:"name"`
+	Upstream *SetUpstreamRequest `json:"upstream,omitempty"`
 }
 
 // CreateTokenRequest defines model for CreateTokenRequest.

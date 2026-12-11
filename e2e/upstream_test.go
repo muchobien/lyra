@@ -45,6 +45,52 @@ func syncResults(result syncResult) map[string]string {
 	return results
 }
 
+func TestUpstreamImport(test *testing.T) {
+	hub := startGitHub(test)
+	github := hub.createRepo(test, "acme/api")
+	srv := startServerWithGitHub(test, hub)
+	token := adminToken(test, srv)
+	team := newSource(test)
+	mustGit(test, team, "checkout", "-q", "-b", "trunk")
+	commitFile(test, team, "README.md", "# API\n", "m1")
+	mustGit(test, team, "push", "-q", github, "trunk")
+	mustGit(test, "", "--git-dir", github, "symbolic-ref", "HEAD", "refs/heads/trunk")
+	mustGit(test, team, "tag", "-a", "v1", "-m", "v1")
+	mustGit(test, team, "push", "-q", github, "v1")
+	if result := runLyra(test, srv, token, "owner", "create", "acme"); result.code != 0 {
+		test.Fatalf("owner create: %+v", result)
+	}
+	tokenFile := filepath.Join(test.TempDir(), "token")
+	badFile := filepath.Join(test.TempDir(), "bad")
+	if err := os.WriteFile(tokenFile, []byte(githubToken), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	if err := os.WriteFile(badFile, []byte("wrong"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	failed := runLyra(test, srv, token, "repo", "create", "acme/api", "--upstream", hub.url+"/acme/api", "--token-file", badFile)
+	if failed.code != 1 || !strings.Contains(failed.stderr, "wasn't created") {
+		test.Errorf("import with a bad token: %+v", failed)
+	}
+	if result := runLyra(test, srv, token, "repo", "view", "acme/api"); result.code != 1 {
+		test.Errorf("repository exists after a failed import: %+v", result)
+	}
+	var repo struct {
+		DefaultBranch string `json:"default_branch"`
+		Branches      []struct {
+			Name string `json:"name"`
+			SHA  string `json:"sha"`
+		} `json:"branches"`
+	}
+	lyraJSON(test, srv, token, &repo, "repo", "create", "acme/api", "--upstream", hub.url+"/acme/api", "--token-file", tokenFile)
+	if repo.DefaultBranch != "trunk" || len(repo.Branches) != 1 || repo.Branches[0].SHA != mustGit(test, team, "rev-parse", "trunk") {
+		test.Errorf("imported repository = %+v", repo)
+	}
+	if tags := runLyra(test, srv, token, "tag", "list", "-R", "acme/api"); !strings.Contains(tags.stdout, "[]") {
+		test.Errorf("imported tags are visible: %s", tags.stdout)
+	}
+}
+
 func TestUpstreamSync(test *testing.T) {
 	hub := startGitHub(test)
 	github := hub.createRepo(test, "acme/api")

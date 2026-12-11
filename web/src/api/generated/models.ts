@@ -144,10 +144,26 @@ export interface RepoView {
   name: string;
 }
 
+export interface SetUpstreamRequest {
+  /**
+     * Minutes between automatic syncs; 0 is off.
+     * @minimum 0
+     */
+  sync_interval?: number;
+  /** GitHub token for contents and pull requests; kept when omitted. */
+  token?: string;
+  /** Branches besides the default branch that sync updates. */
+  tracked?: string[];
+  /** The GitHub repository, such as https://github.com/acme/api. */
+  url: string;
+}
+
 export interface CreateRepoRequest {
   description?: string;
   /** owner/name */
   name: string;
+  /** Import from GitHub: set this upstream and sync. */
+  upstream?: SetUpstreamRequest;
 }
 
 export interface DeletedName {
@@ -1005,20 +1021,6 @@ export interface UpstreamView {
   tracked: string[];
   url: string;
   user: string;
-}
-
-export interface SetUpstreamRequest {
-  /**
-     * Minutes between automatic syncs; 0 is off.
-     * @minimum 0
-     */
-  sync_interval?: number;
-  /** GitHub token for contents and pull requests; kept when omitted. */
-  token?: string;
-  /** Branches besides the default branch that sync updates. */
-  tracked?: string[];
-  /** The GitHub repository, such as https://github.com/acme/api. */
-  url: string;
 }
 
 export interface UpstreamWrite {
