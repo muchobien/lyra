@@ -504,3 +504,25 @@ DELETE FROM upstreams WHERE repo = ?;
 
 -- name: RecordUpstreamSync :exec
 UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?;
+
+-- name: CreatePromotion :one
+INSERT INTO promotions (
+	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
+	user, via, agent, session, created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: GetPromotion :one
+SELECT * FROM promotions WHERE repo = ? AND id = ?;
+
+-- name: ListPromotions :many
+SELECT * FROM promotions WHERE repo = ? ORDER BY id DESC;
+
+-- name: ListOpenedPromotions :many
+SELECT * FROM promotions WHERE status = 'opened' ORDER BY id;
+
+-- name: UpdatePromotion :one
+UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
+WHERE id = ?
+RETURNING *;

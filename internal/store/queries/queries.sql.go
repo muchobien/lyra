@@ -566,6 +566,88 @@ func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) (Owner
 	return i, err
 }
 
+const createPromotion = `-- name: CreatePromotion :one
+INSERT INTO promotions (
+	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
+	user, via, agent, session, created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at
+`
+
+type CreatePromotionParams struct {
+	Repo      string    `json:"repo"`
+	Pull      int64     `json:"pull"`
+	Source    string    `json:"source"`
+	SourceSha string    `json:"source_sha"`
+	Mode      string    `json:"mode"`
+	Base      string    `json:"base"`
+	BaseSha   string    `json:"base_sha"`
+	CommitSha string    `json:"commit_sha"`
+	Target    string    `json:"target"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	Draft     bool      `json:"draft"`
+	Status    string    `json:"status"`
+	User      string    `json:"user"`
+	Via       string    `json:"via"`
+	Agent     string    `json:"agent"`
+	Session   string    `json:"session"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams) (Promotion, error) {
+	row := q.db.QueryRowContext(ctx, createPromotion,
+		arg.Repo,
+		arg.Pull,
+		arg.Source,
+		arg.SourceSha,
+		arg.Mode,
+		arg.Base,
+		arg.BaseSha,
+		arg.CommitSha,
+		arg.Target,
+		arg.Title,
+		arg.Body,
+		arg.Draft,
+		arg.Status,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i Promotion
+	err := row.Scan(
+		&i.ID,
+		&i.Repo,
+		&i.Pull,
+		&i.Source,
+		&i.SourceSha,
+		&i.Mode,
+		&i.Base,
+		&i.BaseSha,
+		&i.CommitSha,
+		&i.Target,
+		&i.Title,
+		&i.Body,
+		&i.Draft,
+		&i.Status,
+		&i.Error,
+		&i.GithubPull,
+		&i.GithubUrl,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createPull = `-- name: CreatePull :exec
 INSERT INTO pulls (item_id, base, head, head_sha, base_sha) VALUES (?, ?, ?, ?, ?)
 `
@@ -1478,6 +1560,46 @@ func (q *Queries) GetOwner(ctx context.Context, name string) (Owner, error) {
 		&i.Description,
 		&i.User,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPromotion = `-- name: GetPromotion :one
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? AND id = ?
+`
+
+type GetPromotionParams struct {
+	Repo string `json:"repo"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) GetPromotion(ctx context.Context, arg GetPromotionParams) (Promotion, error) {
+	row := q.db.QueryRowContext(ctx, getPromotion, arg.Repo, arg.ID)
+	var i Promotion
+	err := row.Scan(
+		&i.ID,
+		&i.Repo,
+		&i.Pull,
+		&i.Source,
+		&i.SourceSha,
+		&i.Mode,
+		&i.Base,
+		&i.BaseSha,
+		&i.CommitSha,
+		&i.Target,
+		&i.Title,
+		&i.Body,
+		&i.Draft,
+		&i.Status,
+		&i.Error,
+		&i.GithubPull,
+		&i.GithubUrl,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -2670,6 +2792,57 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 	return items, nil
 }
 
+const listOpenedPromotions = `-- name: ListOpenedPromotions :many
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE status = 'opened' ORDER BY id
+`
+
+func (q *Queries) ListOpenedPromotions(ctx context.Context) ([]Promotion, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenedPromotions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Promotion
+	for rows.Next() {
+		var i Promotion
+		if err := rows.Scan(
+			&i.ID,
+			&i.Repo,
+			&i.Pull,
+			&i.Source,
+			&i.SourceSha,
+			&i.Mode,
+			&i.Base,
+			&i.BaseSha,
+			&i.CommitSha,
+			&i.Target,
+			&i.Title,
+			&i.Body,
+			&i.Draft,
+			&i.Status,
+			&i.Error,
+			&i.GithubPull,
+			&i.GithubUrl,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwners = `-- name: ListOwners :many
 SELECT name, description, user, created_at FROM owners ORDER BY name
 `
@@ -2688,6 +2861,57 @@ func (q *Queries) ListOwners(ctx context.Context) ([]Owner, error) {
 			&i.Description,
 			&i.User,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPromotions = `-- name: ListPromotions :many
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? ORDER BY id DESC
+`
+
+func (q *Queries) ListPromotions(ctx context.Context, repo string) ([]Promotion, error) {
+	rows, err := q.db.QueryContext(ctx, listPromotions, repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Promotion
+	for rows.Next() {
+		var i Promotion
+		if err := rows.Scan(
+			&i.ID,
+			&i.Repo,
+			&i.Pull,
+			&i.Source,
+			&i.SourceSha,
+			&i.Mode,
+			&i.Base,
+			&i.BaseSha,
+			&i.CommitSha,
+			&i.Target,
+			&i.Title,
+			&i.Body,
+			&i.Draft,
+			&i.Status,
+			&i.Error,
+			&i.GithubPull,
+			&i.GithubUrl,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -4133,6 +4357,59 @@ func (q *Queries) UpdateJob(ctx context.Context, arg UpdateJobParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const updatePromotion = `-- name: UpdatePromotion :one
+UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
+WHERE id = ?
+RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at
+`
+
+type UpdatePromotionParams struct {
+	Status     string    `json:"status"`
+	Error      string    `json:"error"`
+	GithubPull int64     `json:"github_pull"`
+	GithubUrl  string    `json:"github_url"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	ID         int64     `json:"id"`
+}
+
+func (q *Queries) UpdatePromotion(ctx context.Context, arg UpdatePromotionParams) (Promotion, error) {
+	row := q.db.QueryRowContext(ctx, updatePromotion,
+		arg.Status,
+		arg.Error,
+		arg.GithubPull,
+		arg.GithubUrl,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	var i Promotion
+	err := row.Scan(
+		&i.ID,
+		&i.Repo,
+		&i.Pull,
+		&i.Source,
+		&i.SourceSha,
+		&i.Mode,
+		&i.Base,
+		&i.BaseSha,
+		&i.CommitSha,
+		&i.Target,
+		&i.Title,
+		&i.Body,
+		&i.Draft,
+		&i.Status,
+		&i.Error,
+		&i.GithubPull,
+		&i.GithubUrl,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updatePullHead = `-- name: UpdatePullHead :exec

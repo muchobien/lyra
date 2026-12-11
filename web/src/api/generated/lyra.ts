@@ -81,6 +81,9 @@ import type {
   OwnerGroup,
   OwnerWrite,
   PreviewReleaseNotesParams,
+  PromoteRequest,
+  Promotion,
+  PromotionResult,
   Pull,
   PullPatch,
   PullView,
@@ -4734,6 +4737,431 @@ export const useDeleteLabel = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getDeleteLabelMutationOptions(options), queryClient);
+    }
+
+export const getListPromotionsUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions`
+}
+
+/**
+ * Scope: read.
+ * @summary List promotions, newest first
+ */
+export const listPromotions = async (owner: string,
+    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<Promotion[]> => {
+
+  return orvalFetch<Promotion[]>(getListPromotionsUrl(owner,repo),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPromotionsQueryKey = (owner: string,
+    repo: string,) => {
+    return [
+    `/api/repos/${owner}/${repo}/promotions`
+    ] as const;
+    }
+
+
+export const getListPromotionsQueryOptions = <TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPromotionsQueryKey(owner,repo);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPromotions>>> = ({ signal }) => listPromotions(owner,repo, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPromotionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPromotions>>>
+export type ListPromotionsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read.
+ * @summary List promotions, newest first
+ */
+export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPromotions>>,
+          TError,
+          Awaited<ReturnType<typeof listPromotions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List promotions, newest first
+ */
+export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPromotions>>,
+          TError,
+          Awaited<ReturnType<typeof listPromotions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List promotions, newest first
+ */
+export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List promotions, newest first
+ */
+export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPromotionsQueryOptions(owner,repo,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPromoteUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions`
+}
+
+/**
+ * Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+ * @summary Promote a pull request or branch to GitHub as a pull request
+ */
+export const promote = async (owner: string,
+    repo: string,
+    promoteRequest: PromoteRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<PromotionResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PromotionResult>(getPromoteUrl(owner,repo),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promoteRequest)
+  }
+);}
+
+
+
+
+
+export const getPromoteMutationKey = () => ['promote'] as const;
+
+export const getPromoteMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext> => {
+
+const mutationKey = getPromoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof promote>>, PromoteMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  promote(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PromoteMutationResult = NonNullable<Awaited<ReturnType<typeof promote>>>
+    export type PromoteMutationBody = PromoteRequest
+    export type PromoteMutationError = ErrorType<ErrorBody>
+    export type PromoteMutationVariables = {owner: string;repo: string;data: PromoteRequest}
+
+    /**
+ * Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+ * @summary Promote a pull request or branch to GitHub as a pull request
+ */
+export const usePromote = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof promote>>,
+        TError,
+        PromoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPromoteMutationOptions(options), queryClient);
+    }
+
+export const getGetPromotionUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions/${encodeURIComponent(String(number))}`
+}
+
+/**
+ * Scope: read.
+ * @summary Get a promotion
+ */
+export const getPromotion = async (owner: string,
+    repo: string,
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<Promotion> => {
+
+  return orvalFetch<Promotion>(getGetPromotionUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPromotionQueryKey = (owner: string,
+    repo: string,
+    number: number,) => {
+    return [
+    `/api/repos/${owner}/${repo}/promotions/${number}`
+    ] as const;
+    }
+
+
+export const getGetPromotionQueryOptions = <TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromotionQueryKey(owner,repo,number);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromotion>>> = ({ signal }) => getPromotion(owner,repo,number, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPromotionQueryResult = NonNullable<Awaited<ReturnType<typeof getPromotion>>>
+export type GetPromotionQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read.
+ * @summary Get a promotion
+ */
+export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotion>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a promotion
+ */
+export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotion>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a promotion
+ */
+export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a promotion
+ */
+export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPromotionQueryOptions(owner,repo,number,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRetryPromotionUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions/${encodeURIComponent(String(number))}/retry`
+}
+
+/**
+ * Scope: admin.
+ * @summary Push a failed promotion's commit and open its GitHub pull request again
+ */
+export const retryPromotion = async (owner: string,
+    repo: string,
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<PromotionResult> => {
+
+  return orvalFetch<PromotionResult>(getRetryPromotionUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryPromotionMutationKey = () => ['retryPromotion'] as const;
+
+export const getRetryPromotionMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext> => {
+
+const mutationKey = getRetryPromotionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryPromotion>>, RetryPromotionMutationVariables> = (props) => {
+          const {owner,repo,number} = props ?? {};
+
+          return  retryPromotion(owner,repo,number,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryPromotionMutationResult = NonNullable<Awaited<ReturnType<typeof retryPromotion>>>
+
+    export type RetryPromotionMutationError = ErrorType<ErrorBody>
+    export type RetryPromotionMutationVariables = {owner: string;repo: string;number: number}
+
+    /**
+ * Scope: admin.
+ * @summary Push a failed promotion's commit and open its GitHub pull request again
+ */
+export const useRetryPromotion = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryPromotion>>,
+        TError,
+        RetryPromotionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryPromotionMutationOptions(options), queryClient);
     }
 
 export const getListPullsUrl = (owner: string,

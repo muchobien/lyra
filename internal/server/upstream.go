@@ -13,10 +13,9 @@ import (
 	"github.com/muchobien/lyra/internal/store"
 )
 
-const (
-	upstreamBranches = "refs/upstream/heads/"
-	upstreamTags     = "refs/upstream/tags/"
-)
+const upstreamBranches = "refs/upstream/heads/"
+
+var upstreamRefspecs = []string{"+refs/heads/*:" + upstreamBranches + "*", "+refs/tags/*:refs/upstream/tags/*"}
 
 type setUpstreamRequest struct {
 	URL          string   `json:"url" doc:"The GitHub repository, such as https://github.com/acme/api."`
@@ -278,9 +277,18 @@ func (s *Server) syncUpstream(
 	actor store.Actor,
 	reset []string,
 ) (upstreamSync, error) {
+	unlock := s.lockUpstream(repo)
+	defer unlock()
+	return s.syncLocked(ctx, repo, actor, reset)
+}
+
+func (s *Server) lockUpstream(repo string) func() {
 	lock, _ := s.upstreams.LoadOrStore(repo, &sync.Mutex{})
 	lock.(*sync.Mutex).Lock()
-	defer lock.(*sync.Mutex).Unlock()
+	return lock.(*sync.Mutex).Unlock
+}
+
+func (s *Server) syncLocked(ctx context.Context, repo string, actor store.Actor, reset []string) (upstreamSync, error) {
 	upstream, err := s.store.Upstream(ctx, repo)
 	if err != nil {
 		return upstreamSync{}, err
@@ -314,8 +322,7 @@ func (s *Server) fetchUpstream(ctx context.Context, upstream store.Upstream, res
 	if synced.DefaultBranch, err = s.git.RemoteHead(ctx, dir, upstream.URL, config); err != nil {
 		return synced, err
 	}
-	refspecs := []string{"+refs/heads/*:" + upstreamBranches + "*", "+refs/tags/*:" + upstreamTags + "*"}
-	if err := s.git.Fetch(ctx, dir, upstream.URL, config, refspecs...); err != nil {
+	if err := s.git.Fetch(ctx, dir, upstream.URL, config, upstreamRefspecs...); err != nil {
 		return synced, err
 	}
 	after, err := s.git.Refs(ctx, dir)

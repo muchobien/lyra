@@ -169,6 +169,32 @@ type Owner struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+type Promotion struct {
+	ID         int64     `json:"id"`
+	Repo       string    `json:"repo"`
+	Pull       int64     `json:"pull"`
+	Source     string    `json:"source"`
+	SourceSha  string    `json:"source_sha"`
+	Mode       string    `json:"mode"`
+	Base       string    `json:"base"`
+	BaseSha    string    `json:"base_sha"`
+	CommitSha  string    `json:"commit_sha"`
+	Target     string    `json:"target"`
+	Title      string    `json:"title"`
+	Body       string    `json:"body"`
+	Draft      bool      `json:"draft"`
+	Status     string    `json:"status"`
+	Error      string    `json:"error"`
+	GithubPull int64     `json:"github_pull"`
+	GithubUrl  string    `json:"github_url"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 type Pull struct {
 	ItemID     int64        `json:"item_id"`
 	Base       string       `json:"base"`

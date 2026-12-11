@@ -306,11 +306,15 @@ func (g Git) UpdateRef(ctx context.Context, dir, ref, newSHA, oldSHA string) err
 }
 
 func (g Git) MergeTree(ctx context.Context, dir, base, head string) (string, []string, error) {
-	stdout, stderr, err := g.run(
-		ctx,
-		dir,
-		"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", base, head,
-	)
+	return g.MergeTreeFrom(ctx, dir, "", base, head)
+}
+
+func (g Git) MergeTreeFrom(ctx context.Context, dir, mergeBase, base, head string) (string, []string, error) {
+	args := []string{"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"}
+	if mergeBase != "" {
+		args = append(args, "--merge-base="+mergeBase)
+	}
+	stdout, stderr, err := g.run(ctx, dir, append(args, base, head)...)
 	exitError, exited := errors.AsType[*exec.ExitError](err)
 	conflicted := exited && exitError.ExitCode() == 1
 	if err != nil && !conflicted {
@@ -324,6 +328,14 @@ func (g Git) MergeTree(ctx context.Context, dir, base, head string) (string, []s
 		}
 	}
 	return fields[0], conflicts, nil
+}
+
+func (g Git) TreeOf(ctx context.Context, dir, sha string) (string, error) {
+	stdout, stderr, err := g.run(ctx, dir, "rev-parse", "--verify", sha+"^{tree}")
+	if err != nil {
+		return "", fmt.Errorf("rev-parse: %v: %s", err, stderr)
+	}
+	return strings.TrimSpace(string(stdout)), nil
 }
 
 func (g Git) WriteCommit(ctx context.Context, dir string, raw []byte) (string, error) {

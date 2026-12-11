@@ -561,6 +561,111 @@ export interface LabelWrite {
   repo: string;
 }
 
+export interface Promotion {
+  author: Actor;
+  /** The GitHub branch the GitHub pull request targets. */
+  base: string;
+  base_sha: string;
+  body: string;
+  /** The commit pushed to GitHub. */
+  commit_sha: string;
+  created_at: string;
+  draft: boolean;
+  error: string;
+  github_pull: number;
+  github_url: string;
+  id: number;
+  /** rebase, squash or branch. */
+  mode: string;
+  /** The Lyra pull request promoted; 0 for a branch. */
+  pull: number;
+  repo: string;
+  /** The Lyra branch promoted. */
+  source: string;
+  source_sha: string;
+  /** preview, prepared, pushed, opened, merged, closed or failed. */
+  status: string;
+  /** The GitHub branch pushed. */
+  target: string;
+  title: string;
+  updated_at: string;
+}
+
+/**
+ * Defaults to rebase; branch pushes as is.
+ */
+export type PromoteRequestMode = typeof PromoteRequestMode[keyof typeof PromoteRequestMode];
+
+
+export const PromoteRequestMode = {
+  rebase: 'rebase',
+  squash: 'squash',
+  branch: 'branch',
+} as const;
+
+export interface PromoteRequest {
+  /** The Lyra branch the work is on; defaults to the PR's base. */
+  base?: string;
+  /** The GitHub pull request's description; defaults to the pull request's. */
+  body?: string;
+  /** A Lyra branch to promote instead of a pull request. */
+  branch?: string;
+  /** Return what would be pushed without pushing; needs only read access. */
+  dry_run?: boolean;
+  /** The source commit that was reviewed; required unless dry_run. */
+  expect?: string;
+  /** Defaults to rebase; branch pushes as is. */
+  mode?: PromoteRequestMode;
+  /** The Lyra pull request to promote: its head, onto its base. */
+  pull?: number;
+  /** Open the GitHub pull request ready for review instead of as a draft. */
+  ready?: boolean;
+  /** The GitHub branch to push; defaults to lyra/<branch>. */
+  target?: string;
+  /** Defaults to the PR's title or the last subject. */
+  title?: string;
+}
+
+export interface PromotedCommit {
+  /** The commit pushed for it; empty when it changed nothing on GitHub's branch. */
+  promoted: string;
+  /** The Lyra commit. */
+  sha: string;
+  subject: string;
+}
+
+export interface PromotionResult {
+  author: Actor;
+  /** The GitHub branch the GitHub pull request targets. */
+  base: string;
+  base_sha: string;
+  body: string;
+  /** The commit pushed to GitHub. */
+  commit_sha: string;
+  commits: PromotedCommit[];
+  created_at: string;
+  draft: boolean;
+  error: string;
+  event_id: number;
+  github_pull: number;
+  github_url: string;
+  id: number;
+  /** rebase, squash or branch. */
+  mode: string;
+  /** The Lyra pull request promoted; 0 for a branch. */
+  pull: number;
+  repo: string;
+  /** The Lyra branch promoted. */
+  source: string;
+  source_sha: string;
+  /** preview, prepared, pushed, opened, merged, closed or failed. */
+  status: string;
+  /** The GitHub branch pushed. */
+  target: string;
+  title: string;
+  updated_at: string;
+}
+
 export interface CreatePullRequest {
   assignees?: string[];
   /** Defaults to the default branch. */

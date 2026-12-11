@@ -266,6 +266,10 @@ func (s *Server) squashCommit(
 	headers := "tree " + plan.tree + "\nparent " + plan.BaseSHA +
 		"\nauthor " + gitIdentity(author.Name, author.Email, now) +
 		"\ncommitter " + gitIdentity("Lyra", "lyra@"+host, now) + "\n"
+	return s.writeSignedCommit(ctx, dir, headers, text)
+}
+
+func (s *Server) writeSignedCommit(ctx context.Context, dir, headers, text string) (string, error) {
 	signature, err := sshsig.Sign(strings.NewReader(headers+"\n"+text), s.signer, sshsig.HashSHA512, "git")
 	if err != nil {
 		return "", err

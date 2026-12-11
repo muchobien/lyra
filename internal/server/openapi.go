@@ -70,6 +70,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerPulls(api)
 	s.registerReviews(api)
 	s.registerUpstreams(api)
+	s.registerPromotions(api)
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
 	s.registerRuns(api)
@@ -352,6 +353,31 @@ func (s *Server) registerUpstreams(api huma.API) {
 		Description: "Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, " +
 			"then moves each tracked branch when it has no commits of its own. Other branches are never touched.",
 	}, s.handleSyncUpstream)
+}
+
+func (s *Server) registerPromotions(api huma.API) {
+	promotions := "/api/repos/{owner}/{repo}/promotions"
+	tags := []string{"Promotions"}
+	register(api, huma.Operation{
+		OperationID: "promote", Method: http.MethodPost, Path: promotions, Tags: tags,
+		Summary: "Promote a pull request or branch to GitHub as a pull request",
+		Description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, " +
+			"pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. " +
+			"A base that is another promoted branch stacks the GitHub pull request on that one's branch.",
+	}, s.handlePromote)
+	register(api, huma.Operation{
+		OperationID: "listPromotions", Method: http.MethodGet, Path: promotions, Tags: tags,
+		Summary: "List promotions, newest first", Description: "Scope: read.",
+	}, s.handleListPromotions)
+	register(api, huma.Operation{
+		OperationID: "getPromotion", Method: http.MethodGet, Path: promotions + "/{number}", Tags: tags,
+		Summary: "Get a promotion", Description: "Scope: read.",
+	}, s.handleGetPromotion)
+	register(api, huma.Operation{
+		OperationID: "retryPromotion", Method: http.MethodPost, Path: promotions + "/{number}/retry", Tags: tags,
+		Summary:     "Push a failed promotion's commit and open its GitHub pull request again",
+		Description: "Scope: admin.",
+	}, s.handleRetryPromotion)
 }
 
 func pathParams(names ...string) []*huma.Param {

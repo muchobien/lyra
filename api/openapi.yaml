@@ -1483,6 +1483,224 @@ components:
         - email
         - date
       type: object
+    PromoteRequest:
+      additionalProperties: false
+      properties:
+        base:
+          description: The Lyra branch the work is on; defaults to the PR's base.
+          type: string
+        body:
+          description: The GitHub pull request's description; defaults to the pull request's.
+          type: string
+        branch:
+          description: A Lyra branch to promote instead of a pull request.
+          type: string
+        dry_run:
+          description: Return what would be pushed without pushing; needs only read access.
+          type: boolean
+        expect:
+          description: The source commit that was reviewed; required unless dry_run.
+          type: string
+        mode:
+          description: Defaults to rebase; branch pushes as is.
+          enum:
+            - rebase
+            - squash
+            - branch
+          type: string
+        pull:
+          description: "The Lyra pull request to promote: its head, onto its base."
+          format: int64
+          type: integer
+        ready:
+          description: Open the GitHub pull request ready for review instead of as a draft.
+          type: boolean
+        target:
+          description: The GitHub branch to push; defaults to lyra/<branch>.
+          type: string
+        title:
+          description: Defaults to the PR's title or the last subject.
+          type: string
+      type: object
+    PromotedCommit:
+      additionalProperties: false
+      properties:
+        promoted:
+          description: The commit pushed for it; empty when it changed nothing on GitHub's branch.
+          type: string
+        sha:
+          description: The Lyra commit.
+          type: string
+        subject:
+          type: string
+      required:
+        - sha
+        - subject
+        - promoted
+      type: object
+    Promotion:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        base:
+          description: The GitHub branch the GitHub pull request targets.
+          type: string
+        base_sha:
+          type: string
+        body:
+          type: string
+        commit_sha:
+          description: The commit pushed to GitHub.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        draft:
+          type: boolean
+        error:
+          type: string
+        github_pull:
+          format: int64
+          type: integer
+        github_url:
+          type: string
+        id:
+          format: int64
+          type: integer
+        mode:
+          description: rebase, squash or branch.
+          type: string
+        pull:
+          description: The Lyra pull request promoted; 0 for a branch.
+          format: int64
+          type: integer
+        repo:
+          type: string
+        source:
+          description: The Lyra branch promoted.
+          type: string
+        source_sha:
+          type: string
+        status:
+          description: preview, prepared, pushed, opened, merged, closed or failed.
+          type: string
+        target:
+          description: The GitHub branch pushed.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - repo
+        - pull
+        - source
+        - source_sha
+        - mode
+        - base
+        - base_sha
+        - commit_sha
+        - target
+        - title
+        - body
+        - draft
+        - status
+        - error
+        - github_pull
+        - github_url
+        - author
+        - created_at
+        - updated_at
+      type: object
+    PromotionResult:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        base:
+          description: The GitHub branch the GitHub pull request targets.
+          type: string
+        base_sha:
+          type: string
+        body:
+          type: string
+        commit_sha:
+          description: The commit pushed to GitHub.
+          type: string
+        commits:
+          items:
+            $ref: "#/components/schemas/PromotedCommit"
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        draft:
+          type: boolean
+        error:
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        github_pull:
+          format: int64
+          type: integer
+        github_url:
+          type: string
+        id:
+          format: int64
+          type: integer
+        mode:
+          description: rebase, squash or branch.
+          type: string
+        pull:
+          description: The Lyra pull request promoted; 0 for a branch.
+          format: int64
+          type: integer
+        repo:
+          type: string
+        source:
+          description: The Lyra branch promoted.
+          type: string
+        source_sha:
+          type: string
+        status:
+          description: preview, prepared, pushed, opened, merged, closed or failed.
+          type: string
+        target:
+          description: The GitHub branch pushed.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - commits
+        - event_id
+        - id
+        - repo
+        - pull
+        - source
+        - source_sha
+        - mode
+        - base
+        - base_sha
+        - commit_sha
+        - target
+        - title
+        - body
+        - draft
+        - status
+        - error
+        - github_pull
+        - github_url
+        - author
+        - created_at
+        - updated_at
+      type: object
     Pull:
       additionalProperties: false
       properties:
@@ -4588,6 +4806,151 @@ paths:
       summary: Delete a label
       tags:
         - Issues
+  /api/repos/{owner}/{repo}/promotions:
+    get:
+      description: "Scope: read."
+      operationId: listPromotions
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Promotion"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List promotions, newest first
+      tags:
+        - Promotions
+    post:
+      description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch."
+      operationId: promote
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Promote a pull request or branch to GitHub as a pull request
+      tags:
+        - Promotions
+  /api/repos/{owner}/{repo}/promotions/{number}:
+    get:
+      description: "Scope: read."
+      operationId: getPromotion
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Promotion"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Get a promotion
+      tags:
+        - Promotions
+  /api/repos/{owner}/{repo}/promotions/{number}/retry:
+    post:
+      description: "Scope: admin."
+      operationId: retryPromotion
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Push a failed promotion's commit and open its GitHub pull request again
+      tags:
+        - Promotions
   /api/repos/{owner}/{repo}/pulls:
     get:
       description: "Scope: read."

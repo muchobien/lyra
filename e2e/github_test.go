@@ -1,20 +1,42 @@
 package e2e
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"testing"
 )
 
 const githubToken = "ghs_e2e_token"
 
 type fakeGitHub struct {
-	url  string
-	root string
+	url   string
+	root  string
+	mutex sync.Mutex
+	pulls map[string][]*fakePull
+}
+
+type fakePull struct {
+	Number   int64  `json:"number"`
+	HTMLURL  string `json:"html_url"`
+	State    string `json:"state"`
+	Merged   bool   `json:"merged"`
+	MergeSHA string `json:"merge_commit_sha"`
+	Title    string `json:"title"`
+	Body     string `json:"body"`
+	Draft    bool   `json:"draft"`
+	Head     struct {
+		Ref string `json:"ref"`
+	} `json:"head"`
+	Base struct {
+		Ref string `json:"ref"`
+	} `json:"base"`
 }
 
 func startGitHub(test *testing.T) *fakeGitHub {
@@ -23,7 +45,7 @@ func startGitHub(test *testing.T) *fakeGitHub {
 	if err != nil {
 		test.Fatal(err)
 	}
-	hub := &fakeGitHub{root: test.TempDir()}
+	hub := &fakeGitHub{root: test.TempDir(), pulls: map[string][]*fakePull{}}
 	backend := &cgi.Handler{
 		Path: gitPath,
 		Args: []string{"http-backend"},
@@ -38,6 +60,8 @@ func startGitHub(test *testing.T) *fakeGitHub {
 		},
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls", hub.handlePulls)
+	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls/{number}", hub.handlePull)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
 		if !ok || user != "x-access-token" || password != githubToken {
@@ -70,4 +94,99 @@ func startServerWithGitHub(test *testing.T, hub *fakeGitHub) server {
 	listener.Close()
 	data := filepath.Join(test.TempDir(), "data")
 	return startServerAt(test, address, data, "127.0.0.1", "--github-url", hub.url, "--github-api-url", hub.url+"/api")
+}
+
+func (hub *fakeGitHub) authorized(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("Authorization") != "Bearer "+githubToken {
+		http.Error(w, `{"message":"Bad credentials"}`, http.StatusUnauthorized)
+		return false
+	}
+	return true
+}
+
+func (hub *fakeGitHub) branchExists(slug, branch string) bool {
+	dir := filepath.Join(hub.root, slug+".git")
+	return exec.Command("git", "--git-dir", dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Run() == nil
+}
+
+func (hub *fakeGitHub) handlePulls(w http.ResponseWriter, r *http.Request) {
+	if !hub.authorized(w, r) {
+		return
+	}
+	slug := r.PathValue("owner") + "/" + r.PathValue("repo")
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	if r.Method == http.MethodGet {
+		found := []*fakePull{}
+		for _, pull := range hub.pulls[slug] {
+			head := r.PathValue("owner") + ":" + pull.Head.Ref
+			if pull.State == r.URL.Query().Get("state") && head == r.URL.Query().Get("head") {
+				found = append(found, pull)
+			}
+		}
+		writeJSON(w, http.StatusOK, found)
+		return
+	}
+	var request struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+		Head  string `json:"head"`
+		Base  string `json:"base"`
+		Draft bool   `json:"draft"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Title == "" {
+		http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
+		return
+	}
+	if !hub.branchExists(slug, request.Head) || !hub.branchExists(slug, request.Base) {
+		http.Error(w, `{"message":"Validation Failed","errors":[{"message":"no such branch"}]}`, http.StatusUnprocessableEntity)
+		return
+	}
+	pull := &fakePull{Number: int64(len(hub.pulls[slug]) + 1), State: "open", Title: request.Title,
+		Body: request.Body, Draft: request.Draft}
+	pull.HTMLURL = hub.url + "/" + slug + "/pull/" + strconv.FormatInt(pull.Number, 10)
+	pull.Head.Ref, pull.Base.Ref = request.Head, request.Base
+	hub.pulls[slug] = append(hub.pulls[slug], pull)
+	writeJSON(w, http.StatusCreated, pull)
+}
+
+func (hub *fakeGitHub) handlePull(w http.ResponseWriter, r *http.Request) {
+	if !hub.authorized(w, r) {
+		return
+	}
+	pull := hub.pull(r.PathValue("owner")+"/"+r.PathValue("repo"), r.PathValue("number"))
+	if pull == nil {
+		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+		return
+	}
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	if r.Method == http.MethodPatch {
+		var request struct {
+			Base string `json:"base"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
+			return
+		}
+		pull.Base.Ref = request.Base
+	}
+	writeJSON(w, http.StatusOK, pull)
+}
+
+func (hub *fakeGitHub) pull(slug, number string) *fakePull {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	for _, pull := range hub.pulls[slug] {
+		if strconv.FormatInt(pull.Number, 10) == number {
+			return pull
+		}
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
 }

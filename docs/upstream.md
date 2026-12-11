@@ -57,3 +57,48 @@ branch was force-pushed, branches built on its previous commit can be moved with
 `lyra upstream view` shows the last sync, its error, and how far each tracked branch is ahead
 of and behind GitHub. A repository whose `HEAD` points at a missing branch, such as a new one,
 takes GitHub's default branch on its first sync.
+
+## Promoting work to GitHub
+
+Work always reaches GitHub as a GitHub pull request, never by pushing a synced branch:
+
+```sh
+lyra promote -R acme/api 12 --dry-run   # the commits that would be pushed; read access
+lyra promote -R acme/api 12             # admin
+lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "Fix the parser"
+```
+
+1. The pull request's head (or `--branch`) is the source; its commits are those not on its
+   Lyra base.
+2. They're put on GitHub's copy of the base:
+   - `--mode rebase` (default) replays each commit with `git merge-tree`, skipping commits
+     that change nothing.
+   - `--mode squash` makes one commit titled after the pull request.
+   - `--mode branch` pushes the commits as they are, and only works when the source starts
+     from commits GitHub has.
+
+   Replayed commits keep their author and dates, are committed and signed by Lyra, and are
+   kept in `refs/promotions/<id>`.
+3. The result is pushed to the GitHub branch `lyra/<branch>` (`--target`) with
+   `--force-with-lease`. The lease is the commit the last promotion pushed there, or no branch
+   at all, so a branch someone else created or pushed to on GitHub is never overwritten.
+4. The open GitHub pull request from that branch is found, and its base updated, or one is
+   created, as a draft unless `--ready`.
+
+Without `--expect <sha>`, `lyra promote` runs a dry run first and promotes the commit it
+reports. The API requires `expect`, so a branch that moved after review is refused.
+
+### Stacked pull requests
+
+When a pull request's base is another Lyra branch rather than a synced one, that branch must
+have been promoted. The GitHub pull request then targets its `lyra/` branch, and the commits
+are replayed onto what was pushed there. After the base branch gets new commits, promote it
+again before promoting the pull requests stacked on it; promoting the same pull request again
+updates its GitHub branch and pull request.
+
+### Failures
+
+A promotion whose push or GitHub request fails is kept with its error and commit
+(`lyra promotion view -R acme/api <id>`). After fixing the cause, `lyra promotion retry`
+pushes the same commit and opens the pull request. Each step is recorded as
+`promotion.pushed`, `promotion.opened` or `promotion.failed`.
