@@ -176,16 +176,26 @@ func TestUpstreamSync(test *testing.T) {
 		test.Errorf("force-pushed feat/pay = %+v", synced)
 	}
 
-	mustGit(test, agent, "checkout", "-q", "main")
-	mustGit(test, agent, "-c", auth, "pull", "-q", "--ff-only", "origin", "main")
+	if output, err := gitCommand(agent, nil, "-c", auth, "push", "origin", "+agent/x:main"); err == nil || !strings.Contains(output, "main is synced from GitHub") {
+		test.Errorf("push to a tracked branch: %v\n%s", err, output)
+	}
+	lyraJSON(test, srv, writer, &struct{}{}, "pr", "create", "-R", "acme/api", "--head", "agent/x", "--title", "Agent work")
+	if result := runLyra(test, srv, token, "pr", "merge", "-R", "acme/api", "1", "--squash"); result.code != 1 || !strings.Contains(result.stderr, "main is synced from GitHub") {
+		test.Errorf("merge into a tracked branch: %+v", result)
+	}
+
+	mustGit(test, agent, "checkout", "-q", "-b", "release")
 	commitFile(test, agent, "local.txt", "x1\n", "x1")
-	mustGit(test, agent, "-c", auth, "push", "-q", "origin", "main")
-	localMain := mustGit(test, agent, "rev-parse", "HEAD")
-	commitFile(test, team, "c.txt", "c\n", "m4")
-	mustGit(test, team, "push", "-q", github, "main")
+	mustGit(test, agent, "-c", auth, "push", "-q", "origin", "release")
+	localRelease := mustGit(test, agent, "rev-parse", "HEAD")
+	mustGit(test, team, "checkout", "-q", "-b", "release")
+	commitFile(test, team, "c.txt", "c\n", "r1")
+	mustGit(test, team, "push", "-q", github, "release")
+	mustGit(test, team, "checkout", "-q", "main")
+	lyraJSON(test, srv, token, &struct{}{}, "upstream", "track", "-R", "acme/api", "release")
 	lyraJSON(test, srv, writer, &synced, "upstream", "sync", "-R", "acme/api")
-	if branch := synced.Branches[0]; branch.Result != "diverged" || branch.Local != localMain {
-		test.Errorf("diverged = %+v", branch)
+	if branch := synced.Branches[2]; branch.Branch != "release" || branch.Result != "diverged" || branch.Local != localRelease {
+		test.Errorf("diverged = %+v", synced.Branches)
 	}
 	var view struct {
 		Branches []struct {
@@ -196,14 +206,14 @@ func TestUpstreamSync(test *testing.T) {
 		SyncedAt *string `json:"synced_at"`
 	}
 	lyraJSON(test, srv, writer, &view, "upstream", "view", "-R", "acme/api")
-	if view.SyncedAt == nil || len(view.Branches) != 2 || view.Branches[0].Ahead != 1 || view.Branches[0].Behind != 1 {
+	if view.SyncedAt == nil || len(view.Branches) != 3 || view.Branches[2].Ahead != 2 || view.Branches[2].Behind != 2 {
 		test.Errorf("upstream view = %+v", view)
 	}
-	if result := runLyra(test, srv, writer, "upstream", "sync", "-R", "acme/api", "--reset", "main"); result.code != 1 || !strings.Contains(result.stderr, "needs admin") {
+	if result := runLyra(test, srv, writer, "upstream", "sync", "-R", "acme/api", "--reset", "release"); result.code != 1 || !strings.Contains(result.stderr, "needs admin") {
 		test.Errorf("writer reset: %+v", result)
 	}
-	lyraJSON(test, srv, token, &synced, "upstream", "sync", "-R", "acme/api", "--reset", "main")
-	if branch := synced.Branches[0]; branch.Result != "reset" || branch.Previous != localMain {
+	lyraJSON(test, srv, token, &synced, "upstream", "sync", "-R", "acme/api", "--reset", "release")
+	if branch := synced.Branches[2]; branch.Result != "reset" || branch.Previous != localRelease {
 		test.Errorf("reset = %+v", branch)
 	}
 	if got := strings.Fields(mustGit(test, team, "-c", auth, "ls-remote", remote, "refs/heads/agent/x"))[0]; got != agentTip {
@@ -221,7 +231,7 @@ func TestUpstreamSync(test *testing.T) {
 	for _, event := range events {
 		actions[event.Action+":"+event.Data.Method]++
 	}
-	if actions["upstream.synced:"] != 6 || actions["push:upstream"] != 5 || actions["upstream.set:"] != 2 {
+	if actions["upstream.synced:"] != 6 || actions["push:upstream"] != 5 || actions["upstream.set:"] != 3 {
 		test.Errorf("events = %v", actions)
 	}
 
@@ -238,7 +248,7 @@ func TestUpstreamSync(test *testing.T) {
 		Tracked   []string `json:"tracked"`
 	}
 	lyraJSON(test, srv, token, &failed, "upstream", "view", "-R", "acme/api")
-	if failed.SyncError == "" || strings.Join(failed.Tracked, ",") != "feat/pay" {
+	if failed.SyncError == "" || strings.Join(failed.Tracked, ",") != "feat/pay,release" {
 		test.Errorf("view after a failed sync = %+v", failed)
 	}
 	lyraJSON(test, srv, token, &struct{}{}, "upstream", "delete", "-R", "acme/api", "--yes")

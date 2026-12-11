@@ -47,7 +47,10 @@ lyra upstream sync -R acme/api
    runs and closes no issues. Each sync is recorded as `upstream.synced` with every branch's
    result.
 
-Branches that aren't tracked, including every agent branch, are never touched. When a tracked
+The default branch and tracked branches only move by sync: pushes to them, deleting them and
+merging pull requests into them are refused, so they stay equal to GitHub. Work reaches them
+through a promotion instead. Branches that aren't tracked, including every agent branch, are
+never touched. When a tracked
 branch was force-pushed, branches built on its previous commit can be moved with
 `git rebase --onto <branch> <previous> <agent-branch>`; the sync result has the previous commit.
 

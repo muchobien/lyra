@@ -112,6 +112,17 @@ func trackedBranches(upstream store.Upstream, defaultBranch string) []string {
 	return branches
 }
 
+func syncedBranches(ctx context.Context, db *store.Store, repo string) ([]string, error) {
+	upstream, err := db.Upstream(ctx, repo)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return trackedBranches(upstream, upstream.DefaultBranch), nil
+}
+
 func (s *Server) viewUpstream(ctx context.Context, upstream store.Upstream) (upstreamView, error) {
 	dir := s.repoDir(upstream.Repo)
 	view := upstreamView{Upstream: upstream, Branches: []trackedBranch{}}

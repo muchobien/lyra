@@ -143,6 +143,16 @@ func CheckPush(ctx context.Context, db *store.Store, git repos.Git, dir, repo st
 			return fmt.Errorf("%s is managed by Lyra and can't be pushed", update.Ref)
 		}
 	}
+	synced, err := syncedBranches(ctx, db, repo)
+	if err != nil {
+		return err
+	}
+	for _, update := range updates {
+		branch, isBranch := strings.CutPrefix(update.Ref, "refs/heads/")
+		if isBranch && slices.Contains(synced, branch) {
+			return fmt.Errorf("%s is synced from GitHub; push another branch and promote it", branch)
+		}
+	}
 	rules, err := db.Rules(ctx, repo)
 	if err != nil || len(rules) == 0 {
 		return err

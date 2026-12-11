@@ -160,7 +160,13 @@ func (s *Server) planMerge(ctx context.Context, repo string, pull store.Pull) (m
 	}
 	policy := policyFor(rules, pull.Base)
 	plan.Methods = policy.methods
-	plan.Blocked, err = s.planBlocks(ctx, repo, pull, plan, policy)
+	if plan.Blocked, err = s.planBlocks(ctx, repo, pull, plan, policy); err != nil {
+		return plan, err
+	}
+	synced, err := syncedBranches(ctx, s.store, repo)
+	if slices.Contains(synced, pull.Base) {
+		plan.Blocked = append(plan.Blocked, pull.Base+" is synced from GitHub; promote the pull request instead")
+	}
 	return plan, err
 }
 
