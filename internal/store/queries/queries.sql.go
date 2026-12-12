@@ -226,7 +226,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Relea
 const createAttachment = `-- name: CreateAttachment :one
 INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at
+RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url
 `
 
 type CreateAttachmentParams struct {
@@ -271,6 +271,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.Agent,
 		&i.Session,
 		&i.CreatedAt,
+		&i.GithubUrl,
 	)
 	return i, err
 }
@@ -1452,7 +1453,7 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (ReleaseAsse
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at FROM attachments WHERE repo = ? AND id = ?
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url FROM attachments WHERE repo = ? AND id = ?
 `
 
 type GetAttachmentParams struct {
@@ -1476,6 +1477,7 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.Agent,
 		&i.Session,
 		&i.CreatedAt,
+		&i.GithubUrl,
 	)
 	return i, err
 }
@@ -2106,7 +2108,7 @@ func (q *Queries) ListAllAssets(ctx context.Context) ([]ListAllAssetsRow, error)
 }
 
 const listAllAttachments = `-- name: ListAllAttachments :many
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at FROM attachments ORDER BY repo, id
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url FROM attachments ORDER BY repo, id
 `
 
 func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) {
@@ -2131,6 +2133,7 @@ func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) 
 			&i.Agent,
 			&i.Session,
 			&i.CreatedAt,
+			&i.GithubUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -3982,6 +3985,20 @@ func (q *Queries) RemoveItemLabel(ctx context.Context, arg RemoveItemLabelParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setAttachmentGitHubURL = `-- name: SetAttachmentGitHubURL :exec
+UPDATE attachments SET github_url = ? WHERE id = ?
+`
+
+type SetAttachmentGitHubURLParams struct {
+	GithubUrl string `json:"github_url"`
+	ID        int64  `json:"id"`
+}
+
+func (q *Queries) SetAttachmentGitHubURL(ctx context.Context, arg SetAttachmentGitHubURLParams) error {
+	_, err := q.db.ExecContext(ctx, setAttachmentGitHubURL, arg.GithubUrl, arg.ID)
+	return err
 }
 
 const setImageTag = `-- name: SetImageTag :one

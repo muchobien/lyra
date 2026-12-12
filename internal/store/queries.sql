@@ -249,6 +249,9 @@ RETURNING *;
 -- name: GetAttachment :one
 SELECT * FROM attachments WHERE repo = ? AND id = ?;
 
+-- name: SetAttachmentGitHubURL :exec
+UPDATE attachments SET github_url = ? WHERE id = ?;
+
 -- name: SetImageTag :one
 INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, pushed_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

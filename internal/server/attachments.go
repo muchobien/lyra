@@ -1,12 +1,19 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/muchobien/lyra/internal/store"
 )
@@ -98,4 +105,87 @@ func (s *Server) handleDownloadAttachment(w http.ResponseWriter, r *http.Request
 	defer file.Close()
 	http.ServeContent(w, r, attachment.Name, attachment.CreatedAt, file)
 	return nil
+}
+
+func (s *Server) githubBody(ctx context.Context, token []byte, upstream store.Upstream, body string) (string, error) {
+	link := regexp.MustCompile(`https?://[^\s()<>"']+/` + regexp.QuoteMeta(upstream.Repo) +
+		`/attachments/(\d+)/[^\s()<>"']+`)
+	var repositoryID int64
+	var failure error
+	rewritten := link.ReplaceAllStringFunc(body, func(match string) string {
+		id, _ := strconv.ParseInt(link.FindStringSubmatch(match)[1], 10, 64)
+		attachment, err := s.store.Attachment(ctx, upstream.Repo, id)
+		if failure != nil || err != nil {
+			return match
+		}
+		if attachment.GitHubURL != "" {
+			return attachment.GitHubURL
+		}
+		if repositoryID == 0 {
+			var repository struct {
+				ID int64 `json:"id"`
+			}
+			path := "/repos/" + s.githubSlug(upstream)
+			if failure = s.github(ctx, token, http.MethodGet, path, nil, &repository); failure != nil {
+				return match
+			}
+			repositoryID = repository.ID
+		}
+		uploaded, err := s.uploadGitHubAttachment(ctx, token, repositoryID, attachment)
+		if err == nil {
+			err = s.store.SetAttachmentGitHubURL(ctx, attachment.ID, uploaded)
+		}
+		if err != nil {
+			failure = err
+			return match
+		}
+		return uploaded
+	})
+	return rewritten, failure
+}
+
+func (s *Server) uploadGitHubAttachment(
+	ctx context.Context,
+	token []byte,
+	repositoryID int64,
+	attachment store.Attachment,
+) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	uploads := strings.TrimSuffix(s.config.GitHubAPIURL, "/")
+	if strings.Contains(uploads, "://api.") {
+		uploads = strings.Replace(uploads, "://api.", "://uploads.", 1)
+	} else {
+		uploads = strings.TrimSuffix(uploads, "/v3") + "/uploads"
+	}
+	query := url.Values{
+		"content_type":  {attachment.ContentType},
+		"name":          {attachment.Name},
+		"repository_id": {strconv.FormatInt(repositoryID, 10)},
+	}
+	file := &storageFile{ctx: ctx, storage: s.storage, path: attachmentPath(attachment), size: attachment.Size}
+	defer file.Close()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		uploads+"/user-attachments/assets?"+query.Encode(), file)
+	if err != nil {
+		return "", err
+	}
+	request.ContentLength = attachment.Size
+	request.Header.Set("Authorization", "Bearer "+string(token))
+	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("Content-Type", "application/octet-stream")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("uploading %s to GitHub: %w", attachment.Name, err)
+	}
+	defer response.Body.Close()
+	var uploaded struct {
+		URL     string `json:"url"`
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&uploaded); err != nil ||
+		response.StatusCode >= http.StatusMultipleChoices || uploaded.URL == "" {
+		return "", fmt.Errorf("uploading %s to GitHub: %s %s", attachment.Name, response.Status, uploaded.Message)
+	}
+	return uploaded.URL, nil
 }
