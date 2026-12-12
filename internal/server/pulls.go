@@ -77,15 +77,21 @@ func pullMergeBase(ctx context.Context, git repos.Git, dir string, pull store.Pu
 	if err != nil || pull.ForkSHA == "" {
 		return mergeBase, err
 	}
-	forked, err := git.IsAncestor(ctx, dir, pull.ForkSHA, head)
-	if err != nil || !forked {
+	fork := pull.ForkSHA
+	forked, err := git.IsAncestor(ctx, dir, fork, head)
+	if err != nil {
 		return mergeBase, err
 	}
-	before, err := git.IsAncestor(ctx, dir, mergeBase, pull.ForkSHA)
+	if !forked {
+		if fork, err = git.MergeBase(ctx, dir, fork, head); err != nil {
+			return mergeBase, nil
+		}
+	}
+	before, err := git.IsAncestor(ctx, dir, mergeBase, fork)
 	if err != nil || !before {
 		return mergeBase, err
 	}
-	return pull.ForkSHA, nil
+	return fork, nil
 }
 
 func (s *Server) pullRange(ctx context.Context, repo string, pull store.Pull) (string, string) {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -322,9 +323,7 @@ func (s *Server) finishMerge(
 	if err != nil {
 		return 0, err
 	}
-	if _, err := s.store.RetargetPulls(ctx, repo, actor, pull.Head, pull.Base, plan.HeadSHA); err != nil {
-		return eventID, err
-	}
+	_, retargetErr := s.store.RetargetPulls(ctx, repo, actor, pull.Head, pull.Base, plan.HeadSHA)
 	updates := []RefUpdate{{Ref: "refs/heads/" + pull.Base, Old: plan.BaseSHA, New: mergeSHA}}
 	if request.DeleteBranch {
 		if err := s.git.UpdateRef(ctx, dir, "refs/heads/"+pull.Head, "", plan.HeadSHA); err == nil {
@@ -345,7 +344,7 @@ func (s *Server) finishMerge(
 		}
 	}
 	_, err = ProcessPush(ctx, s.store, s.git, dir, repo, actor, updates, s.runsWorkflows(ctx, repo))
-	return eventID, err
+	return eventID, errors.Join(retargetErr, err)
 }
 
 func (s *Server) mergePull(

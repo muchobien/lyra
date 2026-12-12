@@ -52,7 +52,8 @@ Stacks exist only in Lyra. Each pull request in one is
 - When a pull request is merged, open pull requests based on its head branch are retargeted to
   its base (`pr.retargeted`), and the push prints them. Their branches aren't changed: each
   records the merged head as `fork_sha`, and its diff, commits, conflict check and squash
-  merge count from that commit until the branch is rebased onto or merges its new base.
+  merge count from the last commit it shares with that head, until the branch is rebased
+  onto or merges its new base.
   `merge.merge_base` in `lyra pr view` is the commit they count from.
 
 ## Merging

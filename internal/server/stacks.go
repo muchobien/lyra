@@ -1,7 +1,9 @@
 package server
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -102,8 +104,7 @@ func (s *Server) pullStack(ctx context.Context, repo string, pull store.Pull) ([
 	if err != nil {
 		return stack, err
 	}
-	slices.SortFunc(open, func(first, second store.Pull) int { return int(first.Number - second.Number) })
-	for _, member := range stackOf(open, pull) {
+	for _, member := range stackOf(sortedPulls(open), pull) {
 		checks, err := s.store.Checks(ctx, repo, member.HeadSHA)
 		if err != nil {
 			return stack, err
@@ -223,7 +224,7 @@ func (s *Server) planStackMerge(
 	if err != nil {
 		return nil, err
 	}
-	path := stackPath(open, pull)
+	path := stackPath(sortedPulls(open), pull)
 	trunk := path[0].Base
 	policy, err := s.stackMergePolicy(ctx, repo, trunk, path, request)
 	if err != nil {
@@ -250,6 +251,11 @@ func (s *Server) planStackMerge(
 		return nil, conflict(fmt.Sprintf("%s is at %s, not %s", pull.Head, top, request.HeadSHA))
 	}
 	return merges, nil
+}
+
+func sortedPulls(pulls []store.Pull) []store.Pull {
+	slices.SortFunc(pulls, func(first, second store.Pull) int { return int(first.Number - second.Number) })
+	return pulls
 }
 
 func (s *Server) recordStackMember(
@@ -292,11 +298,13 @@ func (s *Server) finishStackMerge(
 	}
 	updates := []RefUpdate{{Ref: "refs/heads/" + trunk, Old: oldTrunk, New: newTrunk}}
 	var eventID int64
+	failures := []error{}
 	for _, merge := range merges {
-		var err error
-		if eventID, err = s.recordStackMember(ctx, repo, trunk, actor, merge); err != nil {
-			return eventID, err
+		recorded, err := s.recordStackMember(ctx, repo, trunk, actor, merge)
+		if err != nil {
+			failures = append(failures, err)
 		}
+		eventID = cmp.Or(recorded, eventID)
 		head := merge.plan.HeadSHA
 		if request.DeleteBranch && s.git.UpdateRef(ctx, dir, "refs/heads/"+merge.pull.Head, "", head) == nil {
 			updates = append(updates, RefUpdate{
@@ -306,18 +314,18 @@ func (s *Server) finishStackMerge(
 	}
 	pushed := PushEvent{Method: methodSquash, Pull: merges[len(merges)-1].pull.Number, Refs: updates}
 	if _, err := s.store.AddEvent(ctx, "push", repo, actor, pushed); err != nil {
-		return eventID, err
+		failures = append(failures, err)
 	}
 	if trunk == s.git.DefaultBranch(ctx, dir) {
 		for _, merge := range merges {
 			text := merge.pull.Title + "\n" + merge.pull.Body
 			if _, err := closeReferenced(ctx, s.store, repo, actor, text, merge.sha); err != nil {
-				return eventID, err
+				failures = append(failures, err)
 			}
 		}
 	}
 	_, err := ProcessPush(ctx, s.store, s.git, dir, repo, actor, updates, s.runsWorkflows(ctx, repo))
-	return eventID, err
+	return eventID, errors.Join(append(failures, err)...)
 }
 
 func (s *Server) handleMergePullStack(r *http.Request, input *stackMergeInput) (*body[stackMergeResult], error) {

@@ -62,6 +62,9 @@ func TestStacks(test *testing.T) {
 		test.Helper()
 		return strings.Fields(mustGit(test, src, "-c", auth, "ls-remote", remote, ref) + " none")[0]
 	}
+	mustGit(test, src, "switch", "-q", "schema")
+	commitFile(test, src, "schema.txt", "schema v2\n", "Revise schema")
+	push("schema")
 	mainTip := remoteSHA("refs/heads/main")
 	merge := func(args ...string) cliResult {
 		test.Helper()

@@ -40,7 +40,7 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
   }
   const path: StackPull[] = [];
   let current = stack.find((entry) => entry.number === number);
-  while (current) {
+  while (current && !path.includes(current)) {
     path.unshift(current);
     current = byHead.get(current.base);
   }
