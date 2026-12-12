@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/muchobien/lyra/internal/store/queries"
@@ -21,6 +22,9 @@ type Promotion struct {
 	Title      string    `json:"title"`
 	Body       string    `json:"body"`
 	Draft      bool      `json:"draft"`
+	Labels     []string  `json:"labels" doc:"Labels added to the GitHub pull request."`
+	Assignees  []string  `json:"assignees" doc:"Logins assigned to the GitHub pull request; @me is the token's user."`
+	Reviewers  []string  `json:"reviewers" doc:"Logins asked to review the GitHub pull request."`
 	Status     string    `json:"status" doc:"preview, prepared, pushed, opened, merged, closed or failed."`
 	Error      string    `json:"error"`
 	GitHubPull int64     `json:"github_pull"`
@@ -54,6 +58,9 @@ func promotionFromRow(row queries.Promotion) Promotion {
 		Title:      row.Title,
 		Body:       row.Body,
 		Draft:      row.Draft,
+		Labels:     logins(row.Labels),
+		Assignees:  logins(row.Assignees),
+		Reviewers:  logins(row.Reviewers),
 		Status:     row.Status,
 		Error:      row.Error,
 		GitHubPull: row.GithubPull,
@@ -62,6 +69,13 @@ func promotionFromRow(row queries.Promotion) Promotion {
 		CreatedAt:  row.CreatedAt,
 		UpdatedAt:  row.UpdatedAt,
 	}
+}
+
+func logins(text string) []string {
+	if text == "" {
+		return []string{}
+	}
+	return strings.Split(text, "\n")
 }
 
 func (s *Store) CreatePromotion(ctx context.Context, actor Actor, promotion Promotion) (Promotion, error) {
@@ -80,6 +94,9 @@ func (s *Store) CreatePromotion(ctx context.Context, actor Actor, promotion Prom
 		Body:      promotion.Body,
 		Draft:     promotion.Draft,
 		Status:    promotion.Status,
+		Labels:    strings.Join(promotion.Labels, "\n"),
+		Assignees: strings.Join(promotion.Assignees, "\n"),
+		Reviewers: strings.Join(promotion.Reviewers, "\n"),
 		User:      actor.User,
 		Via:       actor.Via,
 		Agent:     actor.Agent,

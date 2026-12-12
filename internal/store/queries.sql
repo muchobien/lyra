@@ -519,9 +519,9 @@ UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE rep
 -- name: CreatePromotion :one
 INSERT INTO promotions (
 	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
-	user, via, agent, session, created_at, updated_at
+	labels, assignees, reviewers, user, via, agent, session, created_at, updated_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetPromotion :one

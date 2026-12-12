@@ -34,15 +34,18 @@ const (
 )
 
 type fakePull struct {
-	Number   int64  `json:"number"`
-	HTMLURL  string `json:"html_url"`
-	State    string `json:"state"`
-	Merged   bool   `json:"merged"`
-	MergeSHA string `json:"merge_commit_sha"`
-	Title    string `json:"title"`
-	Body     string `json:"body"`
-	Draft    bool   `json:"draft"`
-	Head     struct {
+	Number    int64    `json:"number"`
+	HTMLURL   string   `json:"html_url"`
+	State     string   `json:"state"`
+	Merged    bool     `json:"merged"`
+	MergeSHA  string   `json:"merge_commit_sha"`
+	Title     string   `json:"title"`
+	Body      string   `json:"body"`
+	Draft     bool     `json:"draft"`
+	Labels    []string `json:"-"`
+	Assignees []string `json:"-"`
+	Reviewers []string `json:"-"`
+	Head      struct {
 		Ref string `json:"ref"`
 	} `json:"head"`
 	Base struct {
@@ -73,6 +76,9 @@ func startGitHub(test *testing.T) *fakeGitHub {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls", hub.handlePulls)
 	mux.HandleFunc("/api/repos/{owner}/{repo}/pulls/{number}", hub.handlePull)
+	mux.HandleFunc("POST /api/repos/{owner}/{repo}/issues/{number}/labels", hub.handlePullDetails)
+	mux.HandleFunc("POST /api/repos/{owner}/{repo}/issues/{number}/assignees", hub.handlePullDetails)
+	mux.HandleFunc("POST /api/repos/{owner}/{repo}/pulls/{number}/requested_reviewers", hub.handlePullDetails)
 	mux.HandleFunc("GET /api/user", func(w http.ResponseWriter, r *http.Request) {
 		if hub.authorized(w, r) {
 			writeJSON(w, http.StatusOK, map[string]any{"id": 42, "login": githubLogin, "name": githubName})
@@ -189,15 +195,39 @@ func (hub *fakeGitHub) handlePull(w http.ResponseWriter, r *http.Request) {
 	defer hub.mutex.Unlock()
 	if r.Method == http.MethodPatch {
 		var request struct {
-			Base string `json:"base"`
+			Title string `json:"title"`
+			Body  string `json:"body"`
+			Base  string `json:"base"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
 			return
 		}
-		pull.Base.Ref = request.Base
+		pull.Title, pull.Body, pull.Base.Ref = request.Title, request.Body, request.Base
 	}
 	writeJSON(w, http.StatusOK, pull)
+}
+
+func (hub *fakeGitHub) handlePullDetails(w http.ResponseWriter, r *http.Request) {
+	if !hub.authorized(w, r) {
+		return
+	}
+	pull := hub.pull(r.PathValue("owner")+"/"+r.PathValue("repo"), r.PathValue("number"))
+	var request struct {
+		Labels    []string `json:"labels"`
+		Assignees []string `json:"assignees"`
+		Reviewers []string `json:"reviewers"`
+	}
+	if pull == nil || json.NewDecoder(r.Body).Decode(&request) != nil {
+		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+		return
+	}
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	pull.Labels = append(pull.Labels, request.Labels...)
+	pull.Assignees = append(pull.Assignees, request.Assignees...)
+	pull.Reviewers = append(pull.Reviewers, request.Reviewers...)
+	writeJSON(w, http.StatusCreated, pull)
 }
 
 func (hub *fakeGitHub) handleSigningKeys(w http.ResponseWriter, r *http.Request) {

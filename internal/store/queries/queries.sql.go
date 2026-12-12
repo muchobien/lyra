@@ -569,10 +569,10 @@ func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) (Owner
 const createPromotion = `-- name: CreatePromotion :one
 INSERT INTO promotions (
 	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
-	user, via, agent, session, created_at, updated_at
+	labels, assignees, reviewers, user, via, agent, session, created_at, updated_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers
 `
 
 type CreatePromotionParams struct {
@@ -589,6 +589,9 @@ type CreatePromotionParams struct {
 	Body      string    `json:"body"`
 	Draft     bool      `json:"draft"`
 	Status    string    `json:"status"`
+	Labels    string    `json:"labels"`
+	Assignees string    `json:"assignees"`
+	Reviewers string    `json:"reviewers"`
 	User      string    `json:"user"`
 	Via       string    `json:"via"`
 	Agent     string    `json:"agent"`
@@ -612,6 +615,9 @@ func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams
 		arg.Body,
 		arg.Draft,
 		arg.Status,
+		arg.Labels,
+		arg.Assignees,
+		arg.Reviewers,
 		arg.User,
 		arg.Via,
 		arg.Agent,
@@ -644,6 +650,9 @@ func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams
 		&i.Session,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Labels,
+		&i.Assignees,
+		&i.Reviewers,
 	)
 	return i, err
 }
@@ -1566,7 +1575,7 @@ func (q *Queries) GetOwner(ctx context.Context, name string) (Owner, error) {
 }
 
 const getPromotion = `-- name: GetPromotion :one
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? AND id = ?
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? AND id = ?
 `
 
 type GetPromotionParams struct {
@@ -1601,6 +1610,9 @@ func (q *Queries) GetPromotion(ctx context.Context, arg GetPromotionParams) (Pro
 		&i.Session,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Labels,
+		&i.Assignees,
+		&i.Reviewers,
 	)
 	return i, err
 }
@@ -2800,7 +2812,7 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 }
 
 const listOpenedPromotions = `-- name: ListOpenedPromotions :many
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id
 `
 
 func (q *Queries) ListOpenedPromotions(ctx context.Context, repo string) ([]Promotion, error) {
@@ -2836,6 +2848,9 @@ func (q *Queries) ListOpenedPromotions(ctx context.Context, repo string) ([]Prom
 			&i.Session,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Labels,
+			&i.Assignees,
+			&i.Reviewers,
 		); err != nil {
 			return nil, err
 		}
@@ -2883,7 +2898,7 @@ func (q *Queries) ListOwners(ctx context.Context) ([]Owner, error) {
 }
 
 const listPromotions = `-- name: ListPromotions :many
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at FROM promotions WHERE repo = ? ORDER BY id DESC
+SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? ORDER BY id DESC
 `
 
 func (q *Queries) ListPromotions(ctx context.Context, repo string) ([]Promotion, error) {
@@ -2919,6 +2934,9 @@ func (q *Queries) ListPromotions(ctx context.Context, repo string) ([]Promotion,
 			&i.Session,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Labels,
+			&i.Assignees,
+			&i.Reviewers,
 		); err != nil {
 			return nil, err
 		}
@@ -4443,7 +4461,7 @@ func (q *Queries) UpdateJob(ctx context.Context, arg UpdateJobParams) error {
 const updatePromotion = `-- name: UpdatePromotion :one
 UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at
+RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers
 `
 
 type UpdatePromotionParams struct {
@@ -4489,6 +4507,9 @@ func (q *Queries) UpdatePromotion(ctx context.Context, arg UpdatePromotionParams
 		&i.Session,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Labels,
+		&i.Assignees,
+		&i.Reviewers,
 	)
 	return i, err
 }

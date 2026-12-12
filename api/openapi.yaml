@@ -1493,6 +1493,11 @@ components:
     PromoteRequest:
       additionalProperties: false
       properties:
+        assignees:
+          description: Logins to assign; @me is the token's user.
+          items:
+            type: string
+          type: array
         base:
           description: The Lyra branch the work is on; defaults to the PR's base.
           type: string
@@ -1508,6 +1513,11 @@ components:
         expect:
           description: The source commit that was reviewed; required unless dry_run.
           type: string
+        labels:
+          description: Labels to add to the GitHub pull request.
+          items:
+            type: string
+          type: array
         mode:
           description: Defaults to rebase; branch pushes as is.
           enum:
@@ -1522,6 +1532,11 @@ components:
         ready:
           description: Open the GitHub pull request ready for review instead of as a draft.
           type: boolean
+        reviewers:
+          description: Logins to request a review from.
+          items:
+            type: string
+          type: array
         target:
           description: The GitHub branch to push; defaults to lyra/<branch>.
           type: string
@@ -1548,6 +1563,11 @@ components:
     Promotion:
       additionalProperties: false
       properties:
+        assignees:
+          description: Logins assigned to the GitHub pull request; @me is the token's user.
+          items:
+            type: string
+          type: array
         author:
           $ref: "#/components/schemas/Actor"
         base:
@@ -1575,6 +1595,11 @@ components:
         id:
           format: int64
           type: integer
+        labels:
+          description: Labels added to the GitHub pull request.
+          items:
+            type: string
+          type: array
         mode:
           description: rebase, squash or branch.
           type: string
@@ -1584,6 +1609,11 @@ components:
           type: integer
         repo:
           type: string
+        reviewers:
+          description: Logins asked to review the GitHub pull request.
+          items:
+            type: string
+          type: array
         source:
           description: The Lyra branch promoted.
           type: string
@@ -1614,6 +1644,9 @@ components:
         - title
         - body
         - draft
+        - labels
+        - assignees
+        - reviewers
         - status
         - error
         - github_pull
@@ -1625,6 +1658,11 @@ components:
     PromotionResult:
       additionalProperties: false
       properties:
+        assignees:
+          description: Logins assigned to the GitHub pull request; @me is the token's user.
+          items:
+            type: string
+          type: array
         author:
           $ref: "#/components/schemas/Actor"
         base:
@@ -1659,6 +1697,11 @@ components:
         id:
           format: int64
           type: integer
+        labels:
+          description: Labels added to the GitHub pull request.
+          items:
+            type: string
+          type: array
         mode:
           description: rebase, squash or branch.
           type: string
@@ -1668,6 +1711,11 @@ components:
           type: integer
         repo:
           type: string
+        reviewers:
+          description: Logins asked to review the GitHub pull request.
+          items:
+            type: string
+          type: array
         source:
           description: The Lyra branch promoted.
           type: string
@@ -1700,6 +1748,9 @@ components:
         - title
         - body
         - draft
+        - labels
+        - assignees
+        - reviewers
         - status
         - error
         - github_pull

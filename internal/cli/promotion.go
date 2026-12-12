@@ -12,6 +12,7 @@ func (app *app) promoteCommand() *cobra.Command {
 	var request lyraapi.PromoteRequest
 	var branch, base, mode, target, title, body, expect string
 	var ready, dryRun bool
+	var labels, assignees, reviewers []string
 	promote := &cobra.Command{
 		Use:   "promote [<number>]",
 		Short: "Promote a pull request or branch to GitHub as a pull request (admin)",
@@ -19,8 +20,10 @@ func (app *app) promoteCommand() *cobra.Command {
 The work is replayed onto GitHub's copy of its base (--mode rebase, the default), squashed into
 one commit (--mode squash) or pushed as it is (--mode branch), pushed to the GitHub branch
 lyra/<branch> (--target) with a lease, and a GitHub pull request is opened, as a draft unless
---ready, or updated when one is open. A pull request based on another promoted branch is stacked:
-its GitHub pull request targets that branch's lyra/ branch.
+--ready, or updated to the title, description and base when one is open. --label, --assignee
+(@me for the token's GitHub user) and --reviewer add to the GitHub pull request. A pull request
+based on another promoted branch is stacked: its GitHub pull request targets that branch's lyra/
+branch.
 
 --dry-run shows the commits that would be pushed and needs only read access. Without
 --expect, the command first runs a dry run and promotes the commit it reports.`,
@@ -51,6 +54,7 @@ its GitHub pull request targets that branch's lyra/ branch.
 				request.Mode = &value
 			}
 			request.Ready, request.DryRun = &ready, &dryRun
+			request.Labels, request.Assignees, request.Reviewers = &labels, &assignees, &reviewers
 			if !dryRun && expect == "" {
 				preview := request
 				previewRun := true
@@ -77,6 +81,9 @@ its GitHub pull request targets that branch's lyra/ branch.
 	flags.StringVar(&body, "body", "", "GitHub pull request description")
 	flags.StringVar(&expect, "expect", "", "the source commit you reviewed; refuses when the branch has moved")
 	flags.BoolVar(&ready, "ready", false, "open the GitHub pull request ready for review")
+	flags.StringArrayVarP(&labels, "label", "l", nil, "add this label to the GitHub pull request (repeatable)")
+	flags.StringArrayVarP(&assignees, "assignee", "a", nil, "assign a GitHub login, or @me (repeatable)")
+	flags.StringArrayVar(&reviewers, "reviewer", nil, "request a review from a GitHub login (repeatable)")
 	flags.BoolVar(&dryRun, "dry-run", false, "show what would be pushed without pushing")
 	return promote
 }
