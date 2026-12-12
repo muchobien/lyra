@@ -241,3 +241,80 @@ func TestMerge(test *testing.T) {
 		test.Errorf("squash commit after rotating the key: %+v", commits[0].Signature)
 	}
 }
+
+func TestStackedMerge(test *testing.T) {
+	srv := startServer(test, "127.0.0.1")
+	token := adminToken(test, srv)
+	createRepo(test, srv, token, "acme/stack")
+	auth := "http.extraHeader=Authorization: Bearer " + token
+	remote := srv.url + "/acme/stack.git"
+	src := newSource(test)
+	push := func(args ...string) {
+		test.Helper()
+		mustGit(test, src, append([]string{"-c", auth, "push", "-q", remote}, args...)...)
+	}
+	branch := func(name, from string) string {
+		test.Helper()
+		mustGit(test, src, "switch", "-q", "-c", name, from)
+		commitFile(test, src, name+".txt", name+"\n", "Add "+name)
+		push(name)
+		return mustGit(test, src, "rev-parse", "HEAD")
+	}
+	open := func(head, base string) {
+		test.Helper()
+		lyraJSON(test, srv, token, &pullResult{}, "pr", "create", "-R", "acme/stack", "--head", head, "--base", base, "--title", "Stack "+head)
+	}
+	view := func(number string) mergeView {
+		test.Helper()
+		var result mergeView
+		lyraJSON(test, srv, token, &result, "pr", "view", "-R", "acme/stack", number)
+		return result
+	}
+	remoteSHA := func(ref string) string {
+		test.Helper()
+		return strings.Fields(mustGit(test, src, "-c", auth, "ls-remote", remote, ref) + " none")[0]
+	}
+
+	commitFile(test, src, "README.md", "# Stack\n", "First commit")
+	push("main")
+	branch("lower", "main")
+	upperHead := branch("upper", "lower")
+	branch("sibling", "lower")
+	open("lower", "main")
+	open("upper", "lower")
+	open("sibling", "lower")
+
+	var merged mergeView
+	lyraJSON(test, srv, token, &merged, "pr", "merge", "-R", "acme/stack", "1", "--squash", "-d")
+	if merged.State != "merged" || remoteSHA("refs/heads/lower") != "none" {
+		test.Fatalf("squash merge of the bottom = %+v", merged)
+	}
+	for _, number := range []string{"2", "3"} {
+		if pull := view(number); pull.State != "open" || pull.Base != "main" || pull.Conflicted || pull.Merge == nil {
+			test.Errorf("pr #%s after its base merged = %+v", number, pull)
+		}
+	}
+	if remoteSHA("refs/heads/upper") != upperHead {
+		test.Errorf("upper moved to %s, want %s", remoteSHA("refs/heads/upper"), upperHead)
+	}
+	retargeted := runLyra(test, srv, token, "event", "list", "--repo", "acme/stack", "--jq",
+		`[.[] | select(.action == "pr.retargeted") | "\(.data.number):\(.data.before)>\(.data.after)"] | sort | join(",")`).stdout
+	if retargeted != "2:lower>main,3:lower>main\n" {
+		test.Errorf("pr.retargeted events = %q", retargeted)
+	}
+
+	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")
+	pushedHead := branch("pushed", "FETCH_HEAD")
+	branch("above", "pushed")
+	open("pushed", "main")
+	open("above", "pushed")
+	if output := mustGit(test, src, "-c", auth, "push", remote, "pushed:main"); !strings.Contains(output, "lyra: retargeted pull request #5 to main") {
+		test.Errorf("push that merges #4 printed:\n%s", output)
+	}
+	if pull := view("4"); pull.State != "merged" || pull.MergeSHA != pushedHead {
+		test.Fatalf("pr #4 after pushing its head to main = %+v", pull)
+	}
+	if pull := view("5"); pull.State != "open" || pull.Base != "main" {
+		test.Errorf("pr #5 after its base merged by push = %+v", pull)
+	}
+}

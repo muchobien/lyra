@@ -140,6 +140,13 @@ func (work push) markMerged(
 		return nil, err
 	}
 	messages := []string{fmt.Sprintf("merged pull request #%d", pull.Number)}
+	retargeted, err := work.db.RetargetPulls(ctx, work.repo, work.actor, pull.Head, pull.Base)
+	for _, number := range retargeted {
+		messages = append(messages, fmt.Sprintf("retargeted pull request #%d to %s", number, pull.Base))
+	}
+	if err != nil {
+		return messages, err
+	}
 	if tip.branch != defaultBranch {
 		return messages, nil
 	}

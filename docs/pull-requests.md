@@ -26,6 +26,8 @@ changed files as JSON.
 - Commits pushed to the default branch close the issues they reference with `close`,
   `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved` followed
   by `#<number>`. So does merging a pull request whose title or body references them.
+- When a pull request is merged, open pull requests based on its head branch are retargeted to
+  its base (`pr.retargeted`), and the push prints them. Their branches aren't changed.
 
 ## Merging
 
@@ -42,8 +44,9 @@ changed files as JSON.
 - **Safety:** the base branch is updated only if it hasn't moved since Lyra read it.
   `--match-head-commit SHA` refuses the merge if the head branch is no longer at the commit
   you reviewed. Conflicts and moved branches return HTTP 409.
-- **Afterwards:** a merge records the same events as a push, and closes issues referenced
-  in the pull request or the squash message.
+- **Afterwards:** a merge records the same events as a push, retargets open pull requests
+  based on the head branch to the base before `--delete-branch` deletes it, and closes issues
+  referenced in the pull request or the squash message.
 
 `lyra pr view` includes `merge`, with the current head and base commits, `fast_forward`, the
 `conflicts`, the `methods` the branch rules allow, and the reasons the merge is `blocked`.

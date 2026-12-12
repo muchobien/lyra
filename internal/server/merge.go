@@ -321,6 +321,9 @@ func (s *Server) finishMerge(
 	if err != nil {
 		return 0, err
 	}
+	if _, err := s.store.RetargetPulls(ctx, repo, actor, pull.Head, pull.Base); err != nil {
+		return eventID, err
+	}
 	updates := []RefUpdate{{Ref: "refs/heads/" + pull.Base, Old: plan.BaseSHA, New: mergeSHA}}
 	if request.DeleteBranch {
 		if err := s.git.UpdateRef(ctx, dir, "refs/heads/"+pull.Head, "", plan.HeadSHA); err == nil {

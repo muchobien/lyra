@@ -246,6 +246,24 @@ func (s *Store) SetPullBase(ctx context.Context, repo string, number int64, acto
 	})
 }
 
+func (s *Store) RetargetPulls(ctx context.Context, repo string, actor Actor, from, to string) ([]int64, error) {
+	retargeted := []int64{}
+	open, err := s.Pulls(ctx, repo, "open")
+	if err != nil {
+		return retargeted, err
+	}
+	for _, pull := range open {
+		if pull.Base != from {
+			continue
+		}
+		if err := s.SetPullBase(ctx, repo, pull.Number, actor, to); err != nil {
+			return retargeted, err
+		}
+		retargeted = append(retargeted, pull.Number)
+	}
+	return retargeted, nil
+}
+
 func (s *Store) MarkPullMerged(
 	ctx context.Context,
 	repo string,
