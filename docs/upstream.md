@@ -131,6 +131,11 @@ are replayed onto what was pushed there. After the base branch gets new commits,
 again before promoting the pull requests stacked on it; promoting the same pull request again
 updates its GitHub branch and pull request.
 
+A [Lyra stack](pull-requests.md#stacks) isn't linked as a stack on GitHub. Each pull request
+in it is promoted on its own, bottom first, and becomes an ordinary GitHub pull request based on
+the GitHub branch of the one below it. `lyra stack merge` refuses a stack whose base is synced
+from GitHub; those reach it through promotion.
+
 ### After GitHub merges
 
 Every sync also checks the GitHub pull request of each opened promotion. When it was merged,
