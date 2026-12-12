@@ -76,6 +76,14 @@ func startGitHub(test *testing.T) *fakeGitHub {
 			writeJSON(w, http.StatusOK, map[string]any{"id": 42, "login": githubLogin, "name": githubName})
 		}
 	})
+	mux.HandleFunc("GET /api/user/emails", func(w http.ResponseWriter, r *http.Request) {
+		if hub.authorized(w, r) {
+			writeJSON(w, http.StatusOK, []map[string]any{
+				{"email": "octo@example.com", "verified": true},
+				{"email": "old@example.com", "verified": false},
+			})
+		}
+	})
 	mux.HandleFunc("/api/user/ssh_signing_keys", hub.handleSigningKeys)
 	mux.HandleFunc("DELETE /api/user/ssh_signing_keys/{id}", hub.handleDeleteSigningKey)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

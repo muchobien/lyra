@@ -103,7 +103,7 @@ func TestPromote(test *testing.T) {
 	octo := githubName + " <" + githubEmail + ">"
 	if raw := mustGit(test, "", "--git-dir", github, "cat-file", "-p", "lyra/agent/a"); !strings.Contains(raw, "gpgsig") ||
 		!strings.Contains(raw, "author "+octo) || !strings.Contains(raw, "committer "+octo) ||
-		!strings.HasSuffix(raw, "a2\n\nCo-authored-by: Test Agent <agent@example.com>") {
+		!strings.HasSuffix(raw, "\n\na2") {
 		test.Errorf("promoted commit:\n%s", raw)
 	}
 	signers := filepath.Join(test.TempDir(), "allowed_signers")
@@ -168,7 +168,7 @@ func TestPromote(test *testing.T) {
 	if got := mustGit(test, "", "--git-dir", github, "rev-list", "--count", "main..lyra/agent/c"); got != "1" {
 		test.Errorf("squash pushed %s commits", got)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "lyra/agent/c"); got != "Feature C\n"+githubName+"\nTest Agent <agent@example.com>" {
+	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "lyra/agent/c"); got != "Feature C\n"+githubName {
 		test.Errorf("squash commit = %q", got)
 	}
 	if result := runLyra(test, srv, token, "promotion", "retry", "-R", "acme/api", "5"); result.code != 1 || !strings.Contains(result.stderr, "only failed promotions") {

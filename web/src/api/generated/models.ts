@@ -145,6 +145,8 @@ export interface RepoView {
 }
 
 export interface SetUpstreamRequest {
+  /** Promoted commits' email, verified on GitHub; kept when omitted. */
+  email?: string;
   /**
      * Minutes between automatic syncs; 0 is off.
      * @minimum 0

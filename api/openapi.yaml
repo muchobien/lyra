@@ -2814,6 +2814,9 @@ components:
     SetUpstreamRequest:
       additionalProperties: false
       properties:
+        email:
+          description: Promoted commits' email, verified on GitHub; kept when omitted.
+          type: string
         sync_interval:
           description: Minutes between automatic syncs; 0 is off.
           format: int64

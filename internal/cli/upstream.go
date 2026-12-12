@@ -34,6 +34,7 @@ func (app *app) upstreamSetCommand() *cobra.Command {
 	var tokenFile string
 	var tracked []string
 	var interval time.Duration
+	var email string
 	set := &cobra.Command{
 		Use:   "set <url>",
 		Short: "Set the GitHub repository this one syncs from (admin)",
@@ -41,7 +42,11 @@ func (app *app) upstreamSetCommand() *cobra.Command {
 --token-file reads a GitHub token with read and write access to the repository's contents and
 pull requests (- reads stdin); it's required the first time and kept when omitted later. The
 token is stored encrypted and never returned. --track and --interval keep their current values
-when omitted. Doesn't sync; run lyra upstream sync.`,
+when omitted. --email sets the address promoted commits are authored and committed with; it
+must be a verified email of the token's GitHub user, which the token needs Email addresses:
+read (user:email on a classic token) to check. It defaults to the user's noreply address and
+is kept when omitted; pass the noreply address to go back to it. Doesn't sync; run lyra
+upstream sync.`,
 		Args: ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			owner, repo := splitRepo(args[0])
@@ -56,6 +61,9 @@ when omitted. Doesn't sync; run lyra upstream sync.`,
 			if cmd.Flags().Changed("interval") {
 				minutes := int64(interval / time.Minute)
 				body.SyncInterval = &minutes
+			}
+			if email != "" {
+				body.Email = &email
 			}
 			if tokenFile != "" {
 				token, err := readInput(cmd, tokenFile)
@@ -72,6 +80,7 @@ when omitted. Doesn't sync; run lyra upstream sync.`,
 	flags.StringVar(&tokenFile, "token-file", "", "file with the GitHub token, or - for stdin")
 	flags.StringSliceVar(&tracked, "track", nil, "branches besides the default branch to keep in sync")
 	flags.DurationVar(&interval, "interval", 0, "sync automatically this often, such as 15m (0: only on request)")
+	flags.StringVar(&email, "email", "", "address promoted commits use, a verified email of the token's GitHub user")
 	return set
 }
 
