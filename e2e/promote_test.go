@@ -3,6 +3,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -90,9 +91,13 @@ func TestPromote(test *testing.T) {
 	m2 := mustGit(test, team, "rev-parse", "HEAD")
 
 	var first promotion
-	lyraJSON(test, srv, token, &first, "promote", "-R", "acme/api", "1")
+	lyraJSON(test, srv, token, &first, "promote", "-R", "acme/api", "1", "--label", "AI-Created", "--assignee", "@me", "--reviewer", "hubot")
 	if first.Status != "opened" || first.GitHubPull != 1 || first.BaseSHA != m2 || first.Error != "" {
 		test.Fatalf("promote 1 = %+v", first)
+	}
+	if pull := hub.pull("acme/api", "1"); !slices.Equal(pull.Labels, []string{"AI-Created"}) ||
+		!slices.Equal(pull.Assignees, []string{githubLogin}) || !slices.Equal(pull.Reviewers, []string{"hubot"}) {
+		test.Errorf("GitHub pull 1 details = %+v", pull)
 	}
 	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/a"); got != first.CommitSHA {
 		test.Errorf("GitHub lyra/agent/a = %s, want %s", got, first.CommitSHA)
@@ -136,9 +141,12 @@ func TestPromote(test *testing.T) {
 		test.Errorf("stacked promote over a moved base: %+v", result)
 	}
 	var again promotion
-	lyraJSON(test, srv, token, &again, "promote", "-R", "acme/api", "1")
+	lyraJSON(test, srv, token, &again, "promote", "-R", "acme/api", "1", "--title", "Feature A, revised", "--body", "Adds a3.")
 	if again.Status != "opened" || again.GitHubPull != 1 || again.BaseSHA != m2 || len(again.Commits) != 3 {
 		test.Errorf("promote 1 again = %+v", again)
+	}
+	if pull := hub.pull("acme/api", "1"); pull.Title != "Feature A, revised" || pull.Body != "Adds a3." || len(pull.Labels) != 1 {
+		test.Errorf("GitHub pull 1 after promoting again = %+v", pull)
 	}
 	var restacked promotion
 	lyraJSON(test, srv, token, &restacked, "promote", "-R", "acme/api", "2")

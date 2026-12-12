@@ -40,6 +40,10 @@ type promoteRequest struct {
 	Ready  bool   `json:"ready,omitzero" doc:"Open the GitHub pull request ready for review instead of as a draft."`
 	DryRun bool   `json:"dry_run,omitzero" doc:"Return what would be pushed without pushing; needs only read access."`
 	Expect string `json:"expect,omitzero" doc:"The source commit that was reviewed; required unless dry_run."`
+
+	Labels    []string `json:"labels,omitzero" doc:"Labels to add to the GitHub pull request."`
+	Assignees []string `json:"assignees,omitzero" doc:"Logins to assign; @me is the token's user."`
+	Reviewers []string `json:"reviewers,omitzero" doc:"Logins to request a review from."`
 }
 
 type promoteInput struct {
@@ -128,6 +132,7 @@ func (s *Server) planPromotion(
 	promotion := store.Promotion{
 		Repo: repo, Pull: request.Pull, Source: request.Branch, Base: request.Base, Mode: request.Mode,
 		Target: request.Target, Title: request.Title, Body: request.Body, Draft: !request.Ready, Status: "preview",
+		Labels: request.Labels, Assignees: request.Assignees, Reviewers: request.Reviewers,
 	}
 	if err := s.promotionDefaults(ctx, upstream, &promotion); err != nil {
 		return promotion, nil, err
@@ -425,8 +430,11 @@ func (s *Server) publishPromotion(
 		return promotion, 0, err
 	}
 	number, link, err := s.openGitHubPull(ctx, token, upstream, promotion)
+	if err == nil {
+		err = s.addGitHubPullDetails(ctx, token, upstream, number, promotion)
+	}
 	if err != nil {
-		promotion.Error = err.Error()
+		promotion.GitHubPull, promotion.GitHubURL, promotion.Error = number, link, err.Error()
 		return s.store.UpdatePromotion(ctx, actor, promotion, "promotion.failed")
 	}
 	promotion.Status, promotion.GitHubPull, promotion.GitHubURL = "opened", number, link
@@ -463,14 +471,10 @@ func (s *Server) openGitHubPull(
 	}
 	if len(open) > 0 {
 		pull := open[0]
-		if pull.Base.Ref != promotion.Base {
-			path := "/repos/" + slug + "/pulls/" + strconv.FormatInt(pull.Number, 10)
-			payload := map[string]string{"base": promotion.Base}
-			if err := s.github(ctx, token, http.MethodPatch, path, payload, &pull); err != nil {
-				return 0, "", err
-			}
-		}
-		return pull.Number, pull.HTMLURL, nil
+		path := "/repos/" + slug + "/pulls/" + strconv.FormatInt(pull.Number, 10)
+		payload := map[string]string{"title": promotion.Title, "body": promotion.Body, "base": promotion.Base}
+		err := s.github(ctx, token, http.MethodPatch, path, payload, &pull)
+		return pull.Number, pull.HTMLURL, err
 	}
 	payload := map[string]any{
 		"title": promotion.Title, "body": promotion.Body, "head": promotion.Target,
@@ -479,6 +483,47 @@ func (s *Server) openGitHubPull(
 	var created githubPull
 	err := s.github(ctx, token, http.MethodPost, "/repos/"+slug+"/pulls", payload, &created)
 	return created.Number, created.HTMLURL, err
+}
+
+func (s *Server) addGitHubPullDetails(
+	ctx context.Context,
+	token []byte,
+	upstream store.Upstream,
+	number int64,
+	promotion store.Promotion,
+) error {
+	slug := s.githubSlug(upstream)
+	issue := "/repos/" + slug + "/issues/" + strconv.FormatInt(number, 10)
+	if len(promotion.Labels) > 0 {
+		payload := map[string][]string{"labels": promotion.Labels}
+		if err := s.github(ctx, token, http.MethodPost, issue+"/labels", payload, nil); err != nil {
+			return err
+		}
+	}
+	if len(promotion.Assignees) > 0 {
+		assignees := []string{}
+		for _, login := range promotion.Assignees {
+			if login == "@me" && upstream.Signer.Login == "" {
+				return store.InvalidError("@me needs an upstream token that can read its GitHub user")
+			}
+			if login == "@me" {
+				login = upstream.Signer.Login
+			}
+			assignees = append(assignees, login)
+		}
+		payload := map[string][]string{"assignees": assignees}
+		if err := s.github(ctx, token, http.MethodPost, issue+"/assignees", payload, nil); err != nil {
+			return err
+		}
+	}
+	if len(promotion.Reviewers) > 0 {
+		path := "/repos/" + slug + "/pulls/" + strconv.FormatInt(number, 10) + "/requested_reviewers"
+		payload := map[string][]string{"reviewers": promotion.Reviewers}
+		if err := s.github(ctx, token, http.MethodPost, path, payload, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Server) github(ctx context.Context, token []byte, method, path string, payload, result any) error {

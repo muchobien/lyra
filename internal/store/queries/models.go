@@ -193,6 +193,9 @@ type Promotion struct {
 	Session    string    `json:"session"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	Labels     string    `json:"labels"`
+	Assignees  string    `json:"assignees"`
+	Reviewers  string    `json:"reviewers"`
 }
 
 type Pull struct {

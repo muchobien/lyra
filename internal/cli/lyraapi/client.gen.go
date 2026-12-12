@@ -854,6 +854,9 @@ type Person struct {
 
 // PromoteRequest defines model for PromoteRequest.
 type PromoteRequest struct {
+	// Assignees Logins to assign; @me is the token's user.
+	Assignees *[]string `json:"assignees,omitempty"`
+
 	// Base The Lyra branch the work is on; defaults to the PR's base.
 	Base *string `json:"base,omitempty"`
 
@@ -869,6 +872,9 @@ type PromoteRequest struct {
 	// Expect The source commit that was reviewed; required unless dry_run.
 	Expect *string `json:"expect,omitempty"`
 
+	// Labels Labels to add to the GitHub pull request.
+	Labels *[]string `json:"labels,omitempty"`
+
 	// Mode Defaults to rebase; branch pushes as is.
 	Mode *PromoteRequestMode `json:"mode,omitempty"`
 
@@ -877,6 +883,9 @@ type PromoteRequest struct {
 
 	// Ready Open the GitHub pull request ready for review instead of as a draft.
 	Ready *bool `json:"ready,omitempty"`
+
+	// Reviewers Logins to request a review from.
+	Reviewers *[]string `json:"reviewers,omitempty"`
 
 	// Target The GitHub branch to push; defaults to lyra/<branch>.
 	Target *string `json:"target,omitempty"`
@@ -900,7 +909,9 @@ type PromotedCommit struct {
 
 // Promotion defines model for Promotion.
 type Promotion struct {
-	Author Actor `json:"author"`
+	// Assignees Logins assigned to the GitHub pull request; @me is the token's user.
+	Assignees []string `json:"assignees"`
+	Author    Actor    `json:"author"`
 
 	// Base The GitHub branch the GitHub pull request targets.
 	Base    string `json:"base"`
@@ -916,12 +927,18 @@ type Promotion struct {
 	GithubUrl  string    `json:"github_url"`
 	Id         int64     `json:"id"`
 
+	// Labels Labels added to the GitHub pull request.
+	Labels []string `json:"labels"`
+
 	// Mode rebase, squash or branch.
 	Mode string `json:"mode"`
 
 	// Pull The Lyra pull request promoted; 0 for a branch.
 	Pull int64  `json:"pull"`
 	Repo string `json:"repo"`
+
+	// Reviewers Logins asked to review the GitHub pull request.
+	Reviewers []string `json:"reviewers"`
 
 	// Source The Lyra branch promoted.
 	Source    string `json:"source"`
@@ -938,7 +955,9 @@ type Promotion struct {
 
 // PromotionResult defines model for PromotionResult.
 type PromotionResult struct {
-	Author Actor `json:"author"`
+	// Assignees Logins assigned to the GitHub pull request; @me is the token's user.
+	Assignees []string `json:"assignees"`
+	Author    Actor    `json:"author"`
 
 	// Base The GitHub branch the GitHub pull request targets.
 	Base    string `json:"base"`
@@ -956,12 +975,18 @@ type PromotionResult struct {
 	GithubUrl  string           `json:"github_url"`
 	Id         int64            `json:"id"`
 
+	// Labels Labels added to the GitHub pull request.
+	Labels []string `json:"labels"`
+
 	// Mode rebase, squash or branch.
 	Mode string `json:"mode"`
 
 	// Pull The Lyra pull request promoted; 0 for a branch.
 	Pull int64  `json:"pull"`
 	Repo string `json:"repo"`
+
+	// Reviewers Logins asked to review the GitHub pull request.
+	Reviewers []string `json:"reviewers"`
 
 	// Source The Lyra branch promoted.
 	Source    string `json:"source"`

@@ -571,6 +571,8 @@ export interface LabelWrite {
 }
 
 export interface Promotion {
+  /** Logins assigned to the GitHub pull request; @me is the token's user. */
+  assignees: string[];
   author: Actor;
   /** The GitHub branch the GitHub pull request targets. */
   base: string;
@@ -584,11 +586,15 @@ export interface Promotion {
   github_pull: number;
   github_url: string;
   id: number;
+  /** Labels added to the GitHub pull request. */
+  labels: string[];
   /** rebase, squash or branch. */
   mode: string;
   /** The Lyra pull request promoted; 0 for a branch. */
   pull: number;
   repo: string;
+  /** Logins asked to review the GitHub pull request. */
+  reviewers: string[];
   /** The Lyra branch promoted. */
   source: string;
   source_sha: string;
@@ -613,6 +619,8 @@ export const PromoteRequestMode = {
 } as const;
 
 export interface PromoteRequest {
+  /** Logins to assign; @me is the token's user. */
+  assignees?: string[];
   /** The Lyra branch the work is on; defaults to the PR's base. */
   base?: string;
   /** The GitHub pull request's description; defaults to the pull request's. */
@@ -623,12 +631,16 @@ export interface PromoteRequest {
   dry_run?: boolean;
   /** The source commit that was reviewed; required unless dry_run. */
   expect?: string;
+  /** Labels to add to the GitHub pull request. */
+  labels?: string[];
   /** Defaults to rebase; branch pushes as is. */
   mode?: PromoteRequestMode;
   /** The Lyra pull request to promote: its head, onto its base. */
   pull?: number;
   /** Open the GitHub pull request ready for review instead of as a draft. */
   ready?: boolean;
+  /** Logins to request a review from. */
+  reviewers?: string[];
   /** The GitHub branch to push; defaults to lyra/<branch>. */
   target?: string;
   /** Defaults to the PR's title or the last subject. */
@@ -644,6 +656,8 @@ export interface PromotedCommit {
 }
 
 export interface PromotionResult {
+  /** Logins assigned to the GitHub pull request; @me is the token's user. */
+  assignees: string[];
   author: Actor;
   /** The GitHub branch the GitHub pull request targets. */
   base: string;
@@ -659,11 +673,15 @@ export interface PromotionResult {
   github_pull: number;
   github_url: string;
   id: number;
+  /** Labels added to the GitHub pull request. */
+  labels: string[];
   /** rebase, squash or branch. */
   mode: string;
   /** The Lyra pull request promoted; 0 for a branch. */
   pull: number;
   repo: string;
+  /** Logins asked to review the GitHub pull request. */
+  reviewers: string[];
   /** The Lyra branch promoted. */
   source: string;
   source_sha: string;

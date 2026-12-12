@@ -87,8 +87,10 @@ lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "F
 3. The result is pushed to the GitHub branch `lyra/<branch>` (`--target`) with
    `--force-with-lease`. The lease is the commit the last promotion pushed there, or no branch
    at all, so a branch someone else created or pushed to on GitHub is never overwritten.
-4. The open GitHub pull request from that branch is found, and its base updated, or one is
-   created, as a draft unless `--ready`.
+4. The open GitHub pull request from that branch is found, and its title, description and
+   base updated, or one is created, as a draft unless `--ready`. `--label`, `--assignee`
+   (`@me` is the token's user) and `--reviewer` add to it; a failed promotion keeps them for
+   `lyra promotion retry`.
 
 Without `--expect <sha>`, `lyra promote` runs a dry run first and promotes the commit it
 reports. The API requires `expect`, so a branch that moved after review is refused.
