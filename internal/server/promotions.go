@@ -34,7 +34,7 @@ type promoteRequest struct {
 	Branch string `json:"branch,omitzero" doc:"A Lyra branch to promote instead of a pull request."`
 	Base   string `json:"base,omitzero" doc:"The Lyra branch the work is on; defaults to the PR's base."`
 	Mode   string `json:"mode,omitzero" enum:"rebase,squash,branch" doc:"Defaults to rebase; branch pushes as is."`
-	Target string `json:"target,omitzero" doc:"The GitHub branch to push; defaults to lyra/<branch>."`
+	Target string `json:"target,omitzero" doc:"The GitHub branch to push; defaults to the branch's name."`
 	Title  string `json:"title,omitzero" doc:"Defaults to the PR's title or the last subject."`
 	Body   string `json:"body,omitzero" doc:"The GitHub pull request's description; defaults to the pull request's."`
 	Ready  bool   `json:"ready,omitzero" doc:"Open the GitHub pull request ready for review instead of as a draft."`
@@ -172,7 +172,7 @@ func (s *Server) promotionDefaults(ctx context.Context, upstream store.Upstream,
 	}
 	promotion.Base = cmp.Or(promotion.Base, upstream.DefaultBranch)
 	promotion.Mode = cmp.Or(promotion.Mode, promotionRebase)
-	promotion.Target = cmp.Or(promotion.Target, "lyra/"+promotion.Source)
+	promotion.Target = cmp.Or(promotion.Target, promotion.Source)
 	synced := trackedBranches(upstream, upstream.DefaultBranch)
 	switch {
 	case slices.Contains(synced, promotion.Source):

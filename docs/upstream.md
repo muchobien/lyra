@@ -85,9 +85,10 @@ lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "F
    Replayed commits keep their dates, are signed as described in
    [Who promoted commits come from](#who-promoted-commits-come-from), and are kept in
    `refs/promotions/<id>`.
-3. The result is pushed to the GitHub branch `lyra/<branch>` (`--target`) with
+3. The result is pushed to the GitHub branch of the same name, or `--target`, with
    `--force-with-lease`. The lease is the commit the last promotion pushed there, or no branch
-   at all, so a branch someone else created or pushed to on GitHub is never overwritten.
+   at all, so a branch someone else created or pushed to on GitHub is never overwritten; name
+   Lyra branches the way the GitHub repository's rules expect.
 4. The open GitHub pull request from that branch is found, and its title, description and
    base updated, or one is created, as a draft unless `--ready`. `--label`, `--assignee`
    (`@me` is the token's user) and `--reviewer` add to it; a failed promotion keeps them for
@@ -125,7 +126,7 @@ it from the previous account yourself when no other upstream uses it.
 ### Stacked pull requests
 
 When a pull request's base is another Lyra branch rather than a synced one, that branch must
-have been promoted. The GitHub pull request then targets its `lyra/` branch, and the commits
+have been promoted. The GitHub pull request then targets the GitHub branch it was promoted to, and the commits
 are replayed onto what was pushed there. After the base branch gets new commits, promote it
 again before promoting the pull requests stacked on it; promoting the same pull request again
 updates its GitHub branch and pull request.

@@ -887,7 +887,7 @@ type PromoteRequest struct {
 	// Reviewers Logins to request a review from.
 	Reviewers *[]string `json:"reviewers,omitempty"`
 
-	// Target The GitHub branch to push; defaults to lyra/<branch>.
+	// Target The GitHub branch to push; defaults to the branch's name.
 	Target *string `json:"target,omitempty"`
 
 	// Title Defaults to the PR's title or the last subject.
@@ -2467,7 +2467,7 @@ type ClientInterface interface {
 
 	// PromoteWithBody Promote a pull request or branch to GitHub as a pull request
 	//
-	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2476,7 +2476,7 @@ type ClientInterface interface {
 
 	// Promote Promote a pull request or branch to GitHub as a pull request
 	//
-	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4089,7 +4089,7 @@ func (c *Client) ListPromotions(ctx context.Context, owner string, repo string, 
 
 // PromoteWithBody Promote a pull request or branch to GitHub as a pull request
 //
-// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4108,7 +4108,7 @@ func (c *Client) PromoteWithBody(ctx context.Context, owner string, repo string,
 
 // Promote Promote a pull request or branch to GitHub as a pull request
 //
-// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11907,7 +11907,7 @@ type ClientWithResponsesInterface interface {
 
 	// PromoteWithBodyWithResponse Promote a pull request or branch to GitHub as a pull request
 	//
-	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11916,7 +11916,7 @@ type ClientWithResponsesInterface interface {
 
 	// PromoteWithResponse Promote a pull request or branch to GitHub as a pull request
 	//
-	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+	// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18669,7 +18669,7 @@ func (c *ClientWithResponses) ListPromotionsWithResponse(ctx context.Context, ow
 
 // PromoteWithBodyWithResponse Promote a pull request or branch to GitHub as a pull request
 //
-// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -18684,7 +18684,7 @@ func (c *ClientWithResponses) PromoteWithBodyWithResponse(ctx context.Context, o
 
 // PromoteWithResponse Promote a pull request or branch to GitHub as a pull request
 //
-// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
+// Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

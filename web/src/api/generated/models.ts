@@ -641,7 +641,7 @@ export interface PromoteRequest {
   ready?: boolean;
   /** Logins to request a review from. */
   reviewers?: string[];
-  /** The GitHub branch to push; defaults to lyra/<branch>. */
+  /** The GitHub branch to push; defaults to the branch's name. */
   target?: string;
   /** Defaults to the PR's title or the last subject. */
   title?: string;

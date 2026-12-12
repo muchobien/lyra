@@ -18,12 +18,12 @@ func (app *app) promoteCommand() *cobra.Command {
 		Short: "Promote a pull request or branch to GitHub as a pull request (admin)",
 		Long: `Promote a pull request, or a branch with --branch, to the repository's GitHub upstream.
 The work is replayed onto GitHub's copy of its base (--mode rebase, the default), squashed into
-one commit (--mode squash) or pushed as it is (--mode branch), pushed to the GitHub branch
-lyra/<branch> (--target) with a lease, and a GitHub pull request is opened, as a draft unless
+one commit (--mode squash) or pushed as it is (--mode branch), pushed to the GitHub branch of
+the same name (--target picks another) with a lease, and a GitHub pull request is opened, as a draft unless
 --ready, or updated to the title, description and base when one is open. --label, --assignee
 (@me for the token's GitHub user) and --reviewer add to the GitHub pull request. A pull request
-based on another promoted branch is stacked: its GitHub pull request targets that branch's lyra/
-branch.
+based on another promoted branch is stacked: its GitHub pull request targets the GitHub branch
+that one was promoted to.
 
 --dry-run shows the commits that would be pushed and needs only read access. Without
 --expect, the command first runs a dry run and promotes the commit it reports.`,
@@ -76,7 +76,7 @@ branch.
 	flags.StringVar(&branch, "branch", "", "promote this branch instead of a pull request")
 	flags.StringVar(&base, "base", "", "the Lyra branch the work is on (default: the pull request's base)")
 	flags.StringVar(&mode, "mode", "", "rebase (default), squash or branch")
-	flags.StringVar(&target, "target", "", "GitHub branch to push (default: lyra/<branch>)")
+	flags.StringVar(&target, "target", "", "GitHub branch to push (default: the branch's name)")
 	flags.StringVar(&title, "title", "", "GitHub pull request title")
 	flags.StringVar(&body, "body", "", "GitHub pull request description")
 	flags.StringVar(&expect, "expect", "", "the source commit you reviewed; refuses when the branch has moved")
