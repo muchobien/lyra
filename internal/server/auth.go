@@ -152,9 +152,13 @@ func (s *Server) identify(r *http.Request) (*identity, error) {
 	}, nil
 }
 
-func (s *Server) actionsRepo(repo string) bool {
+func (s *Server) runsWorkflows(ctx context.Context, repo string) bool {
 	owner, _, _ := strings.Cut(repo, "/")
-	return slices.Contains(s.config.ActionsOwners, owner)
+	if slices.Contains(s.config.ActionsOwners, owner) {
+		return false
+	}
+	found, err := s.store.Repo(ctx, repo)
+	return err != nil || found.Workflows
 }
 
 func (s *Server) authenticate(next http.Handler) http.Handler {

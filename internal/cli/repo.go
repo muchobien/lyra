@@ -21,6 +21,7 @@ func (app *app) repoCommand() *cobra.Command {
 		app.repoCreateCommand(),
 		app.repoListCommand(),
 		app.repoViewCommand(),
+		app.repoEditCommand(),
 		app.repoDeleteCommand(),
 	)
 	repo.AddCommand(app.repoScoped(app.repoArchiveCommand())...)
@@ -164,6 +165,40 @@ repository LYRA_REPO or the git remote points at.`,
 			return app.show(cmd)(app.client.api.GetRepo(cmd.Context(), owner, repo))
 		},
 	}
+}
+
+func (app *app) repoEditCommand() *cobra.Command {
+	var workflows bool
+	edit := &cobra.Command{
+		Use:   "edit [<owner>/<name>]",
+		Short: "Change a repository's settings (admin)",
+		Long: `Change a repository's settings. --workflows=false stops pushes, pull requests, releases
+and schedules from queuing Actions runs, such as for a repository imported from GitHub whose
+.github/workflows only work there; lyra workflow run is refused too. Without a name, it edits
+the repository LYRA_REPO or the git remote points at.`,
+		Args: MaximumArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("workflows") {
+				return UsageError{errors.New("nothing to change; pass --workflows")}
+			}
+			name := os.Getenv("LYRA_REPO")
+			if len(args) > 0 {
+				name = args[0]
+			}
+			if name == "" {
+				resolved, err := app.client.remoteRepository(cmd)
+				if err != nil {
+					return err
+				}
+				name = resolved
+			}
+			owner, repo := splitRepo(name)
+			body := lyraapi.EditRepoRequest{Workflows: &workflows}
+			return app.show(cmd)(app.client.api.EditRepo(cmd.Context(), owner, repo, body))
+		},
+	}
+	edit.Flags().BoolVar(&workflows, "workflows", true, "queue Actions runs for this repository")
+	return edit
 }
 
 func (app *app) repoDeleteCommand() *cobra.Command {

@@ -11,7 +11,8 @@ lyra repo create acme/api --upstream https://github.com/acme/api --token-file gh
 ```
 
 imports the repository: the upstream is set and synced before the command returns, and the
-repository isn't created when that fails. An existing repository gets one with:
+repository isn't created when that fails. Its `.github/workflows` run in Lyra too, without the
+secrets they have on GitHub; `lyra repo edit acme/api --workflows=false` turns them off. An existing repository gets one with:
 
 ```sh
 lyra upstream set -R acme/api https://github.com/acme/api --token-file gh-token

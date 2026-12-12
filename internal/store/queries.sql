@@ -20,6 +20,9 @@ SELECT * FROM repos WHERE name = ?;
 -- name: ListRepos :many
 SELECT * FROM repos ORDER BY name;
 
+-- name: SetRepoWorkflows :one
+UPDATE repos SET workflows = ? WHERE name = ? RETURNING *;
+
 -- name: DeleteRepo :execrows
 DELETE FROM repos WHERE name = ?;
 

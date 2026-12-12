@@ -340,7 +340,7 @@ func (s *Server) finishMerge(
 			return eventID, err
 		}
 	}
-	_, err = ProcessPush(ctx, s.store, s.git, dir, repo, actor, updates, !s.actionsRepo(repo))
+	_, err = ProcessPush(ctx, s.store, s.git, dir, repo, actor, updates, s.runsWorkflows(ctx, repo))
 	return eventID, err
 }
 

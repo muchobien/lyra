@@ -314,6 +314,11 @@ func (s *Store) Repos(ctx context.Context) ([]Repo, error) {
 	return repos, err
 }
 
+func (s *Store) SetRepoWorkflows(ctx context.Context, name string, workflows bool) (Repo, error) {
+	repo, err := s.queries.SetRepoWorkflows(ctx, queries.SetRepoWorkflowsParams{Workflows: workflows, Name: name})
+	return repo, notFound(err)
+}
+
 func (s *Store) DeleteRepo(ctx context.Context, name string) error {
 	return deleted(s.queries.DeleteRepo(ctx, name))
 }

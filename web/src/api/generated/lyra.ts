@@ -49,6 +49,7 @@ import type {
   DispatchRequest,
   EditItemRequest,
   EditReleaseRequest,
+  EditRepoRequest,
   ErrorBody,
   Event,
   FileChange,
@@ -2103,6 +2104,99 @@ export function useGetRepo<TData = Awaited<ReturnType<typeof getRepo>>, TError =
 
 
 
+
+export const getEditRepoUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}`
+}
+
+/**
+ * Scope: admin.
+ * @summary Change a repository's settings
+ */
+export const editRepo = async (owner: string,
+    repo: string,
+    editRepoRequest: EditRepoRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<RepoView> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<RepoView>(getEditRepoUrl(owner,repo),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(editRepoRequest)
+  }
+);}
+
+
+
+
+
+export const getEditRepoMutationKey = () => ['editRepo'] as const;
+
+export const getEditRepoMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editRepo>>, TError,EditRepoMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof editRepo>>, TError,EditRepoMutationVariables, TContext> => {
+
+const mutationKey = getEditRepoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editRepo>>, EditRepoMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  editRepo(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditRepoMutationResult = NonNullable<Awaited<ReturnType<typeof editRepo>>>
+    export type EditRepoMutationBody = EditRepoRequest
+    export type EditRepoMutationError = ErrorType<ErrorBody>
+    export type EditRepoMutationVariables = {owner: string;repo: string;data: EditRepoRequest}
+
+    /**
+ * Scope: admin.
+ * @summary Change a repository's settings
+ */
+export const useEditRepo = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editRepo>>, TError,EditRepoMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof editRepo>>,
+        TError,
+        EditRepoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditRepoMutationOptions(options), queryClient);
+    }
 
 export const getUploadAttachmentUrl = (owner: string,
     repo: string,

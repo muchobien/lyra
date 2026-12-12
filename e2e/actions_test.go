@@ -418,7 +418,7 @@ func TestActionsOwners(test *testing.T) {
 	if output := mustGit(test, src, "-c", auth, "push", srv.url+"/actions/checkout.git", "feature"); !strings.Contains(output, "updated pull request #1") || strings.Contains(output, "queued run") {
 		test.Errorf("push to the pull request: %s", output)
 	}
-	if result := runLyra(test, srv, token, "workflow", "run", "-R", "actions/checkout", "build.yml"); result.code == 0 || !strings.Contains(result.stderr, "run no workflows") {
+	if result := runLyra(test, srv, token, "workflow", "run", "-R", "actions/checkout", "build.yml"); result.code == 0 || !strings.Contains(result.stderr, "runs no workflows") {
 		test.Errorf("workflow run: %+v", result)
 	}
 	if runs := strings.TrimSpace(runLyra(test, srv, token, "run", "list", "-R", "actions/checkout").stdout); runs != "[]" {
@@ -441,5 +441,52 @@ func TestActionsOwners(test *testing.T) {
 	}
 	if status, body := call(test, http.MethodGet, srv.url+"/api/repos/actions/checkout", nil, ""); status != http.StatusUnauthorized {
 		test.Errorf("anonymous API read: %d %s", status, body)
+	}
+}
+
+func TestRepoWithoutWorkflows(test *testing.T) {
+	srv := startServer(test, "127.0.0.1")
+	token := adminToken(test, srv)
+	createRepo(test, srv, token, "acme/demo")
+	auth := "http.extraHeader=Authorization: Bearer " + token
+	var repo struct {
+		Workflows bool `json:"workflows"`
+	}
+	lyraJSON(test, srv, token, &repo, "repo", "edit", "acme/demo", "--workflows=false")
+	if repo.Workflows {
+		test.Fatalf("repo edit --workflows=false = %+v", repo)
+	}
+	src := newSource(test)
+	if err := os.MkdirAll(filepath.Join(src, ".github", "workflows"), 0o755); err != nil {
+		test.Fatal(err)
+	}
+	workflow := "name: Build\non: [push, pull_request, workflow_dispatch]\njobs:\n  build:\n    runs-on: test\n    steps:\n      - run: echo built\n"
+	commitFile(test, src, ".github/workflows/build.yml", workflow, "Add a workflow")
+	if output := mustGit(test, src, "-c", auth, "push", srv.url+"/acme/demo.git", "main"); strings.Contains(output, "queued run") {
+		test.Errorf("push with workflows off: %s", output)
+	}
+	mustGit(test, src, "checkout", "-q", "-b", "feature")
+	commitFile(test, src, "README.md", "# Demo\n", "Add a README")
+	mustGit(test, src, "-c", auth, "push", "-q", srv.url+"/acme/demo.git", "feature")
+	var pull struct {
+		Actions []string `json:"actions"`
+	}
+	lyraJSON(test, srv, token, &pull, "pr", "create", "-R", "acme/demo", "--head", "feature", "--title", "Feature")
+	if len(pull.Actions) != 0 {
+		test.Errorf("pr create actions with workflows off = %v", pull.Actions)
+	}
+	if result := runLyra(test, srv, token, "workflow", "run", "-R", "acme/demo", "build.yml"); result.code == 0 || !strings.Contains(result.stderr, "acme/demo runs no workflows") {
+		test.Errorf("workflow run with workflows off: %+v", result)
+	}
+	if runs := strings.TrimSpace(runLyra(test, srv, token, "run", "list", "-R", "acme/demo").stdout); runs != "[]" {
+		test.Errorf("runs with workflows off = %s", runs)
+	}
+	if result := runLyra(test, srv, token, "repo", "edit", "acme/demo"); result.code != 2 || !strings.Contains(result.stderr, "pass --workflows") {
+		test.Errorf("repo edit without flags: %+v", result)
+	}
+	lyraJSON(test, srv, token, &repo, "repo", "edit", "acme/demo", "--workflows")
+	commitFile(test, src, "README.md", "# Demo again\n", "Update the README")
+	if output := mustGit(test, src, "-c", auth, "push", srv.url+"/acme/demo.git", "HEAD:main"); !repo.Workflows || !strings.Contains(output, "queued run") {
+		test.Errorf("push after turning workflows on (%+v): %s", repo, output)
 	}
 }

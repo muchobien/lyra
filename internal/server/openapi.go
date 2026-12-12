@@ -162,6 +162,10 @@ func (s *Server) registerRepos(api huma.API) {
 		Summary: "Get a repository", Description: "Scope: read.",
 	}, s.handleGetRepo)
 	register(api, huma.Operation{
+		OperationID: "editRepo", Method: http.MethodPatch, Path: "/api/repos/{owner}/{repo}", Tags: tags,
+		Summary: "Change a repository's settings", Description: "Scope: admin.",
+	}, s.handleEditRepo)
+	register(api, huma.Operation{
 		OperationID: "deleteRepo", Method: http.MethodDelete, Path: "/api/repos/{owner}/{repo}", Tags: tags,
 		Summary: "Delete a repository with its releases and images", Description: "Scope: admin.",
 	}, s.handleDeleteRepo)

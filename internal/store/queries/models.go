@@ -244,6 +244,7 @@ type Repo struct {
 	Description string    `json:"description"`
 	CreatedAt   time.Time `json:"created_at"`
 	CreatedBy   string    `json:"created_by"`
+	Workflows   bool      `json:"workflows"`
 }
 
 type Review struct {

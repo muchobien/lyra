@@ -173,6 +173,41 @@ func (s *Server) handleGetRepo(r *http.Request, input *RepoPath) (*body[repoView
 	return reply(view)
 }
 
+type editRepoRequest struct {
+	Workflows *bool `json:"workflows,omitempty" doc:"Whether the repository queues Actions runs."`
+}
+
+type editRepoInput struct {
+	RepoPath
+	Body editRepoRequest
+}
+
+type repoEditEvent struct {
+	Workflows bool `json:"workflows"`
+}
+
+func (s *Server) handleEditRepo(r *http.Request, input *editRepoInput) (*body[repoView], error) {
+	ctx := r.Context()
+	repo, err := s.lookupRepo(r, scopeAdmin, input.fullName())
+	if err != nil {
+		return nil, err
+	}
+	if input.Body.Workflows != nil {
+		if repo, err = s.store.SetRepoWorkflows(ctx, repo.Name, *input.Body.Workflows); err != nil {
+			return nil, err
+		}
+		event := repoEditEvent{Workflows: repo.Workflows}
+		if _, err := s.store.AddEvent(ctx, "repo.edit", repo.Name, identityFrom(r).actor, event); err != nil {
+			return nil, err
+		}
+	}
+	view, err := s.repoView(r, repo)
+	if err != nil {
+		return nil, err
+	}
+	return reply(view)
+}
+
 func (s *Server) handleDeleteRepo(r *http.Request, input *RepoPath) (*body[deletedName], error) {
 	ctx := r.Context()
 	repo, err := s.lookupRepo(r, scopeAdmin, input.fullName())

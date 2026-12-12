@@ -98,7 +98,7 @@ func (s *Server) handleDeleteBranch(r *http.Request, input *deleteBranchInput) (
 	if err != nil {
 		return nil, err
 	}
-	queueRuns := !s.actionsRepo(repo.Name)
+	queueRuns := s.runsWorkflows(ctx, repo.Name)
 	if _, err := ProcessPush(ctx, s.store, s.git, dir, repo.Name, actor, updates, queueRuns); err != nil {
 		return nil, err
 	}
