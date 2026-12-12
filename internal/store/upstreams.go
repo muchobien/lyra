@@ -21,13 +21,12 @@ type Upstream struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	Signer        Signer     `json:"signer" doc:"The GitHub user promoted commits are committed and signed as."`
 	Token         []byte     `json:"-"`
-	SigningKey    []byte     `json:"-"`
 }
 
 type Signer struct {
 	Login     string `json:"login" doc:"The token owner's GitHub login; empty when the token can't read it."`
 	Name      string `json:"name"`
-	Email     string `json:"email" doc:"The login's noreply address, which GitHub always counts as verified."`
+	Email     string `json:"email" doc:"The address promoted commits use; the login's noreply address unless set."`
 	PublicKey string `json:"public_key" doc:"The key Lyra signs promoted commits with."`
 	GitHubKey int64  `json:"github_key_id" doc:"The signing key's id on GitHub; 0 when Lyra couldn't add it."`
 }
@@ -48,7 +47,6 @@ func upstreamFromRow(row queries.Upstream) (Upstream, error) {
 		User:          row.User,
 		CreatedAt:     row.CreatedAt,
 		Token:         row.Token,
-		SigningKey:    row.SigningKey,
 		Signer: Signer{
 			Login:     row.SignerLogin,
 			Name:      row.SignerName,
@@ -133,9 +131,8 @@ func (s *Store) DeleteUpstream(ctx context.Context, actor Actor, repo string) (i
 	return eventID, err
 }
 
-func (s *Store) SetUpstreamSigner(ctx context.Context, repo string, signer Signer, key []byte) error {
+func (s *Store) SetUpstreamSigner(ctx context.Context, repo string, signer Signer) error {
 	return s.queries.SetUpstreamSigner(ctx, queries.SetUpstreamSignerParams{
-		SigningKey:       key,
 		SigningPublicKey: signer.PublicKey,
 		SignerLogin:      signer.Login,
 		SignerName:       signer.Name,

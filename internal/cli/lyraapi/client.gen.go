@@ -1416,7 +1416,7 @@ type Signature struct {
 
 // Signer defines model for Signer.
 type Signer struct {
-	// Email The login's noreply address, which GitHub always counts as verified.
+	// Email The address promoted commits use; the login's noreply address unless set.
 	Email string `json:"email"`
 
 	// GithubKeyId The signing key's id on GitHub; 0 when Lyra couldn't add it.
