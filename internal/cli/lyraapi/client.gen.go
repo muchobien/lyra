@@ -1068,9 +1068,12 @@ type PullView struct {
 	Number     int64      `json:"number"`
 	Repo       string     `json:"repo"`
 	Reviews    []Review   `json:"reviews"`
-	State      string     `json:"state"`
-	Title      string     `json:"title"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+
+	// Stack Open pull requests stacked with this one, bottom first.
+	Stack     []StackPull `json:"stack"`
+	State     string      `json:"state"`
+	Title     string      `json:"title"`
+	UpdatedAt time.Time   `json:"updated_at"`
 }
 
 // PullWrite defines model for PullWrite.
@@ -1480,6 +1483,24 @@ type SigningKeyView struct {
 	AllowedSigners string `json:"allowed_signers"`
 	Fingerprint    string `json:"fingerprint"`
 	PublicKey      string `json:"public_key"`
+}
+
+// StackPull defines model for StackPull.
+type StackPull struct {
+	Base string `json:"base"`
+
+	// Blocked Why it can't be merged into its base now.
+	Blocked []string `json:"blocked"`
+
+	// Checks State of the checks on the head commit.
+	Checks string `json:"checks"`
+
+	// Conflicts Files that conflict with its base.
+	Conflicts []string `json:"conflicts"`
+	Head      string   `json:"head"`
+	HeadSha   string   `json:"head_sha"`
+	Number    int64    `json:"number"`
+	Title     string   `json:"title"`
 }
 
 // StatusView defines model for StatusView.
@@ -2640,6 +2661,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/reviews (the `ReviewPull` operationId).
 	ReviewPull(ctx context.Context, owner string, repo string, number int64, body ReviewPullJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPullStack List the open pull requests stacked with a pull request
+	//
+	// Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
+	GetPullStack(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPullWorkspace Read a pull request with rendered discussion, merge requirements, and checks
 	//
@@ -4453,6 +4481,23 @@ func (c *Client) ReviewPullWithBody(ctx context.Context, owner string, repo stri
 // Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/reviews (the `ReviewPull` operationId).
 func (c *Client) ReviewPull(ctx context.Context, owner string, repo string, number int64, body ReviewPullJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReviewPullRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPullStack List the open pull requests stacked with a pull request
+//
+// Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
+func (c *Client) GetPullStack(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPullStackRequest(c.Server, owner, repo, number)
 	if err != nil {
 		return nil, err
 	}
@@ -8719,6 +8764,54 @@ func NewReviewPullRequestWithBody(server string, owner string, repo string, numb
 	return req, nil
 }
 
+// NewGetPullStackRequest constructs an http.Request for the GetPullStack method
+func NewGetPullStackRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/pulls/" + pathParam2 + "/stack"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPullWorkspaceRequest constructs an http.Request for the GetPullWorkspace method
 func NewGetPullWorkspaceRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
 	var err error
@@ -12097,6 +12190,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/reviews (the `ReviewPull` operationId).
 	ReviewPullWithResponse(ctx context.Context, owner string, repo string, number int64, body ReviewPullJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewPullResponse, error)
 
+	// GetPullStackWithResponse List the open pull requests stacked with a pull request
+	//
+	// Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
+	GetPullStackWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetPullStackResponse, error)
+
 	// GetPullWorkspaceWithResponse Read a pull request with rendered discussion, merge requirements, and checks
 	//
 	// Scope: read.
@@ -15461,6 +15563,54 @@ func (r ReviewPullResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReviewPullResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPullStackResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]StackPull
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPullStackResponse) GetJSON200() *[]StackPull {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPullStackResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPullStackResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPullStackResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPullStackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPullStackResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18979,6 +19129,21 @@ func (c *ClientWithResponses) ReviewPullWithResponse(ctx context.Context, owner 
 	return ParseReviewPullResponse(rsp)
 }
 
+// GetPullStackWithResponse List the open pull requests stacked with a pull request
+//
+// Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
+func (c *ClientWithResponses) GetPullStackWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetPullStackResponse, error) {
+	rsp, err := c.GetPullStack(ctx, owner, repo, number, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPullStackResponse(rsp)
+}
+
 // GetPullWorkspaceWithResponse Read a pull request with rendered discussion, merge requirements, and checks
 //
 // Scope: read.
@@ -21834,6 +21999,39 @@ func ParseReviewPullResponse(rsp *http.Response) (*ReviewPullResponse, error) {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPullStackResponse parses an HTTP response from a GetPullStackWithResponse call
+func ParseGetPullStackResponse(rsp *http.Response) (*GetPullStackResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPullStackResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []StackPull
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody

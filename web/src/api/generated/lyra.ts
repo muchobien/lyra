@@ -115,6 +115,7 @@ import type {
   SetRuleRequest,
   SetUpstreamRequest,
   SigningKeyView,
+  StackPull,
   StatusView,
   StorageCheck,
   SyncUpstreamRequest,
@@ -6525,6 +6526,136 @@ export const useReviewPull = <TError = ErrorType<ErrorBody>,
       > => {
       return useMutation(getReviewPullMutationOptions(options), queryClient);
     }
+
+export const getGetPullStackUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/stack`
+}
+
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export const getPullStack = async (owner: string,
+    repo: string,
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<StackPull[]> => {
+
+  return orvalFetch<StackPull[]>(getGetPullStackUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPullStackQueryKey = (owner: string,
+    repo: string,
+    number: number,) => {
+    return [
+    `/api/repos/${owner}/${repo}/pulls/${number}/stack`
+    ] as const;
+    }
+
+
+export const getGetPullStackQueryOptions = <TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPullStackQueryKey(owner,repo,number);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPullStack>>> = ({ signal }) => getPullStack(owner,repo,number, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPullStackQueryResult = NonNullable<Awaited<ReturnType<typeof getPullStack>>>
+export type GetPullStackQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPullStack>>,
+          TError,
+          Awaited<ReturnType<typeof getPullStack>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPullStack>>,
+          TError,
+          Awaited<ReturnType<typeof getPullStack>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPullStackQueryOptions(owner,repo,number,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetPullWorkspaceUrl = (owner: string,
     repo: string,

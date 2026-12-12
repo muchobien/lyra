@@ -1926,6 +1926,11 @@ components:
           items:
             $ref: "#/components/schemas/Review"
           type: array
+        stack:
+          description: Open pull requests stacked with this one, bottom first.
+          items:
+            $ref: "#/components/schemas/StackPull"
+          type: array
         state:
           type: string
         title:
@@ -1937,6 +1942,7 @@ components:
         - reviews
         - comments
         - checks
+        - stack
         - base
         - head
         - head_sha
@@ -2968,6 +2974,43 @@ components:
         - allowed_signers
         - fingerprint
         - public_key
+      type: object
+    StackPull:
+      additionalProperties: false
+      properties:
+        base:
+          type: string
+        blocked:
+          description: Why it can't be merged into its base now.
+          items:
+            type: string
+          type: array
+        checks:
+          description: State of the checks on the head commit.
+          type: string
+        conflicts:
+          description: Files that conflict with its base.
+          items:
+            type: string
+          type: array
+        head:
+          type: string
+        head_sha:
+          type: string
+        number:
+          format: int64
+          type: integer
+        title:
+          type: string
+      required:
+        - number
+        - title
+        - head
+        - base
+        - head_sha
+        - checks
+        - conflicts
+        - blocked
       type: object
     StatusView:
       additionalProperties: false
@@ -5594,6 +5637,46 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Review a pull request's current head commit
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/stack:
+    get:
+      description: "Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked."
+      operationId: getPullStack
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/StackPull"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the open pull requests stacked with a pull request
       tags:
         - Pull requests
   /api/repos/{owner}/{repo}/pulls/{number}/view:

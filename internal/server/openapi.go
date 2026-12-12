@@ -301,6 +301,12 @@ func (s *Server) registerPulls(api huma.API) {
 		OperationID: "listPullFiles", Method: http.MethodGet, Path: pulls + "/{number}/files", Tags: tags,
 		Summary: "List changed files", Description: "Scope: read.",
 	}, s.handlePullFiles)
+	register(api, huma.Operation{
+		OperationID: "getPullStack", Method: http.MethodGet, Path: pulls + "/{number}/stack", Tags: tags,
+		Summary: "List the open pull requests stacked with a pull request",
+		Description: "Scope: read. A stack is the open pull requests linked by basing one on another's head " +
+			"branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.",
+	}, s.handleGetPullStack)
 }
 
 func (s *Server) registerReviews(api huma.API) {

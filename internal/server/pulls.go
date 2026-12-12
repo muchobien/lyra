@@ -19,6 +19,7 @@ type pullView struct {
 	Reviews    []store.Review  `json:"reviews"`
 	Comments   []store.Comment `json:"comments"`
 	Checks     store.Checks    `json:"checks"`
+	Stack      []stackPull     `json:"stack" doc:"Open pull requests stacked with this one, bottom first."`
 }
 
 type createPullRequest struct {
@@ -217,6 +218,9 @@ func (s *Server) handleGetPull(r *http.Request, input *ItemPath) (*body[pullView
 		return nil, err
 	}
 	view.Merge, view.MergeError = s.mergeStatus(ctx, repo.Name, pull)
+	if view.Stack, err = s.pullStack(ctx, repo.Name, pull); err != nil {
+		return nil, err
+	}
 	return reply(view)
 }
 

@@ -748,6 +748,20 @@ export interface Review {
   state: string;
 }
 
+export interface StackPull {
+  base: string;
+  /** Why it can't be merged into its base now. */
+  blocked: string[];
+  /** State of the checks on the head commit. */
+  checks: string;
+  /** Files that conflict with its base. */
+  conflicts: string[];
+  head: string;
+  head_sha: string;
+  number: number;
+  title: string;
+}
+
 export interface PullView {
   assignees: string[];
   author: Actor;
@@ -776,6 +790,8 @@ export interface PullView {
   number: number;
   repo: string;
   reviews: Review[];
+  /** Open pull requests stacked with this one, bottom first. */
+  stack: StackPull[];
   state: string;
   title: string;
   updated_at: string;

@@ -14,6 +14,20 @@ it with its head branch, and is refused if that branch was deleted.
 `lyra pr diff` prints the unified diff against the merge base, and `--files` lists the
 changed files as JSON.
 
+## Stacks
+
+A pull request whose base is another open pull request's head branch is stacked on it, so
+an agent can build on work that hasn't merged yet with `lyra pr create --base <branch>`.
+A stack is every open pull request linked that way: the bottom one is based on a branch no
+open pull request proposes (the trunk), and a pull request can have several stacked on it.
+
+`lyra stack view` and `stack` in `lyra pr view` list the stack bottom first, each pull
+request after the one it's based on, with its checks, conflicts and the reasons it can't be
+merged into its base now.
+
+Stacks exist only in Lyra. Each pull request in one is
+[promoted](upstream.md#stacked-pull-requests) on its own.
+
 ## How pushes update them
 
 - A push to an open pull request's head branch updates it (`pr.synchronized`).
