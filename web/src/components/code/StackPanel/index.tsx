@@ -1,12 +1,12 @@
 import { type CSSProperties, type SubmitEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { StackIcon } from "@primer/octicons-react";
+import { AlertIcon, BlockedIcon, GitBranchIcon } from "@primer/octicons-react";
 import { type StackPull } from "@/api";
 import { useMergePullStack } from "@/api/generated/lyra";
 import { repositoryQueries } from "@/api/repositoryQueries";
 import { FormDialog } from "@/components/forms/FormDialog";
-import { Status } from "@/components/status/Status";
+import { RunState } from "@/components/status/RunState";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
 import "./styles.css";
@@ -33,10 +33,13 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
     return null;
   }
   const byHead = new Map(stack.map((entry) => [entry.head, entry]));
+  const firstChild = new Map<string, number>();
   const depths = new Map<number, number>();
   for (const entry of stack) {
     const parent = byHead.get(entry.base);
-    depths.set(entry.number, parent ? (depths.get(parent.number) || 0) + 1 : 0);
+    const fork = firstChild.has(entry.base) ? 1 : 0;
+    firstChild.set(entry.base, firstChild.get(entry.base) ?? entry.number);
+    depths.set(entry.number, (parent ? depths.get(parent.number) || 0 : 0) + fork);
   }
   const path: StackPull[] = [];
   let current = stack.find((entry) => entry.number === number);
@@ -45,6 +48,9 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
     current = byHead.get(current.base);
   }
   const trunk = stack[0].base;
+  const bottom = path[0];
+  const canMerge =
+    canWrite && path.length > 1 && bottom.conflicts.length === 0 && bottom.blocked.length === 0;
 
   function open() {
     merging.reset();
@@ -65,14 +71,12 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
     <section className="lyra-workspace-panel" aria-label="Stack">
       <div className="lyra-workspace-panelHeading">
         <div>
-          <strong>
-            <StackIcon size={16} /> Stack
-          </strong>
+          <h2>Stack</h2>
           <p className="lyra-workspace-meta">
             {stack.length} open pull requests into <code>{trunk}</code>
           </p>
         </div>
-        {canWrite && path.length > 1 && (
+        {canMerge && (
           <button
             className="lyra-controls-button"
             type="button"
@@ -80,38 +84,65 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
             command="show-modal"
             onClick={open}
           >
-            Merge stack to #{number}
+            Merge #{bottom.number}–#{number}
           </button>
         )}
       </div>
       <ol className="lyra-stack-panel-list">
-        {stack.map((entry) => (
+        <li className="lyra-stack-panel-entry lyra-stack-panel-trunk">
+          <span className="lyra-stack-panel-node">
+            <GitBranchIcon size={16} />
+          </span>
+          <code>{trunk}</code>
+        </li>
+        {stack.map((entry, index) => (
           <li
             className="lyra-stack-panel-entry"
             key={entry.number}
-            aria-current={entry.number === number ? "true" : undefined}
+            aria-current={entry.number === number ? "page" : undefined}
             style={{ "--depth": depths.get(entry.number) } as CSSProperties}
           >
+            <span className="lyra-stack-panel-node">
+              <span className="lyra-stack-panel-dot" />
+            </span>
             <Link
-              className="lyra-workspace-link"
+              className="lyra-stack-panel-body"
               to="/$owner/$repo/pulls/$number"
               params={{ owner, repo, number: entry.number }}
               search={{}}
             >
-              #{entry.number} {entry.title}
+              <span className="lyra-stack-panel-title">{entry.title}</span>
+              <span className="lyra-stack-panel-meta">
+                #{entry.number} · {entry.head}
+                {index > 0 && byHead.has(entry.base) && stack[index - 1].head !== entry.base && (
+                  <> · on #{byHead.get(entry.base)?.number}</>
+                )}
+              </span>
             </Link>
-            <code>{entry.head}</code>
-            {entry.checks !== "none" && <Status value={entry.checks}>Checks {entry.checks}</Status>}
-            {entry.conflicts.length > 0 && (
-              <span className="lyra-workspace-meta">Conflicts in {entry.conflicts.join(", ")}</span>
-            )}
-            {entry.conflicts.length === 0 && entry.blocked.length > 0 && (
-              <span className="lyra-workspace-meta">{entry.blocked[0]}</span>
-            )}
+            <span className="lyra-stack-panel-state">
+              {entry.conflicts.length > 0 && (
+                <span
+                  className="lyra-stack-panel-conflicts"
+                  title={`Conflicts in ${entry.conflicts.join(", ")}`}
+                >
+                  <AlertIcon size={16} />
+                  <span className="lyra-controls-srOnly">
+                    Conflicts in {entry.conflicts.join(", ")}
+                  </span>
+                </span>
+              )}
+              {entry.conflicts.length === 0 && entry.blocked.length > 0 && (
+                <span className="lyra-stack-panel-blocked" title={entry.blocked.join("\n")}>
+                  <BlockedIcon size={16} />
+                  <span className="lyra-controls-srOnly">{entry.blocked.join(". ")}</span>
+                </span>
+              )}
+              {entry.checks !== "none" && <RunState status={entry.checks} />}
+            </span>
           </li>
         ))}
       </ol>
-      {canWrite && path.length > 1 && (
+      {canMerge && (
         <FormDialog
           id="merge-stack"
           title={<>Merge stack into {trunk}</>}
@@ -126,10 +157,13 @@ export function StackPanel({ owner, repo, number, stack, canWrite }: StackPanelP
             </p>
           }
         >
-          <ol>
+          <ol className="lyra-stack-panel-merge">
             {path.map((entry) => (
               <li key={entry.number}>
-                #{entry.number} {entry.title} <code>{entry.head_sha.slice(0, 7)}</code>
+                <span className="lyra-stack-panel-title">{entry.title}</span>
+                <span className="lyra-stack-panel-meta">
+                  #{entry.number} · {entry.head_sha.slice(0, 7)}
+                </span>
               </li>
             ))}
           </ol>
