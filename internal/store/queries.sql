@@ -157,7 +157,7 @@ UPDATE pulls SET head_sha = ?, base_sha = ? WHERE item_id = ?;
 UPDATE pulls SET conflicted = ? WHERE item_id = ?;
 
 -- name: SetPullBase :exec
-UPDATE pulls SET base = ? WHERE item_id = ?;
+UPDATE pulls SET base = ?, fork_sha = ? WHERE item_id = ?;
 
 -- name: MergePull :exec
 UPDATE pulls SET merge_sha = ?, base_sha = ?, merged_at = ? WHERE item_id = ?;

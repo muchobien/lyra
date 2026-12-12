@@ -493,6 +493,8 @@ export interface MergePlan {
   conflicts: string[];
   fast_forward: boolean;
   head_sha: string;
+  /** The commit the pull request's changes are counted from. */
+  merge_base: string;
   methods: string[];
 }
 
@@ -508,6 +510,8 @@ export interface Pull {
   /** Head and base conflicted after the last push to either. */
   conflicted: boolean;
   created_at: string;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;
@@ -718,6 +722,8 @@ export interface PullWrite {
   conflicted: boolean;
   created_at: string;
   event_id?: number;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;
@@ -756,6 +762,8 @@ export interface PullView {
   /** Head and base conflicted after the last push to either. */
   conflicted: boolean;
   created_at: string;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;

@@ -71,9 +71,25 @@ func (s *Server) lookupPull(r *http.Request, path ItemPath) (store.Repo, store.P
 	return repo, pull, missing(err, "pull request not found")
 }
 
+func pullMergeBase(ctx context.Context, git repos.Git, dir string, pull store.Pull, base, head string) (string, error) {
+	mergeBase, err := git.MergeBase(ctx, dir, base, head)
+	if err != nil || pull.ForkSHA == "" {
+		return mergeBase, err
+	}
+	forked, err := git.IsAncestor(ctx, dir, pull.ForkSHA, head)
+	if err != nil || !forked {
+		return mergeBase, err
+	}
+	before, err := git.IsAncestor(ctx, dir, mergeBase, pull.ForkSHA)
+	if err != nil || !before {
+		return mergeBase, err
+	}
+	return pull.ForkSHA, nil
+}
+
 func (s *Server) pullRange(ctx context.Context, repo string, pull store.Pull) (string, string) {
 	if pull.State == stateOpen {
-		base, err := s.git.MergeBase(ctx, s.repoDir(repo), "refs/heads/"+pull.Base, pull.HeadSHA)
+		base, err := pullMergeBase(ctx, s.git, s.repoDir(repo), pull, "refs/heads/"+pull.Base, pull.HeadSHA)
 		if err == nil {
 			return base, pull.HeadSHA
 		}

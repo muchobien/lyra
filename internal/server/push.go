@@ -78,7 +78,7 @@ func (work push) branchTips() []branchUpdate {
 }
 
 func (work push) syncPull(ctx context.Context, pull store.Pull, head string) ([]string, error) {
-	baseSHA, err := work.git.MergeBase(ctx, work.dir, "refs/heads/"+pull.Base, head)
+	baseSHA, err := pullMergeBase(ctx, work.git, work.dir, pull, "refs/heads/"+pull.Base, head)
 	if err != nil {
 		baseSHA = pull.BaseSHA
 	}
@@ -140,7 +140,7 @@ func (work push) markMerged(
 		return nil, err
 	}
 	messages := []string{fmt.Sprintf("merged pull request #%d", pull.Number)}
-	retargeted, err := work.db.RetargetPulls(ctx, work.repo, work.actor, pull.Head, pull.Base)
+	retargeted, err := work.db.RetargetPulls(ctx, work.repo, work.actor, pull.Head, pull.Base, pull.HeadSHA)
 	for _, number := range retargeted {
 		messages = append(messages, fmt.Sprintf("retargeted pull request #%d to %s", number, pull.Base))
 	}
@@ -194,7 +194,8 @@ func (work push) checkConflicts(ctx context.Context) ([]string, error) {
 		if headErr != nil || baseErr != nil {
 			continue
 		}
-		_, conflicts, err := work.git.MergeTree(ctx, work.dir, baseSHA, headSHA)
+		mergeBase, _ := pullMergeBase(ctx, work.git, work.dir, pull, baseSHA, headSHA)
+		_, conflicts, err := work.git.MergeTreeFrom(ctx, work.dir, mergeBase, baseSHA, headSHA)
 		if err != nil {
 			return messages, err
 		}

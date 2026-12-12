@@ -17,6 +17,7 @@ type mergeView struct {
 	EventID int64 `json:"event_id"`
 	Merge   *struct {
 		HeadSHA     string   `json:"head_sha"`
+		MergeBase   string   `json:"merge_base"`
 		FastForward bool     `json:"fast_forward"`
 		Conflicts   []string `json:"conflicts"`
 	} `json:"merge"`
@@ -277,7 +278,7 @@ func TestStackedMerge(test *testing.T) {
 
 	commitFile(test, src, "README.md", "# Stack\n", "First commit")
 	push("main")
-	branch("lower", "main")
+	lowerHead := branch("lower", "main")
 	upperHead := branch("upper", "lower")
 	branch("sibling", "lower")
 	open("lower", "main")
@@ -301,6 +302,41 @@ func TestStackedMerge(test *testing.T) {
 		`[.[] | select(.action == "pr.retargeted") | "\(.data.number):\(.data.before)>\(.data.after)"] | sort | join(",")`).stdout
 	if retargeted != "2:lower>main,3:lower>main\n" {
 		test.Errorf("pr.retargeted events = %q", retargeted)
+	}
+
+	files := func(number string) string {
+		test.Helper()
+		return runLyra(test, srv, token, "pr", "diff", "-R", "acme/stack", number, "--files", "--jq", `[.[].path] | join(",")`).stdout
+	}
+	if pull := view("2"); pull.ForkSHA != lowerHead || pull.Merge.MergeBase != lowerHead || files("2") != "upper.txt\n" {
+		test.Errorf("pr #2 after its base merged: fork %s, merge base %s, files %q", pull.ForkSHA, pull.Merge.MergeBase, files("2"))
+	}
+	if commits := runLyra(test, srv, token, "pr", "commits", "-R", "acme/stack", "2", "--jq", `[.[].subject] | join(",")`).stdout; commits != "Add upper\n" {
+		test.Errorf("pr #2 commits = %q", commits)
+	}
+	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")
+	squashSHA := mustGit(test, src, "rev-parse", "FETCH_HEAD")
+	mustGit(test, src, "switch", "-q", "sibling")
+	mustGit(test, src, "merge", "-q", "--no-edit", "FETCH_HEAD")
+	push("sibling")
+	if pull := view("3"); pull.Merge.MergeBase != squashSHA || files("3") != "sibling.txt\n" {
+		test.Errorf("pr #3 after merging main: merge base %s, files %q", pull.Merge.MergeBase, files("3"))
+	}
+	mustGit(test, src, "switch", "-q", "--detach", squashSHA)
+	commitFile(test, src, "lower.txt", "changed\n", "Change lower on main")
+	push("HEAD:main")
+	for _, number := range []string{"2", "3"} {
+		if pull := view(number); pull.Conflicted || len(pull.Merge.Conflicts) != 0 {
+			test.Errorf("pr #%s after main changed lower.txt = %+v", number, pull.Merge)
+		}
+	}
+	lyraJSON(test, srv, token, &merged, "pr", "merge", "-R", "acme/stack", "2", "--squash")
+	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")
+	if tree := mustGit(test, src, "ls-tree", "--name-only", "FETCH_HEAD"); tree != "README.md\nlower.txt\nupper.txt" {
+		test.Errorf("main after merging #2:\n%s", tree)
+	}
+	if lower := mustGit(test, src, "show", "FETCH_HEAD:lower.txt"); lower != "changed" {
+		test.Errorf("lower.txt after merging #2 = %q", lower)
 	}
 
 	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")

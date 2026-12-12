@@ -794,7 +794,10 @@ type MergePlan struct {
 	Conflicts   []string `json:"conflicts"`
 	FastForward bool     `json:"fast_forward"`
 	HeadSha     string   `json:"head_sha"`
-	Methods     []string `json:"methods"`
+
+	// MergeBase The commit the pull request's changes are counted from.
+	MergeBase string   `json:"merge_base"`
+	Methods   []string `json:"methods"`
 }
 
 // MergeRequest defines model for MergeRequest.
@@ -1012,19 +1015,22 @@ type Pull struct {
 	CommentCount int64      `json:"comment_count"`
 
 	// Conflicted Head and base conflicted after the last push to either.
-	Conflicted bool       `json:"conflicted"`
-	CreatedAt  time.Time  `json:"created_at"`
-	Head       string     `json:"head"`
-	HeadSha    string     `json:"head_sha"`
-	Kind       string     `json:"kind"`
-	Labels     []string   `json:"labels"`
-	MergeSha   *string    `json:"merge_sha,omitempty"`
-	MergedAt   *time.Time `json:"merged_at"`
-	Number     int64      `json:"number"`
-	Repo       string     `json:"repo"`
-	State      string     `json:"state"`
-	Title      string     `json:"title"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	Conflicted bool      `json:"conflicted"`
+	CreatedAt  time.Time `json:"created_at"`
+
+	// ForkSha Head of the merged pull request it was stacked on.
+	ForkSha   *string    `json:"fork_sha,omitempty"`
+	Head      string     `json:"head"`
+	HeadSha   string     `json:"head_sha"`
+	Kind      string     `json:"kind"`
+	Labels    []string   `json:"labels"`
+	MergeSha  *string    `json:"merge_sha,omitempty"`
+	MergedAt  *time.Time `json:"merged_at"`
+	Number    int64      `json:"number"`
+	Repo      string     `json:"repo"`
+	State     string     `json:"state"`
+	Title     string     `json:"title"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 // PullPatch defines model for PullPatch.
@@ -1046,8 +1052,11 @@ type PullView struct {
 	Comments     []Comment  `json:"comments"`
 
 	// Conflicted Head and base conflicted after the last push to either.
-	Conflicted bool       `json:"conflicted"`
-	CreatedAt  time.Time  `json:"created_at"`
+	Conflicted bool      `json:"conflicted"`
+	CreatedAt  time.Time `json:"created_at"`
+
+	// ForkSha Head of the merged pull request it was stacked on.
+	ForkSha    *string    `json:"fork_sha,omitempty"`
 	Head       string     `json:"head"`
 	HeadSha    string     `json:"head_sha"`
 	Kind       string     `json:"kind"`
@@ -1076,20 +1085,23 @@ type PullWrite struct {
 	CommentCount int64      `json:"comment_count"`
 
 	// Conflicted Head and base conflicted after the last push to either.
-	Conflicted bool       `json:"conflicted"`
-	CreatedAt  time.Time  `json:"created_at"`
-	EventId    *int64     `json:"event_id,omitempty"`
-	Head       string     `json:"head"`
-	HeadSha    string     `json:"head_sha"`
-	Kind       string     `json:"kind"`
-	Labels     []string   `json:"labels"`
-	MergeSha   *string    `json:"merge_sha,omitempty"`
-	MergedAt   *time.Time `json:"merged_at"`
-	Number     int64      `json:"number"`
-	Repo       string     `json:"repo"`
-	State      string     `json:"state"`
-	Title      string     `json:"title"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	Conflicted bool      `json:"conflicted"`
+	CreatedAt  time.Time `json:"created_at"`
+	EventId    *int64    `json:"event_id,omitempty"`
+
+	// ForkSha Head of the merged pull request it was stacked on.
+	ForkSha   *string    `json:"fork_sha,omitempty"`
+	Head      string     `json:"head"`
+	HeadSha   string     `json:"head_sha"`
+	Kind      string     `json:"kind"`
+	Labels    []string   `json:"labels"`
+	MergeSha  *string    `json:"merge_sha,omitempty"`
+	MergedAt  *time.Time `json:"merged_at"`
+	Number    int64      `json:"number"`
+	Repo      string     `json:"repo"`
+	State     string     `json:"state"`
+	Title     string     `json:"title"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 // ReadOnlyRequest defines model for ReadOnlyRequest.

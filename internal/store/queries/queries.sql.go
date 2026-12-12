@@ -1620,7 +1620,7 @@ func (q *Queries) GetPromotion(ctx context.Context, arg GetPromotionParams) (Pro
 }
 
 const getPullItem = `-- name: GetPullItem :one
-SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted FROM items
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
 JOIN pulls ON pulls.item_id = items.id
 WHERE items.repo = ? AND items.number = ?
 `
@@ -1661,6 +1661,7 @@ func (q *Queries) GetPullItem(ctx context.Context, arg GetPullItemParams) (GetPu
 		&i.Pull.MergeSha,
 		&i.Pull.MergedAt,
 		&i.Pull.Conflicted,
+		&i.Pull.ForkSha,
 	)
 	return i, err
 }
@@ -2955,7 +2956,7 @@ func (q *Queries) ListPromotions(ctx context.Context, repo string) ([]Promotion,
 }
 
 const listPullItems = `-- name: ListPullItems :many
-SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted FROM items
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
 JOIN pulls ON pulls.item_id = items.id
 WHERE items.repo = ?1 AND (?2 = 'all' OR items.state = ?2)
 ORDER BY items.number DESC
@@ -3003,6 +3004,7 @@ func (q *Queries) ListPullItems(ctx context.Context, arg ListPullItemsParams) ([
 			&i.Pull.MergeSha,
 			&i.Pull.MergedAt,
 			&i.Pull.Conflicted,
+			&i.Pull.ForkSha,
 		); err != nil {
 			return nil, err
 		}
@@ -4054,16 +4056,17 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 }
 
 const setPullBase = `-- name: SetPullBase :exec
-UPDATE pulls SET base = ? WHERE item_id = ?
+UPDATE pulls SET base = ?, fork_sha = ? WHERE item_id = ?
 `
 
 type SetPullBaseParams struct {
-	Base   string `json:"base"`
-	ItemID int64  `json:"item_id"`
+	Base    string `json:"base"`
+	ForkSha string `json:"fork_sha"`
+	ItemID  int64  `json:"item_id"`
 }
 
 func (q *Queries) SetPullBase(ctx context.Context, arg SetPullBaseParams) error {
-	_, err := q.db.ExecContext(ctx, setPullBase, arg.Base, arg.ItemID)
+	_, err := q.db.ExecContext(ctx, setPullBase, arg.Base, arg.ForkSha, arg.ItemID)
 	return err
 }
 

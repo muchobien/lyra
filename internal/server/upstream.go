@@ -376,7 +376,7 @@ func (s *Server) closePromotedPull(
 		"github"); err != nil {
 		return err
 	}
-	_, err = s.store.RetargetPulls(ctx, promotion.Repo, actor, pull.Head, pull.Base)
+	_, err = s.store.RetargetPulls(ctx, promotion.Repo, actor, pull.Head, pull.Base, pull.HeadSHA)
 	return err
 }
 
