@@ -366,7 +366,7 @@ func (s *Server) registerPromotions(api huma.API) {
 		OperationID: "promote", Method: http.MethodPost, Path: promotions, Tags: tags,
 		Summary: "Promote a pull request or branch to GitHub as a pull request",
 		Description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, " +
-			"pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. " +
+			"pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. " +
 			"A base that is another promoted branch stacks the GitHub pull request on that one's branch.",
 	}, s.handlePromote)
 	register(api, huma.Operation{

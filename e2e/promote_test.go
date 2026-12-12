@@ -76,7 +76,7 @@ func TestPromote(test *testing.T) {
 	var preview promotion
 	lyraJSON(test, srv, writer, &preview, "promote", "-R", "acme/api", "1", "--dry-run")
 	if preview.Status != "preview" || preview.ID != 0 || len(preview.Commits) != 2 || preview.Commits[1].Promoted == "" ||
-		preview.Target != "lyra/agent/a" || preview.Base != "main" || !preview.Draft {
+		preview.Target != "agent/a" || preview.Base != "main" || !preview.Draft {
 		test.Errorf("dry run = %+v", preview)
 	}
 	if result := runLyra(test, srv, writer, "promote", "-R", "acme/api", "1"); result.code != 1 || !strings.Contains(result.stderr, "lacks admin") {
@@ -103,14 +103,14 @@ func TestPromote(test *testing.T) {
 		!slices.Equal(pull.Assignees, []string{githubLogin}) || !slices.Equal(pull.Reviewers, []string{"hubot"}) {
 		test.Errorf("GitHub pull 1 details = %+v", pull)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/a"); got != first.CommitSHA {
-		test.Errorf("GitHub lyra/agent/a = %s, want %s", got, first.CommitSHA)
+	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "agent/a"); got != first.CommitSHA {
+		test.Errorf("GitHub agent/a = %s, want %s", got, first.CommitSHA)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/a~2"); got != m2 {
+	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "agent/a~2"); got != m2 {
 		test.Errorf("promoted commits start from %s, want GitHub's main %s", got, m2)
 	}
 	octo := githubName + " <" + githubEmail + ">"
-	if raw := mustGit(test, "", "--git-dir", github, "cat-file", "-p", "lyra/agent/a"); !strings.Contains(raw, "gpgsig") ||
+	if raw := mustGit(test, "", "--git-dir", github, "cat-file", "-p", "agent/a"); !strings.Contains(raw, "gpgsig") ||
 		!strings.Contains(raw, "author "+octo) || !strings.Contains(raw, "committer "+octo) ||
 		!strings.HasSuffix(raw, "\n\na2") {
 		test.Errorf("promoted commit:\n%s", raw)
@@ -119,22 +119,22 @@ func TestPromote(test *testing.T) {
 	if err := os.WriteFile(signers, []byte(hub.allowedSigners()), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	for _, commit := range []string{"lyra/agent/a", "lyra/agent/a~1"} {
+	for _, commit := range []string{"agent/a", "agent/a~1"} {
 		mustGit(test, "", "--git-dir", github, "-c", "gpg.ssh.allowedSignersFile="+signers, "verify-commit", commit)
 	}
-	if pull := hub.pull("acme/api", "1"); pull.Base.Ref != "main" || pull.Head.Ref != "lyra/agent/a" || pull.Title != "Feature A" || !pull.Draft {
+	if pull := hub.pull("acme/api", "1"); pull.Base.Ref != "main" || pull.Head.Ref != "agent/a" || pull.Title != "Feature A" || !pull.Draft {
 		test.Errorf("GitHub pull 1 = %+v", pull)
 	}
 
 	var stacked promotion
 	lyraJSON(test, srv, token, &stacked, "promote", "-R", "acme/api", "2", "--ready")
-	if stacked.Status != "opened" || stacked.Base != "lyra/agent/a" || stacked.BaseSHA != first.CommitSHA || stacked.GitHubPull != 2 {
+	if stacked.Status != "opened" || stacked.Base != "agent/a" || stacked.BaseSHA != first.CommitSHA || stacked.GitHubPull != 2 {
 		test.Fatalf("stacked promote = %+v", stacked)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/b~1"); got != first.CommitSHA {
-		test.Errorf("lyra/agent/b starts from %s, want %s", got, first.CommitSHA)
+	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "agent/b~1"); got != first.CommitSHA {
+		test.Errorf("agent/b starts from %s, want %s", got, first.CommitSHA)
 	}
-	if pull := hub.pull("acme/api", "2"); pull.Base.Ref != "lyra/agent/a" || pull.Draft {
+	if pull := hub.pull("acme/api", "2"); pull.Base.Ref != "agent/a" || pull.Draft {
 		test.Errorf("GitHub pull 2 = %+v", pull)
 	}
 
@@ -168,30 +168,30 @@ func TestPromote(test *testing.T) {
 	if restacked.GitHubPull != 2 || restacked.BaseSHA != again.CommitSHA {
 		test.Errorf("promote 2 again = %+v", restacked)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "lyra/agent/b~1"); got != again.CommitSHA {
-		test.Errorf("lyra/agent/b starts from %s, want %s", got, again.CommitSHA)
+	if got := mustGit(test, "", "--git-dir", github, "rev-parse", "agent/b~1"); got != again.CommitSHA {
+		test.Errorf("agent/b starts from %s, want %s", got, again.CommitSHA)
 	}
 
 	mustGit(test, agent, "checkout", "-q", "-b", "agent/c", "main")
 	commitFile(test, agent, "c.txt", "c1\n", "c1")
 	commitFile(test, agent, "c.txt", "c1\nc2\n", "c2")
 	mustGit(test, agent, "-c", auth, "push", "-q", "origin", "agent/c")
-	mustGit(test, team, "push", "-q", github, "main:refs/heads/lyra/agent/c")
+	mustGit(test, team, "push", "-q", github, "main:refs/heads/agent/c")
 	var blocked promotion
 	lyraJSON(test, srv, token, &blocked, "promote", "-R", "acme/api", "--branch", "agent/c", "--mode", "squash", "--title", "Feature C")
 	if blocked.Status != "failed" || !strings.Contains(blocked.Error, "pick another target") || strings.Contains(blocked.Error, githubToken) {
 		test.Errorf("promote over a GitHub branch = %+v", blocked)
 	}
-	mustGit(test, team, "push", "-q", github, ":refs/heads/lyra/agent/c")
+	mustGit(test, team, "push", "-q", github, ":refs/heads/agent/c")
 	var retried promotion
 	lyraJSON(test, srv, token, &retried, "promotion", "retry", "-R", "acme/api", strconv.FormatInt(blocked.ID, 10))
 	if retried.Status != "opened" || retried.GitHubPull != 3 {
 		test.Errorf("retry = %+v", retried)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "rev-list", "--count", "main..lyra/agent/c"); got != "1" {
+	if got := mustGit(test, "", "--git-dir", github, "rev-list", "--count", "main..agent/c"); got != "1" {
 		test.Errorf("squash pushed %s commits", got)
 	}
-	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "lyra/agent/c"); got != "Feature C\n"+githubName {
+	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "agent/c"); got != "Feature C\n"+githubName {
 		test.Errorf("squash commit = %q", got)
 	}
 	if result := runLyra(test, srv, token, "promotion", "retry", "-R", "acme/api", strconv.FormatInt(blocked.ID, 10)); result.code != 1 || !strings.Contains(result.stderr, "only failed promotions") {

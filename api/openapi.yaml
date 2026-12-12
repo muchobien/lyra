@@ -1538,7 +1538,7 @@ components:
             type: string
           type: array
         target:
-          description: The GitHub branch to push; defaults to lyra/<branch>.
+          description: The GitHub branch to push; defaults to the branch's name.
           type: string
         title:
           description: Defaults to the PR's title or the last subject.
@@ -4976,7 +4976,7 @@ paths:
       tags:
         - Promotions
     post:
-      description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a lyra/ branch on GitHub with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch."
+      description: "Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch."
       operationId: promote
       parameters:
         - in: path
