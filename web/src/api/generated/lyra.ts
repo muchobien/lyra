@@ -115,6 +115,8 @@ import type {
   SetRuleRequest,
   SetUpstreamRequest,
   SigningKeyView,
+  StackMergeRequest,
+  StackMergeResult,
   StackPull,
   StatusView,
   StorageCheck,
@@ -6656,6 +6658,101 @@ export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>
 
 
 
+
+export const getMergePullStackUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/stack/merge`
+}
+
+/**
+ * Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+ * @summary Merge a pull request and the ones it is stacked on
+ */
+export const mergePullStack = async (owner: string,
+    repo: string,
+    number: number,
+    stackMergeRequest: StackMergeRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<StackMergeResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<StackMergeResult>(getMergePullStackUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stackMergeRequest)
+  }
+);}
+
+
+
+
+
+export const getMergePullStackMutationKey = () => ['mergePullStack'] as const;
+
+export const getMergePullStackMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext> => {
+
+const mutationKey = getMergePullStackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergePullStack>>, MergePullStackMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  mergePullStack(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergePullStackMutationResult = NonNullable<Awaited<ReturnType<typeof mergePullStack>>>
+    export type MergePullStackMutationBody = StackMergeRequest
+    export type MergePullStackMutationError = ErrorType<ErrorBody>
+    export type MergePullStackMutationVariables = {owner: string;repo: string;number: number;data: StackMergeRequest}
+
+    /**
+ * Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+ * @summary Merge a pull request and the ones it is stacked on
+ */
+export const useMergePullStack = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergePullStack>>,
+        TError,
+        MergePullStackMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMergePullStackMutationOptions(options), queryClient);
+    }
 
 export const getGetPullWorkspaceUrl = (owner: string,
     repo: string,

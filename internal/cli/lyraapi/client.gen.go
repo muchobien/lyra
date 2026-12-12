@@ -1485,6 +1485,23 @@ type SigningKeyView struct {
 	PublicKey      string `json:"public_key"`
 }
 
+// StackMergeRequest defines model for StackMergeRequest.
+type StackMergeRequest struct {
+	// DeleteBranch Delete each merged head branch.
+	DeleteBranch *bool `json:"delete_branch,omitempty"`
+
+	// HeadSha Refuse the merge unless the top head branch is at this commit.
+	HeadSha *string `json:"head_sha,omitempty"`
+}
+
+// StackMergeResult defines model for StackMergeResult.
+type StackMergeResult struct {
+	EventId int64 `json:"event_id"`
+
+	// Pulls The merged pull requests, bottom first.
+	Pulls []Pull `json:"pulls"`
+}
+
 // StackPull defines model for StackPull.
 type StackPull struct {
 	Base string `json:"base"`
@@ -1963,6 +1980,9 @@ type MergePullJSONRequestBody = MergeRequest
 
 // ReviewPullJSONRequestBody defines body for ReviewPull for application/json ContentType.
 type ReviewPullJSONRequestBody = ReviewRequest
+
+// MergePullStackJSONRequestBody defines body for MergePullStack for application/json ContentType.
+type MergePullStackJSONRequestBody = StackMergeRequest
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = CreateReleaseRequest
@@ -2668,6 +2688,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
 	GetPullStack(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MergePullStackWithBody Merge a pull request and the ones it is stacked on
+	//
+	// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+	MergePullStackWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MergePullStack Merge a pull request and the ones it is stacked on
+	//
+	// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+	MergePullStack(ctx context.Context, owner string, repo string, number int64, body MergePullStackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPullWorkspace Read a pull request with rendered discussion, merge requirements, and checks
 	//
@@ -4498,6 +4536,44 @@ func (c *Client) ReviewPull(ctx context.Context, owner string, repo string, numb
 // Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
 func (c *Client) GetPullStack(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPullStackRequest(c.Server, owner, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MergePullStackWithBody Merge a pull request and the ones it is stacked on
+//
+// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+func (c *Client) MergePullStackWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMergePullStackRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MergePullStack Merge a pull request and the ones it is stacked on
+//
+// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+func (c *Client) MergePullStack(ctx context.Context, owner string, repo string, number int64, body MergePullStackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMergePullStackRequest(c.Server, owner, repo, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8812,6 +8888,67 @@ func NewGetPullStackRequest(server string, owner string, repo string, number int
 	return req, nil
 }
 
+// NewMergePullStackRequest calls the generic MergePullStack builder with application/json body
+func NewMergePullStackRequest(server string, owner string, repo string, number int64, body MergePullStackJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMergePullStackRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewMergePullStackRequestWithBody constructs an http.Request for the MergePullStack method, with any body, and a specified content type
+func NewMergePullStackRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/pulls/" + pathParam2 + "/stack/merge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPullWorkspaceRequest constructs an http.Request for the GetPullWorkspace method
 func NewGetPullWorkspaceRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
 	var err error
@@ -12198,6 +12335,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/pulls/{number}/stack (the `GetPullStack` operationId).
 	GetPullStackWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetPullStackResponse, error)
+
+	// MergePullStackWithBodyWithResponse Merge a pull request and the ones it is stacked on
+	//
+	// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+	MergePullStackWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MergePullStackResponse, error)
+
+	// MergePullStackWithResponse Merge a pull request and the ones it is stacked on
+	//
+	// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+	MergePullStackWithResponse(ctx context.Context, owner string, repo string, number int64, body MergePullStackJSONRequestBody, reqEditors ...RequestEditorFn) (*MergePullStackResponse, error)
 
 	// GetPullWorkspaceWithResponse Read a pull request with rendered discussion, merge requirements, and checks
 	//
@@ -15611,6 +15766,54 @@ func (r GetPullStackResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPullStackResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MergePullStackResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StackMergeResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MergePullStackResponse) GetJSON200() *StackMergeResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MergePullStackResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MergePullStackResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MergePullStackResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MergePullStackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MergePullStackResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19144,6 +19347,36 @@ func (c *ClientWithResponses) GetPullStackWithResponse(ctx context.Context, owne
 	return ParseGetPullStackResponse(rsp)
 }
 
+// MergePullStackWithBodyWithResponse Merge a pull request and the ones it is stacked on
+//
+// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+func (c *ClientWithResponses) MergePullStackWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MergePullStackResponse, error) {
+	rsp, err := c.MergePullStackWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMergePullStackResponse(rsp)
+}
+
+// MergePullStackWithResponse Merge a pull request and the ones it is stacked on
+//
+// Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/stack/merge (the `MergePullStack` operationId).
+func (c *ClientWithResponses) MergePullStackWithResponse(ctx context.Context, owner string, repo string, number int64, body MergePullStackJSONRequestBody, reqEditors ...RequestEditorFn) (*MergePullStackResponse, error) {
+	rsp, err := c.MergePullStack(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMergePullStackResponse(rsp)
+}
+
 // GetPullWorkspaceWithResponse Read a pull request with rendered discussion, merge requirements, and checks
 //
 // Scope: read.
@@ -22028,6 +22261,39 @@ func ParseGetPullStackResponse(rsp *http.Response) (*GetPullStackResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []StackPull
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMergePullStackResponse parses an HTTP response from a MergePullStackWithResponse call
+func ParseMergePullStackResponse(rsp *http.Response) (*MergePullStackResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MergePullStackResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StackMergeResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -858,6 +858,19 @@ export interface ReviewWrite {
   state: string;
 }
 
+export interface StackMergeRequest {
+  /** Delete each merged head branch. */
+  delete_branch?: boolean;
+  /** Refuse the merge unless the top head branch is at this commit. */
+  head_sha?: string;
+}
+
+export interface StackMergeResult {
+  event_id: number;
+  /** The merged pull requests, bottom first. */
+  pulls: Pull[];
+}
+
 export interface Asset {
   content_type: string;
   created_at: string;

@@ -318,6 +318,13 @@ func (s *Server) registerReviews(api huma.API) {
 			"match the head branch.",
 	}, s.handleMergePull)
 	register(api, huma.Operation{
+		OperationID: "mergePullStack", Method: http.MethodPost, Path: pulls + "/{number}/stack/merge",
+		Tags: []string{"Pull requests"}, Summary: "Merge a pull request and the ones it is stacked on",
+		Description: "Scope: write. Squashes each pull request from the bottom of the stack up to this one " +
+			"into the bottom one's base, in order, and moves that branch once. Every pull request must " +
+			"pass the base's branch rules; any conflict or block merges none and returns 409.",
+	}, s.handleMergePullStack)
+	register(api, huma.Operation{
 		OperationID: "reviewPull", Method: http.MethodPost, Path: pulls + "/{number}/reviews",
 		Tags: []string{"Pull requests"}, DefaultStatus: http.StatusCreated,
 		Summary:     "Review a pull request's current head commit",

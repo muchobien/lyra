@@ -25,6 +25,15 @@ open pull request proposes (the trunk), and a pull request can have several stac
 request after the one it's based on, with its checks, conflicts and the reasons it can't be
 merged into its base now.
 
+`lyra stack merge <number>` merges that pull request and every one below it into the
+bottom one's base, bottom first:
+
+- Each one becomes its own squash commit, as with `lyra pr merge --squash`, counted from
+  the head of the one below it, and the base branch moves once, to the last commit.
+- Every pull request must pass the base branch's rules, and any conflict or block merges
+  none (HTTP 409). Only squash merges are possible.
+- Pull requests stacked above the merged ones are retargeted to the base.
+
 Stacks exist only in Lyra. Each pull request in one is
 [promoted](upstream.md#stacked-pull-requests) on its own.
 

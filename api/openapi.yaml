@@ -2975,6 +2975,31 @@ components:
         - fingerprint
         - public_key
       type: object
+    StackMergeRequest:
+      additionalProperties: false
+      properties:
+        delete_branch:
+          description: Delete each merged head branch.
+          type: boolean
+        head_sha:
+          description: Refuse the merge unless the top head branch is at this commit.
+          type: string
+      type: object
+    StackMergeResult:
+      additionalProperties: false
+      properties:
+        event_id:
+          format: int64
+          type: integer
+        pulls:
+          description: The merged pull requests, bottom first.
+          items:
+            $ref: "#/components/schemas/Pull"
+          type: array
+      required:
+        - pulls
+        - event_id
+      type: object
     StackPull:
       additionalProperties: false
       properties:
@@ -5677,6 +5702,50 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: List the open pull requests stacked with a pull request
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/stack/merge:
+    post:
+      description: "Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409."
+      operationId: mergePullStack
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StackMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StackMergeResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Merge a pull request and the ones it is stacked on
       tags:
         - Pull requests
   /api/repos/{owner}/{repo}/pulls/{number}/view:
