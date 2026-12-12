@@ -555,6 +555,10 @@ export interface ItemWorkspace {
   can_write: boolean;
   checks: Checks | null;
   comments: RenderedComment[];
+  /** Commits the pull request adds, up to 250. */
+  commits: number;
+  /** Files the pull request changes. */
+  files: number;
   html: string;
   is_author: boolean;
   item: Item;

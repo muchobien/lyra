@@ -468,7 +468,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "overview" ? "page" : undefined}
           >
             <CommentIcon size={16} />
-            Overview
+            Overview <span className="lyra-workspace-count">{entries.length}</span>
           </Link>
           <Link
             to={itemDetailPaths[kind]}
@@ -477,7 +477,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "commits" ? "page" : undefined}
           >
             <GitCommitIcon size={16} />
-            Commits
+            Commits <span className="lyra-workspace-count">{workspace.data.commits}</span>
           </Link>
           <Link
             to={itemDetailPaths[kind]}
@@ -495,7 +495,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "files" ? "page" : undefined}
           >
             <FileDiffIcon size={16} />
-            Files changed
+            Files changed <span className="lyra-workspace-count">{workspace.data.files}</span>
           </Link>
         </ScrollNavigation>
       )}

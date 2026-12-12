@@ -37,6 +37,8 @@ type itemWorkspace struct {
 	MergeError string            `json:"merge_error"`
 	Checks     *store.Checks     `json:"checks"`
 	Stack      []stackPull       `json:"stack"`
+	Commits    int               `json:"commits" doc:"Commits the pull request adds, up to 250."`
+	Files      int               `json:"files" doc:"Files the pull request changes."`
 	CanWrite   bool              `json:"can_write"`
 	IsAuthor   bool              `json:"is_author"`
 }
@@ -133,6 +135,16 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 			if workspace.Stack, err = s.pullStack(r.Context(), repo.Name, pull); err != nil {
 				return nil, err
 			}
+			base, head := s.pullRange(r.Context(), repo.Name, pull)
+			commits, err := s.git.Log(r.Context(), s.repoDir(repo.Name), head, pullCommitLimit, base)
+			if err != nil {
+				return nil, err
+			}
+			files, err := s.git.DiffFiles(r.Context(), s.repoDir(repo.Name), base, head)
+			if err != nil {
+				return nil, err
+			}
+			workspace.Commits, workspace.Files = len(commits), len(files)
 			if reviews, err = s.store.Reviews(r.Context(), item); err != nil {
 				return nil, err
 			}

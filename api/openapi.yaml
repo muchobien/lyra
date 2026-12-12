@@ -1067,6 +1067,14 @@ components:
           items:
             $ref: "#/components/schemas/RenderedComment"
           type: array
+        commits:
+          description: Commits the pull request adds, up to 250.
+          format: int64
+          type: integer
+        files:
+          description: Files the pull request changes.
+          format: int64
+          type: integer
         html:
           type: string
         is_author:
@@ -1101,6 +1109,8 @@ components:
         - merge_error
         - checks
         - stack
+        - commits
+        - files
         - can_write
         - is_author
       type: object

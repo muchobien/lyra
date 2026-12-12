@@ -680,17 +680,23 @@ type ItemView struct {
 
 // ItemWorkspace defines model for ItemWorkspace.
 type ItemWorkspace struct {
-	CanWrite   bool              `json:"can_write"`
-	Checks     Checks            `json:"checks"`
-	Comments   []RenderedComment `json:"comments"`
-	Html       string            `json:"html"`
-	IsAuthor   bool              `json:"is_author"`
-	Item       Item              `json:"item"`
-	Merge      MergePlan         `json:"merge"`
-	MergeError string            `json:"merge_error"`
-	Pull       Pull              `json:"pull"`
-	Reviews    []RenderedReview  `json:"reviews"`
-	Stack      []StackPull       `json:"stack"`
+	CanWrite bool              `json:"can_write"`
+	Checks   Checks            `json:"checks"`
+	Comments []RenderedComment `json:"comments"`
+
+	// Commits Commits the pull request adds, up to 250.
+	Commits int64 `json:"commits"`
+
+	// Files Files the pull request changes.
+	Files      int64            `json:"files"`
+	Html       string           `json:"html"`
+	IsAuthor   bool             `json:"is_author"`
+	Item       Item             `json:"item"`
+	Merge      MergePlan        `json:"merge"`
+	MergeError string           `json:"merge_error"`
+	Pull       Pull             `json:"pull"`
+	Reviews    []RenderedReview `json:"reviews"`
+	Stack      []StackPull      `json:"stack"`
 }
 
 // ItemWrite defines model for ItemWrite.

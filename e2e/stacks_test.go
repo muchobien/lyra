@@ -58,7 +58,7 @@ func TestStacks(test *testing.T) {
 	if got := runLyra(test, srv, token, "pr", "view", "-R", "acme/stacks", "2", "--jq", `[.stack[].number] | join(",")`).stdout; got != "1,2,3,4\n" {
 		test.Errorf("pr view 2 stack = %q", got)
 	}
-	if status, page := call(test, http.MethodGet, srv.url+"/api/repos/acme/stacks/pulls/4/view", tailnet(), ""); status != http.StatusOK || !strings.Contains(compactJSON(test, page), `"stack":[{"number":1,`) {
+	if status, page := call(test, http.MethodGet, srv.url+"/api/repos/acme/stacks/pulls/4/view", tailnet(), ""); status != http.StatusOK || !strings.Contains(compactJSON(test, page), `"stack":[{"number":1,`) || !strings.Contains(compactJSON(test, page), `"commits":1,"files":1,`) {
 		test.Errorf("pull workspace for #4: HTTP %d %s", status, page)
 	}
 	if got := runLyra(test, srv, token, "stack", "view", "-R", "acme/stacks", "3", "--jq", `.[2] | "\(.checks) \(.conflicts) \(.blocked)"`).stdout; got != "none [] []\n" {
