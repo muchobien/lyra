@@ -169,7 +169,7 @@ func (s *Server) handleCreatePull(r *http.Request, input *createPullInput) (*bod
 		return nil, err
 	}
 	actions := []string{}
-	if !s.actionsRepo(repo.Name) {
+	if s.runsWorkflows(ctx, repo.Name) {
 		actions = QueuePullRuns(ctx, s.store, s.git, dir, repo.Name, id.actor, pull, "opened")
 	}
 	if err := s.store.AnnounceChecks(ctx, repo.Name, pull.HeadSHA); err != nil {

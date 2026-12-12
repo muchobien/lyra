@@ -590,6 +590,12 @@ type EditReleaseRequest struct {
 	Title  *string `json:"title"`
 }
 
+// EditRepoRequest defines model for EditRepoRequest.
+type EditRepoRequest struct {
+	// Workflows Whether the repository queues Actions runs.
+	Workflows *bool `json:"workflows,omitempty"`
+}
+
 // Entry defines model for Entry.
 type Entry struct {
 	Mode string `json:"mode"`
@@ -1170,6 +1176,7 @@ type Repo struct {
 	CreatedBy   string    `json:"created_by"`
 	Description string    `json:"description"`
 	Name        string    `json:"name"`
+	Workflows   bool      `json:"workflows"`
 }
 
 // RepoView defines model for RepoView.
@@ -1181,6 +1188,7 @@ type RepoView struct {
 	DefaultBranch string    `json:"default_branch"`
 	Description   string    `json:"description"`
 	Name          string    `json:"name"`
+	Workflows     bool      `json:"workflows"`
 }
 
 // Review defines model for Review.
@@ -1865,6 +1873,9 @@ type CreateOwnerJSONRequestBody = CreateOwnerRequest
 // CreateRepoJSONRequestBody defines body for CreateRepo for application/json ContentType.
 type CreateRepoJSONRequestBody = CreateRepoRequest
 
+// EditRepoJSONRequestBody defines body for EditRepo for application/json ContentType.
+type EditRepoJSONRequestBody = EditRepoRequest
+
 // CreateIssueJSONRequestBody defines body for CreateIssue for application/json ContentType.
 type CreateIssueJSONRequestBody = CreateIssueRequest
 
@@ -2203,6 +2214,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo} (the `GetRepo` operationId).
 	GetRepo(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EditRepoWithBody Change a repository's settings
+	//
+	// Scope: admin.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+	EditRepoWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EditRepo Change a repository's settings
+	//
+	// Scope: admin.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+	EditRepo(ctx context.Context, owner string, repo string, body EditRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UploadAttachmentWithBody Upload an image or video
 	//
@@ -3508,6 +3537,44 @@ func (c *Client) DeleteRepo(ctx context.Context, owner string, repo string, reqE
 // Corresponds with GET /api/repos/{owner}/{repo} (the `GetRepo` operationId).
 func (c *Client) GetRepo(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRepoRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EditRepoWithBody Change a repository's settings
+//
+// Scope: admin.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+func (c *Client) EditRepoWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEditRepoRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EditRepo Change a repository's settings
+//
+// Scope: admin.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+func (c *Client) EditRepo(ctx context.Context, owner string, repo string, body EditRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEditRepoRequest(c.Server, owner, repo, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6277,6 +6344,60 @@ func NewGetRepoRequest(server string, owner string, repo string) (*http.Request,
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewEditRepoRequest calls the generic EditRepo builder with application/json body
+func NewEditRepoRequest(server string, owner string, repo string, body EditRepoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEditRepoRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewEditRepoRequestWithBody constructs an http.Request for the EditRepo method, with any body, and a specified content type
+func NewEditRepoRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -11498,6 +11619,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/repos/{owner}/{repo} (the `GetRepo` operationId).
 	GetRepoWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*GetRepoResponse, error)
 
+	// EditRepoWithBodyWithResponse Change a repository's settings
+	//
+	// Scope: admin.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+	EditRepoWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EditRepoResponse, error)
+
+	// EditRepoWithResponse Change a repository's settings
+	//
+	// Scope: admin.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+	EditRepoWithResponse(ctx context.Context, owner string, repo string, body EditRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*EditRepoResponse, error)
+
 	// UploadAttachmentWithBodyWithResponse Upload an image or video
 	//
 	// Scope: write. The request body is the file: a PNG, JPEG, GIF, WebP or AVIF image, or an MP4, WebM or QuickTime video, with that Content-Type. Link the returned url from Markdown as ![alt](url); a video renders as a player.
@@ -13461,6 +13600,54 @@ func (r GetRepoResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRepoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EditRepoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RepoView
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EditRepoResponse) GetJSON200() *RepoView {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EditRepoResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EditRepoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EditRepoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EditRepoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EditRepoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18020,6 +18207,36 @@ func (c *ClientWithResponses) GetRepoWithResponse(ctx context.Context, owner str
 	return ParseGetRepoResponse(rsp)
 }
 
+// EditRepoWithBodyWithResponse Change a repository's settings
+//
+// Scope: admin.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+func (c *ClientWithResponses) EditRepoWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EditRepoResponse, error) {
+	rsp, err := c.EditRepoWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEditRepoResponse(rsp)
+}
+
+// EditRepoWithResponse Change a repository's settings
+//
+// Scope: admin.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo} (the `EditRepo` operationId).
+func (c *ClientWithResponses) EditRepoWithResponse(ctx context.Context, owner string, repo string, body EditRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*EditRepoResponse, error) {
+	rsp, err := c.EditRepo(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEditRepoResponse(rsp)
+}
+
 // UploadAttachmentWithBodyWithResponse Upload an image or video
 //
 // Scope: write. The request body is the file: a PNG, JPEG, GIF, WebP or AVIF image, or an MP4, WebM or QuickTime video, with that Content-Type. Link the returned url from Markdown as ![alt](url); a video renders as a player.
@@ -20303,6 +20520,39 @@ func ParseGetRepoResponse(rsp *http.Response) (*GetRepoResponse, error) {
 	}
 
 	response := &GetRepoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RepoView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEditRepoResponse parses an HTTP response from a EditRepoWithResponse call
+func ParseEditRepoResponse(rsp *http.Response) (*EditRepoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EditRepoResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

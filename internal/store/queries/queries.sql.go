@@ -735,7 +735,7 @@ func (q *Queries) CreateRelease(ctx context.Context, arg CreateReleaseParams) (R
 const createRepo = `-- name: CreateRepo :one
 INSERT INTO repos (name, description, created_at, created_by)
 VALUES (?, ?, ?, ?)
-RETURNING name, description, created_at, created_by
+RETURNING name, description, created_at, created_by, workflows
 `
 
 type CreateRepoParams struct {
@@ -758,6 +758,7 @@ func (q *Queries) CreateRepo(ctx context.Context, arg CreateRepoParams) (Repo, e
 		&i.Description,
 		&i.CreatedAt,
 		&i.CreatedBy,
+		&i.Workflows,
 	)
 	return i, err
 }
@@ -1715,7 +1716,7 @@ func (q *Queries) GetReleaseByTag(ctx context.Context, arg GetReleaseByTagParams
 }
 
 const getRepo = `-- name: GetRepo :one
-SELECT name, description, created_at, created_by FROM repos WHERE name = ?
+SELECT name, description, created_at, created_by, workflows FROM repos WHERE name = ?
 `
 
 func (q *Queries) GetRepo(ctx context.Context, name string) (Repo, error) {
@@ -1726,6 +1727,7 @@ func (q *Queries) GetRepo(ctx context.Context, name string) (Repo, error) {
 		&i.Description,
 		&i.CreatedAt,
 		&i.CreatedBy,
+		&i.Workflows,
 	)
 	return i, err
 }
@@ -3175,7 +3177,7 @@ func (q *Queries) ListRepoRunTasks(ctx context.Context, arg ListRepoRunTasksPara
 }
 
 const listRepos = `-- name: ListRepos :many
-SELECT name, description, created_at, created_by FROM repos ORDER BY name
+SELECT name, description, created_at, created_by, workflows FROM repos ORDER BY name
 `
 
 func (q *Queries) ListRepos(ctx context.Context) ([]Repo, error) {
@@ -3192,6 +3194,7 @@ func (q *Queries) ListRepos(ctx context.Context) ([]Repo, error) {
 			&i.Description,
 			&i.CreatedAt,
 			&i.CreatedBy,
+			&i.Workflows,
 		); err != nil {
 			return nil, err
 		}
@@ -4041,6 +4044,28 @@ type SetPullConflictedParams struct {
 func (q *Queries) SetPullConflicted(ctx context.Context, arg SetPullConflictedParams) error {
 	_, err := q.db.ExecContext(ctx, setPullConflicted, arg.Conflicted, arg.ItemID)
 	return err
+}
+
+const setRepoWorkflows = `-- name: SetRepoWorkflows :one
+UPDATE repos SET workflows = ? WHERE name = ? RETURNING name, description, created_at, created_by, workflows
+`
+
+type SetRepoWorkflowsParams struct {
+	Workflows bool   `json:"workflows"`
+	Name      string `json:"name"`
+}
+
+func (q *Queries) SetRepoWorkflows(ctx context.Context, arg SetRepoWorkflowsParams) (Repo, error) {
+	row := q.db.QueryRowContext(ctx, setRepoWorkflows, arg.Workflows, arg.Name)
+	var i Repo
+	err := row.Scan(
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.Workflows,
+	)
+	return i, err
 }
 
 const setRule = `-- name: SetRule :one

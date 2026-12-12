@@ -101,6 +101,7 @@ export interface Repo {
   created_by: string;
   description: string;
   name: string;
+  workflows: boolean;
 }
 
 export interface OwnerGroup {
@@ -142,6 +143,7 @@ export interface RepoView {
   default_branch: string;
   description: string;
   name: string;
+  workflows: boolean;
 }
 
 export interface SetUpstreamRequest {
@@ -170,6 +172,11 @@ export interface CreateRepoRequest {
 
 export interface DeletedName {
   deleted: string;
+}
+
+export interface EditRepoRequest {
+  /** Whether the repository queues Actions runs. */
+  workflows?: boolean;
 }
 
 export interface Attachment {

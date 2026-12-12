@@ -461,7 +461,7 @@ func (s *Server) queueReopened(
 		return []string{"sync: " + err.Error()}
 	}
 	actions := []string{}
-	if !s.actionsRepo(repo) {
+	if s.runsWorkflows(ctx, repo) {
 		actions = QueuePullRuns(ctx, s.store, s.git, s.repoDir(repo), repo, actor, pull, "reopened")
 	}
 	if err := s.store.AnnounceChecks(ctx, repo, pull.HeadSHA); err != nil {

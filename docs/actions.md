@@ -19,7 +19,9 @@ tokens. Managing runners needs an unrestricted admin token.
 ## Triggers
 
 Workflows live in `.forgejo/workflows/`, or `.github/workflows/` when the first doesn't
-exist.
+exist. `lyra repo edit <repo> --workflows=false` (admin) turns them off for a repository:
+nothing queues runs and `lyra workflow run` is refused, like in an
+[actions owner's](#hosting-actions) repositories. `--workflows` turns them back on.
 
 - **`push`:** with `branches`, `tags`, `paths` and their `-ignore` forms. The pusher sees
   `lyra: queued run #N (<workflow>)`.
