@@ -29,7 +29,8 @@ there is no match. Releases and containers have their own list and detail views.
 Issues and pull requests support creation, edits, comments, labels and assignees. Lists
 filter by state, label, assignee and title or issue number. Pull requests include commits,
 checks, structured diffs, line comments, reviews and merging. A stacked pull request shows
-its [stack](pull-requests.md#stacks) and can merge it up to itself; the list marks which
+its position in its [stack](pull-requests.md#stacks) under the title, and the stack top
+first, above the trunk, where it can merge it up to itself; the list marks which
 pull request each one is stacked on.
 
 Go renders Markdown without raw HTML, highlights source with Chroma and parses diffs.
