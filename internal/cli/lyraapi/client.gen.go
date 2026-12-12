@@ -1235,7 +1235,13 @@ type RepoView struct {
 	DefaultBranch string    `json:"default_branch"`
 	Description   string    `json:"description"`
 	Name          string    `json:"name"`
-	Workflows     bool      `json:"workflows"`
+
+	// OpenIssues Open issues.
+	OpenIssues int64 `json:"open_issues"`
+
+	// OpenPulls Open pull requests.
+	OpenPulls int64 `json:"open_pulls"`
+	Workflows bool  `json:"workflows"`
 }
 
 // Review defines model for Review.

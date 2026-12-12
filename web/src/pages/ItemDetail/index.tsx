@@ -468,7 +468,8 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "overview" ? "page" : undefined}
           >
             <CommentIcon size={16} />
-            Overview <span className="lyra-workspace-count">{entries.length}</span>
+            Overview{" "}
+            {!!entries.length && <span className="lyra-workspace-count">{entries.length}</span>}
           </Link>
           <Link
             to={itemDetailPaths[kind]}
@@ -477,7 +478,10 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "commits" ? "page" : undefined}
           >
             <GitCommitIcon size={16} />
-            Commits <span className="lyra-workspace-count">{workspace.data.commits}</span>
+            Commits{" "}
+            {!!workspace.data.commits && (
+              <span className="lyra-workspace-count">{workspace.data.commits}</span>
+            )}
           </Link>
           <Link
             to={itemDetailPaths[kind]}
@@ -486,7 +490,10 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "checks" ? "page" : undefined}
           >
             <ChecklistIcon size={16} />
-            Checks <span className="lyra-workspace-count">{checks?.jobs.length || 0}</span>
+            Checks{" "}
+            {!!checks?.jobs.length && (
+              <span className="lyra-workspace-count">{checks.jobs.length}</span>
+            )}
           </Link>
           <Link
             to={itemDetailPaths[kind]}
@@ -495,7 +502,10 @@ export function ItemDetail({ kind, number }: DetailProps) {
             aria-current={tab === "files" ? "page" : undefined}
           >
             <FileDiffIcon size={16} />
-            Files changed <span className="lyra-workspace-count">{workspace.data.files}</span>
+            Files changed{" "}
+            {!!workspace.data.files && (
+              <span className="lyra-workspace-count">{workspace.data.files}</span>
+            )}
           </Link>
         </ScrollNavigation>
       )}

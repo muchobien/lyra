@@ -52,6 +52,7 @@ export function App({ children }: { children: ReactNode }): ReactElement {
     section,
     identity,
     repositories,
+    counts,
     theme,
     changeTheme,
     closeAccount,
@@ -188,6 +189,7 @@ export function App({ children }: { children: ReactNode }): ReactElement {
               >
                 <Icon size={16} />
                 {label}
+                {!!counts[to] && <span className="lyra-workspace-count">{counts[to]}</span>}
               </Link>
             ))}
           </ScrollNavigation>

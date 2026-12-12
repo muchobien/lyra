@@ -133,6 +133,11 @@
     border-color: var(--border);
     color: var(--text);
   }
+  & .lyra-workspace-count {
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+    color: var(--text);
+    font-weight: var(--weight-medium);
+  }
 }
 
 .lyra-app-main {

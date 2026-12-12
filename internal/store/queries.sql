@@ -83,6 +83,9 @@ WHERE repo = sqlc.arg(repo) AND kind = sqlc.arg(kind)
 	AND (sqlc.arg(state) = 'all' OR state = sqlc.arg(state))
 ORDER BY number DESC;
 
+-- name: CountOpenItems :many
+SELECT kind, COUNT(*) AS count FROM items WHERE repo = ? AND state = 'open' GROUP BY kind;
+
 -- name: UpdateItem :one
 UPDATE items SET title = ?, body = ?, state = ?, updated_at = ?, closed_at = ?
 WHERE id = ?

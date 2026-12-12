@@ -143,6 +143,10 @@ export interface RepoView {
   default_branch: string;
   description: string;
   name: string;
+  /** Open issues. */
+  open_issues: number;
+  /** Open pull requests. */
+  open_pulls: number;
   workflows: boolean;
 }
 

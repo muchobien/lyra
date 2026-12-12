@@ -25,6 +25,8 @@ type repoView struct {
 	DefaultBranch string      `json:"default_branch"`
 	Branches      []repos.Ref `json:"branches"`
 	CloneURL      string      `json:"clone_url"`
+	OpenIssues    int64       `json:"open_issues" doc:"Open issues."`
+	OpenPulls     int64       `json:"open_pulls" doc:"Open pull requests."`
 }
 
 type meView struct {
@@ -59,11 +61,17 @@ func (s *Server) repoView(r *http.Request, repo store.Repo) (repoView, error) {
 	if err != nil {
 		return repoView{}, err
 	}
+	issues, pulls, err := s.store.OpenItems(r.Context(), repo.Name)
+	if err != nil {
+		return repoView{}, err
+	}
 	return repoView{
 		Repo:          repo,
 		DefaultBranch: s.git.DefaultBranch(r.Context(), dir),
 		Branches:      branches,
 		CloneURL:      cloneURL(r, repo.Name),
+		OpenIssues:    issues,
+		OpenPulls:     pulls,
 	}, nil
 }
 

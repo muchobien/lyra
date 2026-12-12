@@ -2374,12 +2374,22 @@ components:
           type: string
         name:
           type: string
+        open_issues:
+          description: Open issues.
+          format: int64
+          type: integer
+        open_pulls:
+          description: Open pull requests.
+          format: int64
+          type: integer
         workflows:
           type: boolean
       required:
         - default_branch
         - branches
         - clone_url
+        - open_issues
+        - open_pulls
         - name
         - description
         - created_at

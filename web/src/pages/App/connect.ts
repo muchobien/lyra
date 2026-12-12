@@ -1,4 +1,4 @@
-import { useGetMe, useListRepos } from "@/api/generated/lyra";
+import { useGetMe, useGetRepo, useListRepos } from "@/api/generated/lyra";
 import { useEffect, useState, type ChangeEvent } from "react";
 import {
   useBlocker,
@@ -24,6 +24,14 @@ export function useConnect() {
       select: (repositories) => repositories.filter((entry) => entry.name.startsWith(`${owner}/`)),
     },
   });
+
+  const metadata = useGetRepo(owner || "", repo || "", {
+    query: { enabled: !!identity.data && !!owner && !!repo },
+  });
+  const counts: Record<string, number | undefined> = {
+    "/$owner/$repo/pulls": metadata.data?.open_pulls,
+    "/$owner/$repo/issues": metadata.data?.open_issues,
+  };
 
   const [theme, setTheme] = useState(localStorage.getItem("lyra-theme") || "system");
 
@@ -91,6 +99,7 @@ export function useConnect() {
     section,
     identity,
     repositories,
+    counts,
     theme,
     changeTheme,
     closeAccount,
