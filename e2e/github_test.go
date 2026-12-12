@@ -2,12 +2,14 @@ package e2e
 
 import (
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -221,6 +223,11 @@ func (hub *fakeGitHub) handleSigningKeys(w http.ResponseWriter, r *http.Request)
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Key == "" {
 		http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
+		return
+	}
+	if slices.Contains(slices.Collect(maps.Values(hub.keys)), request.Key) {
+		http.Error(w, `{"message":"Validation Failed","errors":[{"message":"key is already in use"}]}`,
+			http.StatusUnprocessableEntity)
 		return
 	}
 	hub.nextKey++

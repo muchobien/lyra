@@ -1891,7 +1891,7 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 }
 
 const getUpstream = `-- name: GetUpstream :one
-SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_key, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams WHERE repo = ?
+SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams WHERE repo = ?
 `
 
 func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error) {
@@ -1908,7 +1908,6 @@ func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error
 		&i.SyncError,
 		&i.User,
 		&i.CreatedAt,
-		&i.SigningKey,
 		&i.SigningPublicKey,
 		&i.SignerLogin,
 		&i.SignerName,
@@ -3696,7 +3695,7 @@ func (q *Queries) ListTokens(ctx context.Context, user string) ([]Token, error) 
 }
 
 const listUpstreams = `-- name: ListUpstreams :many
-SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_key, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams ORDER BY repo
+SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams ORDER BY repo
 `
 
 func (q *Queries) ListUpstreams(ctx context.Context) ([]Upstream, error) {
@@ -3719,7 +3718,6 @@ func (q *Queries) ListUpstreams(ctx context.Context) ([]Upstream, error) {
 			&i.SyncError,
 			&i.User,
 			&i.CreatedAt,
-			&i.SigningKey,
 			&i.SigningPublicKey,
 			&i.SignerLogin,
 			&i.SignerName,
@@ -4145,7 +4143,7 @@ ON CONFLICT (repo) DO UPDATE SET
 	token = excluded.token,
 	tracked = excluded.tracked,
 	sync_interval = excluded.sync_interval
-RETURNING repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_key, signing_public_key, signer_login, signer_name, signer_email, github_key_id
+RETURNING repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id
 `
 
 type SetUpstreamParams struct {
@@ -4180,7 +4178,6 @@ func (q *Queries) SetUpstream(ctx context.Context, arg SetUpstreamParams) (Upstr
 		&i.SyncError,
 		&i.User,
 		&i.CreatedAt,
-		&i.SigningKey,
 		&i.SigningPublicKey,
 		&i.SignerLogin,
 		&i.SignerName,
@@ -4192,12 +4189,11 @@ func (q *Queries) SetUpstream(ctx context.Context, arg SetUpstreamParams) (Upstr
 
 const setUpstreamSigner = `-- name: SetUpstreamSigner :exec
 UPDATE upstreams
-SET signing_key = ?, signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
+SET signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
 WHERE repo = ?
 `
 
 type SetUpstreamSignerParams struct {
-	SigningKey       []byte `json:"signing_key"`
 	SigningPublicKey string `json:"signing_public_key"`
 	SignerLogin      string `json:"signer_login"`
 	SignerName       string `json:"signer_name"`
@@ -4208,7 +4204,6 @@ type SetUpstreamSignerParams struct {
 
 func (q *Queries) SetUpstreamSigner(ctx context.Context, arg SetUpstreamSignerParams) error {
 	_, err := q.db.ExecContext(ctx, setUpstreamSigner,
-		arg.SigningKey,
 		arg.SigningPublicKey,
 		arg.SignerLogin,
 		arg.SignerName,

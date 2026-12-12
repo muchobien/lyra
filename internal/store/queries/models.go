@@ -353,7 +353,6 @@ type Upstream struct {
 	SyncError        string       `json:"sync_error"`
 	User             string       `json:"user"`
 	CreatedAt        time.Time    `json:"created_at"`
-	SigningKey       []byte       `json:"signing_key"`
 	SigningPublicKey string       `json:"signing_public_key"`
 	SignerLogin      string       `json:"signer_login"`
 	SignerName       string       `json:"signer_name"`

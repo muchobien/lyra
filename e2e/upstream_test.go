@@ -101,9 +101,13 @@ func TestUpstreamImport(test *testing.T) {
 			GitHubKey int64  `json:"github_key_id"`
 		} `json:"signer"`
 	}
+	var lyraKey struct {
+		PublicKey string `json:"public_key"`
+	}
+	lyraJSON(test, srv, token, &lyraKey, "signing-key")
 	lyraJSON(test, srv, token, &view, "upstream", "view", "-R", "acme/api")
 	if view.Signer.Login != githubLogin || view.Signer.Email != githubEmail || view.Signer.GitHubKey != 0 ||
-		!strings.HasPrefix(view.Signer.PublicKey, "ssh-ed25519 ") {
+		view.Signer.PublicKey != lyraKey.PublicKey {
 		test.Errorf("signer when GitHub refuses the key = %+v", view.Signer)
 	}
 	hub.mutex.Lock()
@@ -124,11 +128,22 @@ func TestUpstreamImport(test *testing.T) {
 	if view.Signer.Email != "octo@example.com" {
 		test.Errorf("signer email after setting without --email = %q", view.Signer.Email)
 	}
+	hub.createRepo(test, "acme/web")
+	lyraJSON(test, srv, token, &struct{}{}, "repo", "create", "acme/web")
+	other := view
+	lyraJSON(test, srv, token, &other, "upstream", "set", "-R", "acme/web", hub.url+"/acme/web", "--token-file", tokenFile)
+	if other.Signer != view.Signer || strings.Count(hub.allowedSigners(), "\n") != 1 {
+		test.Errorf("second upstream's signer = %+v, want %+v; GitHub has %q", other.Signer, view.Signer, hub.allowedSigners())
+	}
 	lyraJSON(test, srv, token, &view, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api", "--email", githubEmail)
 	if view.Signer.Email != githubEmail {
 		test.Errorf("signer email after going back to noreply = %q", view.Signer.Email)
 	}
 	lyraJSON(test, srv, token, &struct{}{}, "upstream", "delete", "-R", "acme/api", "--yes")
+	if strings.Count(hub.allowedSigners(), "\n") != 1 {
+		test.Errorf("GitHub lost the signing key acme/web uses: %q", hub.allowedSigners())
+	}
+	lyraJSON(test, srv, token, &struct{}{}, "upstream", "delete", "-R", "acme/web", "--yes")
 	if signers := hub.allowedSigners(); signers != "" {
 		test.Errorf("GitHub keeps the signing key after delete: %q", signers)
 	}

@@ -94,24 +94,28 @@ reports. The API requires `expect`, so a branch that moved after review is refus
 
 ### Who promoted commits come from
 
-Setting the upstream reads the token's GitHub user and gives the upstream an ed25519 key of
-its own, which Lyra adds to that user's SSH signing keys on GitHub. Promoted commits are then
-authored and committed by that user, with their `<id>+<login>@users.noreply.github.com`
-address, and signed with the key, so GitHub shows them as the user's and **Verified**.
+Setting the upstream reads the token's GitHub user and adds Lyra's signing key (`lyra
+signing-key`) to that user's SSH signing keys on GitHub, once for every upstream of the user.
+Promoted commits are then authored and committed by that user, with their
+`<id>+<login>@users.noreply.github.com` address, and signed with the key, so GitHub shows
+them as the user's and **Verified**.
 `lyra upstream set --email you@example.com` uses another address instead. It must be a
 verified email of the user on GitHub, which Lyra checks, so the token also needs
 **Email addresses: read** (`user:email` on a classic token). It's kept when omitted; pass the
-noreply address to go back to it.
+noreply address to go back to it. A new upstream for the same user starts with the address
+its other upstreams use.
 
 `lyra upstream view` shows the user and key under `signer`. `github_key_id` is 0 when the
 token may not add signing keys: add `public_key` as a **signing key** at GitHub's
 Settings → SSH and GPG keys, or grant the permission and run `lyra upstream set` again, which
-retries. Deleting the upstream removes the key from GitHub when Lyra added it.
+retries. Deleting the last upstream of a user removes the key from GitHub when Lyra added it.
+An upstream whose key on GitHub isn't Lyra's, such as one set before upstreams shared a key,
+gets Lyra's key the next time it's set, and its old key is removed from GitHub.
 
 A token that can't read its user, such as a GitHub App's, leaves `signer` empty: promoted
 commits keep their authors and are committed and signed by Lyra, which GitHub shows as
-unverified. Setting a token for a different user makes a new key; remove the old one from
-the previous account yourself.
+unverified. Setting a token for a different user adds the key to that user's account; remove
+it from the previous account yourself when no other upstream uses it.
 
 ### Stacked pull requests
 

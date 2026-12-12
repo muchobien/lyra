@@ -1114,7 +1114,7 @@ export interface TrackedBranch {
 }
 
 export interface Signer {
-  /** The login's noreply address, which GitHub always counts as verified. */
+  /** The address promoted commits use; the login's noreply address unless set. */
   email: string;
   /** The signing key's id on GitHub; 0 when Lyra couldn't add it. */
   github_key_id: number;

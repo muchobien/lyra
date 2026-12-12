@@ -2857,7 +2857,7 @@ components:
       additionalProperties: false
       properties:
         email:
-          description: The login's noreply address, which GitHub always counts as verified.
+          description: The address promoted commits use; the login's noreply address unless set.
           type: string
         github_key_id:
           description: The signing key's id on GitHub; 0 when Lyra couldn't add it.

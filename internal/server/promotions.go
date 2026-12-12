@@ -16,8 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
 	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/store"
 )
@@ -68,7 +66,6 @@ type promotionSource struct {
 	merged   []string
 	onto     string
 	host     string
-	signer   ssh.Signer
 	as       store.Signer
 }
 
@@ -140,9 +137,7 @@ func (s *Server) planPromotion(
 		return promotion, nil, err
 	}
 	source.host = host
-	if source.signer, source.as, err = s.promotionSigner(upstream); err != nil {
-		return promotion, nil, err
-	}
+	source.as = upstream.Signer
 	commits, err := s.promotionCommits(ctx, source, &promotion)
 	if err != nil {
 		return promotion, nil, err
@@ -393,7 +388,7 @@ func (s *Server) promotionCommit(
 		committer = gitIdentity(source.as.Name, source.as.Email, committed)
 	}
 	headers := "tree " + tree + "\nparent " + source.onto + "\nauthor " + authorLine + "\ncommitter " + committer + "\n"
-	return s.writeCommitSignedBy(ctx, dir, source.signer, headers, text)
+	return s.writeSignedCommit(ctx, dir, headers, text)
 }
 
 func (s *Server) publishPromotion(

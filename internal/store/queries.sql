@@ -507,7 +507,7 @@ DELETE FROM upstreams WHERE repo = ?;
 
 -- name: SetUpstreamSigner :exec
 UPDATE upstreams
-SET signing_key = ?, signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
+SET signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
 WHERE repo = ?;
 
 -- name: RecordUpstreamSync :exec
