@@ -25,6 +25,7 @@ import { ChecksPanel } from "@/components/code/ChecksPanel";
 import { CommitRows } from "@/components/code/CommitRows";
 import { DiffViewer } from "@/components/code/DiffViewer";
 import { PromotePanel } from "@/components/code/PromotePanel";
+import { StackPanel } from "@/components/code/StackPanel";
 import { itemDetailPaths } from "@/routing/paths";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
@@ -222,6 +223,15 @@ export function ItemDetail({ kind, number }: DetailProps) {
                 </p>
               </details>
             </section>
+          )}
+          {pull && (
+            <StackPanel
+              owner={owner}
+              repo={repo}
+              number={number}
+              stack={workspace.data.stack}
+              canWrite={canWrite}
+            />
           )}
           {pull && item.state === "open" && (
             <PromotePanel owner={owner} repo={repo} number={number} />

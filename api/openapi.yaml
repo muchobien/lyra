@@ -1087,6 +1087,10 @@ components:
           items:
             $ref: "#/components/schemas/RenderedReview"
           type: array
+        stack:
+          items:
+            $ref: "#/components/schemas/StackPull"
+          type: array
       required:
         - item
         - pull
@@ -1096,6 +1100,7 @@ components:
         - merge
         - merge_error
         - checks
+        - stack
         - can_write
         - is_author
       type: object

@@ -690,6 +690,7 @@ type ItemWorkspace struct {
 	MergeError string            `json:"merge_error"`
 	Pull       Pull              `json:"pull"`
 	Reviews    []RenderedReview  `json:"reviews"`
+	Stack      []StackPull       `json:"stack"`
 }
 
 // ItemWrite defines model for ItemWrite.

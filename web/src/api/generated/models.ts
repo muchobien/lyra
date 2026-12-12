@@ -537,6 +537,20 @@ export interface RenderedReview {
   state: string;
 }
 
+export interface StackPull {
+  base: string;
+  /** Why it can't be merged into its base now. */
+  blocked: string[];
+  /** State of the checks on the head commit. */
+  checks: string;
+  /** Files that conflict with its base. */
+  conflicts: string[];
+  head: string;
+  head_sha: string;
+  number: number;
+  title: string;
+}
+
 export interface ItemWorkspace {
   can_write: boolean;
   checks: Checks | null;
@@ -548,6 +562,7 @@ export interface ItemWorkspace {
   merge_error: string;
   pull: Pull | null;
   reviews: RenderedReview[];
+  stack: StackPull[];
 }
 
 export interface Label {
@@ -746,20 +761,6 @@ export interface Review {
   created_at: string;
   id: number;
   state: string;
-}
-
-export interface StackPull {
-  base: string;
-  /** Why it can't be merged into its base now. */
-  blocked: string[];
-  /** State of the checks on the head commit. */
-  checks: string;
-  /** Files that conflict with its base. */
-  conflicts: string[];
-  head: string;
-  head_sha: string;
-  number: number;
-  title: string;
 }
 
 export interface PullView {
