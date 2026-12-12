@@ -132,7 +132,7 @@ export function UpstreamSettings({ owner, repo, admin, canWrite }: UpstreamProps
                   <>
                     <p className="lyra-workspace-meta">
                       Committed and signed as {current.signer.name} (
-                      <code>{current.signer.login}</code>)
+                      <code>{current.signer.login}</code>) with <code>{current.signer.email}</code>
                     </p>
                     {current.signer.github_key_id === 0 && (
                       <>

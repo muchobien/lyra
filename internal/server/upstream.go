@@ -25,6 +25,7 @@ type setUpstreamRequest struct {
 	Token        string   `json:"token,omitzero" doc:"GitHub token for contents and pull requests; kept when omitted."`
 	Tracked      []string `json:"tracked,omitzero" doc:"Branches besides the default branch that sync updates."`
 	SyncInterval int64    `json:"sync_interval,omitzero" minimum:"0" doc:"Minutes between automatic syncs; 0 is off."`
+	Email        string   `json:"email,omitzero" doc:"Promoted commits' email, verified on GitHub; kept when omitted."`
 }
 
 type setUpstreamInput struct {
@@ -201,7 +202,7 @@ func (s *Server) handleSetUpstream(r *http.Request, input *setUpstreamInput) (*b
 	if err != nil {
 		return nil, err
 	}
-	if upstream, err = s.refreshSigner(ctx, upstream); err != nil {
+	if upstream, err = s.refreshSigner(ctx, upstream, request.Email); err != nil {
 		return nil, err
 	}
 	view, err := s.viewUpstream(ctx, upstream)
@@ -223,7 +224,7 @@ func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo str
 	upstream := store.Upstream{Repo: repo, URL: url, Tracked: request.Tracked, SyncInterval: request.SyncInterval}
 	upstream.Token = sealed
 	if upstream, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
-		if _, err = s.refreshSigner(ctx, upstream); err == nil {
+		if _, err = s.refreshSigner(ctx, upstream, request.Email); err == nil {
 			_, err = s.syncUpstream(ctx, repo, actor, nil)
 		}
 	}

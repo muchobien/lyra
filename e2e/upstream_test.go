@@ -113,6 +113,21 @@ func TestUpstreamImport(test *testing.T) {
 	if view.Signer.GitHubKey != 1 || hub.allowedSigners() != githubEmail+` namespaces="git" `+view.Signer.PublicKey+"\n" {
 		test.Errorf("signer after setting the upstream again = %+v, GitHub has %q", view.Signer, hub.allowedSigners())
 	}
+	if result := runLyra(test, srv, token, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api", "--email", "old@example.com"); result.code != 1 || !strings.Contains(result.stderr, "old@example.com isn't a verified email of octo") {
+		test.Errorf("set an unverified email: %+v", result)
+	}
+	lyraJSON(test, srv, token, &view, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api", "--email", "octo@example.com")
+	if view.Signer.Email != "octo@example.com" {
+		test.Errorf("signer email after --email = %q", view.Signer.Email)
+	}
+	lyraJSON(test, srv, token, &view, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api")
+	if view.Signer.Email != "octo@example.com" {
+		test.Errorf("signer email after setting without --email = %q", view.Signer.Email)
+	}
+	lyraJSON(test, srv, token, &view, "upstream", "set", "-R", "acme/api", hub.url+"/acme/api", "--email", githubEmail)
+	if view.Signer.Email != githubEmail {
+		test.Errorf("signer email after going back to noreply = %q", view.Signer.Email)
+	}
 	lyraJSON(test, srv, token, &struct{}{}, "upstream", "delete", "-R", "acme/api", "--yes")
 	if signers := hub.allowedSigners(); signers != "" {
 		test.Errorf("GitHub keeps the signing key after delete: %q", signers)

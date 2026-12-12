@@ -23,12 +23,17 @@ type githubUser struct {
 	Name  string `json:"name"`
 }
 
+type githubEmail struct {
+	Email    string `json:"email"`
+	Verified bool   `json:"verified"`
+}
+
 type githubSigningKey struct {
 	ID  int64  `json:"id"`
 	Key string `json:"key"`
 }
 
-func (s *Server) refreshSigner(ctx context.Context, upstream store.Upstream) (store.Upstream, error) {
+func (s *Server) refreshSigner(ctx context.Context, upstream store.Upstream, email string) (store.Upstream, error) {
 	token, err := s.openSecret(upstream.Token)
 	if err != nil {
 		return upstream, err
@@ -52,12 +57,32 @@ func (s *Server) refreshSigner(ctx context.Context, upstream store.Upstream) (st
 		signer = store.Signer{PublicKey: public}
 	}
 	signer.Login, signer.Name = user.Login, cmp.Or(user.Name, user.Login)
-	signer.Email = strconv.FormatInt(user.ID, 10) + "+" + user.Login + "@users.noreply.github.com"
+	noreply := strconv.FormatInt(user.ID, 10) + "+" + user.Login + "@users.noreply.github.com"
+	if email != "" && email != noreply && email != signer.Email {
+		if err := s.verifiedGitHubEmail(ctx, token, user.Login, email); err != nil {
+			return upstream, err
+		}
+	}
+	signer.Email = cmp.Or(email, signer.Email, noreply)
 	if signer.GitHubKey == 0 {
 		signer.GitHubKey = s.addGitHubSigningKey(ctx, token, upstream.Repo, signer.PublicKey)
 	}
 	upstream.Signer = signer
 	return upstream, s.store.SetUpstreamSigner(ctx, upstream.Repo, signer, upstream.SigningKey)
+}
+
+func (s *Server) verifiedGitHubEmail(ctx context.Context, token []byte, login, email string) error {
+	var emails []githubEmail
+	if err := s.github(ctx, token, http.MethodGet, "/user/emails?per_page=100", nil, &emails); err != nil {
+		return badRequest("can't check " + email + " against " + login + "'s GitHub emails; " +
+			"grant the token Email addresses: read (user:email on a classic token): " + err.Error())
+	}
+	for _, candidate := range emails {
+		if strings.EqualFold(candidate.Email, email) && candidate.Verified {
+			return nil
+		}
+	}
+	return badRequest(email + " isn't a verified email of " + login + " on GitHub")
 }
 
 func newSigningKey(comment string) ([]byte, string, error) {

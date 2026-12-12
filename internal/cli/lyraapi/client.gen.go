@@ -1389,6 +1389,9 @@ type SetRuleRequestMergeMethods string
 
 // SetUpstreamRequest defines model for SetUpstreamRequest.
 type SetUpstreamRequest struct {
+	// Email Promoted commits' email, verified on GitHub; kept when omitted.
+	Email *string `json:"email,omitempty"`
+
 	// SyncInterval Minutes between automatic syncs; 0 is off.
 	SyncInterval *int64 `json:"sync_interval,omitempty"`
 
