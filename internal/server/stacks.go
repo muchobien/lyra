@@ -62,37 +62,51 @@ func stackPath(open []store.Pull, pull store.Pull) []store.Pull {
 }
 
 func stackOf(open []store.Pull, pull store.Pull) []store.Pull {
-	byHead := map[string]store.Pull{}
-	for _, candidate := range open {
-		byHead[candidate.Head] = candidate
+	stack := stackPath(open, pull)
+	seen := map[int64]bool{}
+	for _, member := range stack {
+		seen[member.Number] = true
 	}
-	bottom := pull
-	seen := map[int64]bool{bottom.Number: true}
 	for {
-		parent, found := byHead[bottom.Base]
-		if !found || seen[parent.Number] {
+		top := stack[len(stack)-1]
+		next := slices.IndexFunc(open, func(child store.Pull) bool {
+			return child.Base == top.Head && !seen[child.Number]
+		})
+		if next < 0 {
 			break
 		}
-		seen[parent.Number] = true
-		bottom = parent
+		seen[open[next].Number] = true
+		stack = append(stack, open[next])
 	}
-	stack := []store.Pull{}
-	visited := map[int64]bool{}
-	var walk func(store.Pull)
-	walk = func(node store.Pull) {
-		visited[node.Number] = true
-		stack = append(stack, node)
-		for _, child := range open {
-			if child.Base == node.Head && !visited[child.Number] {
-				walk(child)
-			}
-		}
-	}
-	walk(bottom)
 	if len(stack) == 1 {
 		return []store.Pull{}
 	}
 	return stack
+}
+
+func (s *Server) checkLinearStack(ctx context.Context, repo string, number int64, base string) error {
+	open, err := s.store.Pulls(ctx, repo, stateOpen)
+	if err != nil {
+		return err
+	}
+	open = sortedPulls(open)
+	parent := slices.IndexFunc(open, func(candidate store.Pull) bool {
+		return candidate.Head == base && candidate.Number != number
+	})
+	if parent < 0 {
+		return nil
+	}
+	child := slices.IndexFunc(open, func(candidate store.Pull) bool {
+		return candidate.Base == base && candidate.Number != number
+	})
+	if child < 0 {
+		return nil
+	}
+	stack := stackOf(open, open[parent])
+	return conflict(fmt.Sprintf(
+		"#%d is already stacked on #%d (%s) and stacks are linear; base it on %s, the top of the stack",
+		open[child].Number, open[parent].Number, base, stack[len(stack)-1].Head,
+	))
 }
 
 func (s *Server) pullStack(ctx context.Context, repo string, pull store.Pull) ([]stackPull, error) {

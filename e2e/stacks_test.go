@@ -38,11 +38,17 @@ func TestStacks(test *testing.T) {
 	open("schema", "main", "main")
 	open("api", "schema", "schema")
 	open("ui", "api", "api")
-	open("cli", "schema", "schema")
+	open("cli", "ui", "ui")
 	open("docs", "main", "main")
+	mustGit(test, src, "switch", "-q", "-c", "fork", "schema")
+	commitFile(test, src, "fork.txt", "fork\n", "Add fork")
+	push("fork")
+	if result := runLyra(test, srv, token, "pr", "create", "-R", "acme/stacks", "--head", "fork", "--base", "schema", "--title", "Fork"); result.code != 1 || !strings.Contains(result.stderr, "#2 is already stacked on #1 (schema) and stacks are linear; base it on cli") {
+		test.Errorf("second pull request on schema: exit %d %s", result.code, result.stderr)
+	}
 
 	for _, target := range []string{"1", "3", "cli"} {
-		if got := stack(target); got != "1:main,2:schema,3:api,4:schema\n" {
+		if got := stack(target); got != "1:main,2:schema,3:api,4:ui\n" {
 			test.Errorf("stack view %s = %q", target, got)
 		}
 	}
@@ -123,8 +129,13 @@ func TestStacks(test *testing.T) {
 	}
 
 	open("notes", "docs", "docs")
+	lyraJSON(test, srv, token, &pullResult{}, "pr", "close", "-R", "acme/stacks", "6")
+	open("guide", "docs", "docs")
+	if result := runLyra(test, srv, token, "pr", "reopen", "-R", "acme/stacks", "6"); result.code != 1 || !strings.Contains(result.stderr, "#7 is already stacked on #5 (docs)") {
+		test.Errorf("reopening a second pull request on docs: exit %d %s", result.code, result.stderr)
+	}
 	lyraJSON(test, srv, token, &pullResult{}, "pr", "close", "-R", "acme/stacks", "5")
-	if got := stack("6"); got != "\n" {
-		test.Errorf("stack view 6 after closing its base #5 = %q", got)
+	if got := stack("7"); got != "\n" {
+		test.Errorf("stack view 7 after closing its base #5 = %q", got)
 	}
 }

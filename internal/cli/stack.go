@@ -13,7 +13,8 @@ func (app *app) stackCommand() *cobra.Command {
 		Long: `View and merge stacked pull requests.
 
 A pull request whose base is another open pull request's head branch is stacked on it.
-Open one with lyra pr create --base <branch>. When a pull request in a stack merges, the
+Open one with lyra pr create --base <branch>. Stacks are linear: a pull request can have
+only one stacked on it, so build on the top of the stack. When a pull request in a stack merges, the
 ones based on it are retargeted to its base, and their branches are left as they are.`,
 	}
 	stack.AddCommand(app.repoScoped(app.stackViewCommand(), app.stackMergeCommand())...)

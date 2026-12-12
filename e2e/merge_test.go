@@ -280,27 +280,23 @@ func TestStackedMerge(test *testing.T) {
 	push("main")
 	lowerHead := branch("lower", "main")
 	upperHead := branch("upper", "lower")
-	branch("sibling", "lower")
 	open("lower", "main")
 	open("upper", "lower")
-	open("sibling", "lower")
 
 	var merged mergeView
 	lyraJSON(test, srv, token, &merged, "pr", "merge", "-R", "acme/stack", "1", "--squash", "-d")
 	if merged.State != "merged" || remoteSHA("refs/heads/lower") != "none" {
 		test.Fatalf("squash merge of the bottom = %+v", merged)
 	}
-	for _, number := range []string{"2", "3"} {
-		if pull := view(number); pull.State != "open" || pull.Base != "main" || pull.Conflicted || pull.Merge == nil {
-			test.Errorf("pr #%s after its base merged = %+v", number, pull)
-		}
+	if pull := view("2"); pull.State != "open" || pull.Base != "main" || pull.Conflicted || pull.Merge == nil {
+		test.Errorf("pr #2 after its base merged = %+v", pull)
 	}
 	if remoteSHA("refs/heads/upper") != upperHead {
 		test.Errorf("upper moved to %s, want %s", remoteSHA("refs/heads/upper"), upperHead)
 	}
 	retargeted := runLyra(test, srv, token, "event", "list", "--repo", "acme/stack", "--jq",
 		`[.[] | select(.action == "pr.retargeted") | "\(.data.number):\(.data.before)>\(.data.after)"] | sort | join(",")`).stdout
-	if retargeted != "2:lower>main,3:lower>main\n" {
+	if retargeted != "2:lower>main\n" {
 		test.Errorf("pr.retargeted events = %q", retargeted)
 	}
 
@@ -316,19 +312,17 @@ func TestStackedMerge(test *testing.T) {
 	}
 	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")
 	squashSHA := mustGit(test, src, "rev-parse", "FETCH_HEAD")
-	mustGit(test, src, "switch", "-q", "sibling")
-	mustGit(test, src, "merge", "-q", "--no-edit", "FETCH_HEAD")
-	push("sibling")
-	if pull := view("3"); pull.Merge.MergeBase != squashSHA || files("3") != "sibling.txt\n" {
-		test.Errorf("pr #3 after merging main: merge base %s, files %q", pull.Merge.MergeBase, files("3"))
-	}
 	mustGit(test, src, "switch", "-q", "--detach", squashSHA)
 	commitFile(test, src, "lower.txt", "changed\n", "Change lower on main")
 	push("HEAD:main")
-	for _, number := range []string{"2", "3"} {
-		if pull := view(number); pull.Conflicted || len(pull.Merge.Conflicts) != 0 {
-			test.Errorf("pr #%s after main changed lower.txt = %+v", number, pull.Merge)
-		}
+	if pull := view("2"); pull.Conflicted || len(pull.Merge.Conflicts) != 0 {
+		test.Errorf("pr #2 after main changed lower.txt = %+v", pull.Merge)
+	}
+	mustGit(test, src, "switch", "-q", "upper")
+	mustGit(test, src, "merge", "-q", "--no-edit", squashSHA)
+	push("upper")
+	if pull := view("2"); pull.Merge.MergeBase != squashSHA || len(pull.Merge.Conflicts) != 0 || files("2") != "upper.txt\n" {
+		test.Errorf("pr #2 after merging main: merge base %s, conflicts %v, files %q", pull.Merge.MergeBase, pull.Merge.Conflicts, files("2"))
 	}
 	lyraJSON(test, srv, token, &merged, "pr", "merge", "-R", "acme/stack", "2", "--squash")
 	mustGit(test, src, "-c", auth, "fetch", "-q", remote, "main")
@@ -344,13 +338,13 @@ func TestStackedMerge(test *testing.T) {
 	branch("above", "pushed")
 	open("pushed", "main")
 	open("above", "pushed")
-	if output := mustGit(test, src, "-c", auth, "push", remote, "pushed:main"); !strings.Contains(output, "lyra: retargeted pull request #5 to main") {
+	if output := mustGit(test, src, "-c", auth, "push", remote, "pushed:main"); !strings.Contains(output, "lyra: retargeted pull request #4 to main") {
 		test.Errorf("push that merges #4 printed:\n%s", output)
 	}
-	if pull := view("4"); pull.State != "merged" || pull.MergeSHA != pushedHead {
-		test.Fatalf("pr #4 after pushing its head to main = %+v", pull)
+	if pull := view("3"); pull.State != "merged" || pull.MergeSHA != pushedHead {
+		test.Fatalf("pr #3 after pushing its head to main = %+v", pull)
 	}
-	if pull := view("5"); pull.State != "open" || pull.Base != "main" {
-		test.Errorf("pr #5 after its base merged by push = %+v", pull)
+	if pull := view("4"); pull.State != "open" || pull.Base != "main" {
+		test.Errorf("pr #4 after its base merged by push = %+v", pull)
 	}
 }

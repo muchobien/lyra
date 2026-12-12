@@ -482,5 +482,5 @@ func (s *Server) checkReopen(ctx context.Context, repo string, number int64, sta
 	if _, err := s.git.ResolveCommit(ctx, s.repoDir(repo), "refs/heads/"+pull.Head); err != nil {
 		return false, conflict("branch " + pull.Head + " no longer exists; push it again to reopen this pull request")
 	}
-	return false, nil
+	return false, s.checkLinearStack(ctx, repo, number, pull.Base)
 }
