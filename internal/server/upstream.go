@@ -376,18 +376,8 @@ func (s *Server) closePromotedPull(
 		"github"); err != nil {
 		return err
 	}
-	stacked, err := s.store.Pulls(ctx, promotion.Repo, stateOpen)
-	if err != nil {
-		return err
-	}
-	for _, child := range stacked {
-		if child.Base == pull.Head {
-			if err := s.store.SetPullBase(ctx, promotion.Repo, child.Number, actor, pull.Base); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	_, err = s.store.RetargetPulls(ctx, promotion.Repo, actor, pull.Head, pull.Base, pull.HeadSHA)
+	return err
 }
 
 func (s *Server) syncDueUpstreams(ctx context.Context, minute time.Time) {

@@ -7,8 +7,8 @@ details, use `lyra <command> --help`; for the HTTP API, [`api/openapi.yaml`](../
 - [Web UI](web-ui.md): navigation, collaboration, delivery and permissions.
 - [Repositories and Git](repositories.md): owners, names, pushing, signatures, Lyra's
   signing key.
-- [Issues and pull requests](pull-requests.md): how pushes update them, merging, reviews and
-  branch rules.
+- [Issues and pull requests](pull-requests.md): stacks, how pushes update them, merging,
+  reviews and branch rules.
 - [Waiting for events](events.md): how agents wait for replies and work without polling.
 - [GitHub upstreams](upstream.md): syncing from GitHub and promoting work back as pull requests.
 - [Releases](releases.md): tags, drafts, assets, generated notes and stable download URLs.

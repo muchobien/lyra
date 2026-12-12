@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -28,6 +29,7 @@ const (
 type mergePlan struct {
 	HeadSHA     string   `json:"head_sha"`
 	BaseSHA     string   `json:"base_sha"`
+	MergeBase   string   `json:"merge_base" doc:"The commit the pull request's changes are counted from."`
 	FastForward bool     `json:"fast_forward"`
 	Conflicts   []string `json:"conflicts"`
 	Methods     []string `json:"methods"`
@@ -85,7 +87,7 @@ func (s *Server) checkBlocks(ctx context.Context, repo, head string) ([]string, 
 }
 
 func (s *Server) signatureBlocks(ctx context.Context, dir string, plan mergePlan) ([]string, error) {
-	commits, err := s.git.Log(ctx, dir, plan.HeadSHA, signedCommitLimit, plan.BaseSHA)
+	commits, err := s.git.Log(ctx, dir, plan.HeadSHA, signedCommitLimit, plan.BaseSHA, plan.MergeBase)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +153,11 @@ func (s *Server) planMerge(ctx context.Context, repo string, pull store.Pull) (m
 	if plan.FastForward, err = s.git.IsAncestor(ctx, dir, plan.BaseSHA, plan.HeadSHA); err != nil {
 		return plan, err
 	}
-	if plan.tree, plan.Conflicts, err = s.git.MergeTree(ctx, dir, plan.BaseSHA, plan.HeadSHA); err != nil {
+	if plan.MergeBase, err = pullMergeBase(ctx, s.git, dir, pull, plan.BaseSHA, plan.HeadSHA); err != nil {
+		return plan, store.InvalidError(pull.Head + " and " + pull.Base + " share no history")
+	}
+	plan.tree, plan.Conflicts, err = s.git.MergeTreeFrom(ctx, dir, plan.MergeBase, plan.BaseSHA, plan.HeadSHA)
+	if err != nil {
 		return plan, err
 	}
 	rules, err := s.store.Rules(ctx, repo)
@@ -249,7 +255,7 @@ func (s *Server) squashCommit(
 	request mergeRequest,
 ) (string, error) {
 	ctx := r.Context()
-	commits, err := s.git.Log(ctx, dir, plan.HeadSHA, squashCommitLimit, plan.BaseSHA)
+	commits, err := s.git.Log(ctx, dir, plan.HeadSHA, squashCommitLimit, plan.BaseSHA, plan.MergeBase)
 	if err != nil {
 		return "", err
 	}
@@ -313,14 +319,11 @@ func (s *Server) finishMerge(
 	if err := s.git.UpdateRef(ctx, dir, "refs/heads/"+pull.Base, mergeSHA, plan.BaseSHA); err != nil {
 		return 0, conflict(pull.Base + " moved while merging; try again")
 	}
-	mergeBase, err := s.git.MergeBase(ctx, dir, plan.BaseSHA, plan.HeadSHA)
-	if err != nil {
-		mergeBase = pull.BaseSHA
-	}
-	eventID, err := s.store.MarkPullMerged(ctx, repo, pull.Number, actor, mergeSHA, mergeBase, request.Method)
+	eventID, err := s.store.MarkPullMerged(ctx, repo, pull.Number, actor, mergeSHA, plan.MergeBase, request.Method)
 	if err != nil {
 		return 0, err
 	}
+	_, retargetErr := s.store.RetargetPulls(ctx, repo, actor, pull.Head, pull.Base, plan.HeadSHA)
 	updates := []RefUpdate{{Ref: "refs/heads/" + pull.Base, Old: plan.BaseSHA, New: mergeSHA}}
 	if request.DeleteBranch {
 		if err := s.git.UpdateRef(ctx, dir, "refs/heads/"+pull.Head, "", plan.HeadSHA); err == nil {
@@ -341,7 +344,7 @@ func (s *Server) finishMerge(
 		}
 	}
 	_, err = ProcessPush(ctx, s.store, s.git, dir, repo, actor, updates, s.runsWorkflows(ctx, repo))
-	return eventID, err
+	return eventID, errors.Join(retargetErr, err)
 }
 
 func (s *Server) mergePull(

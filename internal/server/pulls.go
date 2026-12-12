@@ -19,6 +19,7 @@ type pullView struct {
 	Reviews    []store.Review  `json:"reviews"`
 	Comments   []store.Comment `json:"comments"`
 	Checks     store.Checks    `json:"checks"`
+	Stack      []stackPull     `json:"stack" doc:"Open pull requests stacked with this one, bottom first."`
 }
 
 type createPullRequest struct {
@@ -71,9 +72,31 @@ func (s *Server) lookupPull(r *http.Request, path ItemPath) (store.Repo, store.P
 	return repo, pull, missing(err, "pull request not found")
 }
 
+func pullMergeBase(ctx context.Context, git repos.Git, dir string, pull store.Pull, base, head string) (string, error) {
+	mergeBase, err := git.MergeBase(ctx, dir, base, head)
+	if err != nil || pull.ForkSHA == "" {
+		return mergeBase, err
+	}
+	fork := pull.ForkSHA
+	forked, err := git.IsAncestor(ctx, dir, fork, head)
+	if err != nil {
+		return mergeBase, err
+	}
+	if !forked {
+		if fork, err = git.MergeBase(ctx, dir, fork, head); err != nil {
+			return mergeBase, nil
+		}
+	}
+	before, err := git.IsAncestor(ctx, dir, mergeBase, fork)
+	if err != nil || !before {
+		return mergeBase, err
+	}
+	return fork, nil
+}
+
 func (s *Server) pullRange(ctx context.Context, repo string, pull store.Pull) (string, string) {
 	if pull.State == stateOpen {
-		base, err := s.git.MergeBase(ctx, s.repoDir(repo), "refs/heads/"+pull.Base, pull.HeadSHA)
+		base, err := pullMergeBase(ctx, s.git, s.repoDir(repo), pull, "refs/heads/"+pull.Base, pull.HeadSHA)
 		if err == nil {
 			return base, pull.HeadSHA
 		}
@@ -201,6 +224,9 @@ func (s *Server) handleGetPull(r *http.Request, input *ItemPath) (*body[pullView
 		return nil, err
 	}
 	view.Merge, view.MergeError = s.mergeStatus(ctx, repo.Name, pull)
+	if view.Stack, err = s.pullStack(ctx, repo.Name, pull); err != nil {
+		return nil, err
+	}
 	return reply(view)
 }
 

@@ -1087,6 +1087,10 @@ components:
           items:
             $ref: "#/components/schemas/RenderedReview"
           type: array
+        stack:
+          items:
+            $ref: "#/components/schemas/StackPull"
+          type: array
       required:
         - item
         - pull
@@ -1096,6 +1100,7 @@ components:
         - merge
         - merge_error
         - checks
+        - stack
         - can_write
         - is_author
       type: object
@@ -1374,6 +1379,9 @@ components:
           type: boolean
         head_sha:
           type: string
+        merge_base:
+          description: The commit the pull request's changes are counted from.
+          type: string
         methods:
           items:
             type: string
@@ -1381,6 +1389,7 @@ components:
       required:
         - head_sha
         - base_sha
+        - merge_base
         - fast_forward
         - conflicts
         - methods
@@ -1788,6 +1797,9 @@ components:
         created_at:
           format: date-time
           type: string
+        fork_sha:
+          description: Head of the merged pull request it was stacked on.
+          type: string
         head:
           type: string
         head_sha:
@@ -1886,6 +1898,9 @@ components:
         created_at:
           format: date-time
           type: string
+        fork_sha:
+          description: Head of the merged pull request it was stacked on.
+          type: string
         head:
           type: string
         head_sha:
@@ -1916,6 +1931,11 @@ components:
           items:
             $ref: "#/components/schemas/Review"
           type: array
+        stack:
+          description: Open pull requests stacked with this one, bottom first.
+          items:
+            $ref: "#/components/schemas/StackPull"
+          type: array
         state:
           type: string
         title:
@@ -1927,6 +1947,7 @@ components:
         - reviews
         - comments
         - checks
+        - stack
         - base
         - head
         - head_sha
@@ -1983,6 +2004,9 @@ components:
         event_id:
           format: int64
           type: integer
+        fork_sha:
+          description: Head of the merged pull request it was stacked on.
+          type: string
         head:
           type: string
         head_sha:
@@ -2955,6 +2979,68 @@ components:
         - allowed_signers
         - fingerprint
         - public_key
+      type: object
+    StackMergeRequest:
+      additionalProperties: false
+      properties:
+        delete_branch:
+          description: Delete each merged head branch.
+          type: boolean
+        head_sha:
+          description: Refuse the merge unless the top head branch is at this commit.
+          type: string
+      type: object
+    StackMergeResult:
+      additionalProperties: false
+      properties:
+        event_id:
+          format: int64
+          type: integer
+        pulls:
+          description: The merged pull requests, bottom first.
+          items:
+            $ref: "#/components/schemas/Pull"
+          type: array
+      required:
+        - pulls
+        - event_id
+      type: object
+    StackPull:
+      additionalProperties: false
+      properties:
+        base:
+          type: string
+        blocked:
+          description: Why it can't be merged into its base now.
+          items:
+            type: string
+          type: array
+        checks:
+          description: State of the checks on the head commit.
+          type: string
+        conflicts:
+          description: Files that conflict with its base.
+          items:
+            type: string
+          type: array
+        head:
+          type: string
+        head_sha:
+          type: string
+        number:
+          format: int64
+          type: integer
+        title:
+          type: string
+      required:
+        - number
+        - title
+        - head
+        - base
+        - head_sha
+        - checks
+        - conflicts
+        - blocked
       type: object
     StatusView:
       additionalProperties: false
@@ -5581,6 +5667,90 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Review a pull request's current head commit
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/stack:
+    get:
+      description: "Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked."
+      operationId: getPullStack
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/StackPull"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the open pull requests stacked with a pull request
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/stack/merge:
+    post:
+      description: "Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409."
+      operationId: mergePullStack
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StackMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StackMergeResult"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Merge a pull request and the ones it is stacked on
       tags:
         - Pull requests
   /api/repos/{owner}/{repo}/pulls/{number}/view:

@@ -115,6 +115,9 @@ import type {
   SetRuleRequest,
   SetUpstreamRequest,
   SigningKeyView,
+  StackMergeRequest,
+  StackMergeResult,
+  StackPull,
   StatusView,
   StorageCheck,
   SyncUpstreamRequest,
@@ -6524,6 +6527,231 @@ export const useReviewPull = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getReviewPullMutationOptions(options), queryClient);
+    }
+
+export const getGetPullStackUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/stack`
+}
+
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export const getPullStack = async (owner: string,
+    repo: string,
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<StackPull[]> => {
+
+  return orvalFetch<StackPull[]>(getGetPullStackUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPullStackQueryKey = (owner: string,
+    repo: string,
+    number: number,) => {
+    return [
+    `/api/repos/${owner}/${repo}/pulls/${number}/stack`
+    ] as const;
+    }
+
+
+export const getGetPullStackQueryOptions = <TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPullStackQueryKey(owner,repo,number);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPullStack>>> = ({ signal }) => getPullStack(owner,repo,number, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPullStackQueryResult = NonNullable<Awaited<ReturnType<typeof getPullStack>>>
+export type GetPullStackQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPullStack>>,
+          TError,
+          Awaited<ReturnType<typeof getPullStack>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPullStack>>,
+          TError,
+          Awaited<ReturnType<typeof getPullStack>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. A stack is the open pull requests linked by basing one on another's head branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.
+ * @summary List the open pull requests stacked with a pull request
+ */
+export function useGetPullStack<TData = Awaited<ReturnType<typeof getPullStack>>, TError = ErrorType<ErrorBody>>(
+ owner: string,
+    repo: string,
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPullStack>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPullStackQueryOptions(owner,repo,number,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMergePullStackUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/stack/merge`
+}
+
+/**
+ * Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+ * @summary Merge a pull request and the ones it is stacked on
+ */
+export const mergePullStack = async (owner: string,
+    repo: string,
+    number: number,
+    stackMergeRequest: StackMergeRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<StackMergeResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<StackMergeResult>(getMergePullStackUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stackMergeRequest)
+  }
+);}
+
+
+
+
+
+export const getMergePullStackMutationKey = () => ['mergePullStack'] as const;
+
+export const getMergePullStackMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext> => {
+
+const mutationKey = getMergePullStackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergePullStack>>, MergePullStackMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  mergePullStack(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergePullStackMutationResult = NonNullable<Awaited<ReturnType<typeof mergePullStack>>>
+    export type MergePullStackMutationBody = StackMergeRequest
+    export type MergePullStackMutationError = ErrorType<ErrorBody>
+    export type MergePullStackMutationVariables = {owner: string;repo: string;number: number;data: StackMergeRequest}
+
+    /**
+ * Scope: write. Squashes each pull request from the bottom of the stack up to this one into the bottom one's base, in order, and moves that branch once. Every pull request must pass the base's branch rules; any conflict or block merges none and returns 409.
+ * @summary Merge a pull request and the ones it is stacked on
+ */
+export const useMergePullStack = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergePullStack>>, TError,MergePullStackMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergePullStack>>,
+        TError,
+        MergePullStackMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMergePullStackMutationOptions(options), queryClient);
     }
 
 export const getGetPullWorkspaceUrl = (owner: string,

@@ -19,6 +19,7 @@ export type {
   RenderedComment as DiscussionComment,
   RenderedReview as Review,
   MergePlan,
+  StackPull,
   Check,
   Checks,
   ItemWorkspace,

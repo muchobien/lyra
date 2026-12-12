@@ -158,6 +158,13 @@ export function ItemList({ kind }: ItemListProps) {
             const StateIcon =
               stateIcons[kind][item.state as keyof (typeof stateIcons)["issues"]] ||
               stateIcons[kind].open;
+            const stackedOn =
+              "base" in item && item.state === "open"
+                ? listedItems.find(
+                    (other) =>
+                      "head" in other && other.state === "open" && other.head === item.base,
+                  )
+                : undefined;
             return (
               <article className="lyra-workspace-row lyra-item-list-item" key={item.number}>
                 <span
@@ -199,6 +206,20 @@ export function ItemList({ kind }: ItemListProps) {
                       <>
                         {" "}
                         · <code>{item.head}</code> → <code>{item.base}</code>
+                      </>
+                    )}
+                    {stackedOn && (
+                      <>
+                        {" "}
+                        · stacked on{" "}
+                        <Link
+                          className="lyra-item-list-stackedOn"
+                          to={itemDetailPaths[kind]}
+                          params={{ owner, repo, number: stackedOn.number }}
+                          search={{}}
+                        >
+                          #{stackedOn.number}
+                        </Link>
                       </>
                     )}
                   </p>

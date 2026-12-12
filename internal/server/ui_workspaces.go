@@ -36,6 +36,7 @@ type itemWorkspace struct {
 	Merge      *mergePlan        `json:"merge"`
 	MergeError string            `json:"merge_error"`
 	Checks     *store.Checks     `json:"checks"`
+	Stack      []stackPull       `json:"stack"`
 	CanWrite   bool              `json:"can_write"`
 	IsAuthor   bool              `json:"is_author"`
 }
@@ -113,7 +114,7 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 		reviews := []store.Review{}
 		workspace := itemWorkspace{
 			Item: item, HTML: string(renderMarkdown(item.Body)),
-			Comments: []renderedComment{}, Reviews: []renderedReview{},
+			Comments: []renderedComment{}, Reviews: []renderedReview{}, Stack: []stackPull{},
 			CanWrite: identityFrom(r).can(scopeWrite, repo.Name),
 		}
 		if kind == kindPull {
@@ -129,6 +130,9 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 				return nil, err
 			}
 			workspace.Checks = &checks
+			if workspace.Stack, err = s.pullStack(r.Context(), repo.Name, pull); err != nil {
+				return nil, err
+			}
 			if reviews, err = s.store.Reviews(r.Context(), item); err != nil {
 				return nil, err
 			}

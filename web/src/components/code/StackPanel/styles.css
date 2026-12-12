@@ -1,0 +1,18 @@
+.lyra-stack-panel-list {
+  margin: 0;
+  padding: 0.5rem 1.25rem 1rem;
+  list-style: none;
+}
+
+.lyra-stack-panel-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  padding-block: 0.25rem;
+  padding-inline-start: calc(var(--depth, 0) * 1.25rem);
+}
+
+.lyra-stack-panel-entry[aria-current="true"] .lyra-workspace-link {
+  font-weight: 600;
+}

@@ -18,6 +18,7 @@ type Pull struct {
 	MergeSHA   string     `json:"merge_sha,omitempty"`
 	MergedAt   *time.Time `json:"merged_at"`
 	Conflicted bool       `json:"conflicted" doc:"Head and base conflicted after the last push to either."`
+	ForkSHA    string     `json:"fork_sha,omitempty" doc:"Head of the merged pull request it was stacked on."`
 }
 
 type pullOpenedEvent struct {
@@ -60,6 +61,7 @@ func loadPull(ctx context.Context, q *queries.Queries, item queries.Item, pull q
 		BaseSHA:    pull.BaseSha,
 		MergeSHA:   pull.MergeSha,
 		Conflicted: pull.Conflicted,
+		ForkSHA:    pull.ForkSha,
 	}
 	if pull.MergedAt.Valid {
 		result.MergedAt = &pull.MergedAt.Time
@@ -220,30 +222,56 @@ func (s *Store) SetPullConflicts(
 }
 
 type pullRetargetedEvent struct {
-	After  string `json:"after"`
-	Before string `json:"before"`
-	Number int64  `json:"number"`
+	After   string `json:"after"`
+	Before  string `json:"before"`
+	ForkSHA string `json:"fork_sha,omitempty"`
+	Number  int64  `json:"number"`
 }
 
-func (s *Store) SetPullBase(ctx context.Context, repo string, number int64, actor Actor, base string) error {
+func (s *Store) SetPullBase(ctx context.Context, repo string, number int64, actor Actor, base, forkSHA string) error {
 	return s.inTx(ctx, func(q *queries.Queries) error {
 		row, err := getPull(ctx, q, repo, number)
 		if err != nil {
 			return err
 		}
-		if err := q.SetPullBase(ctx, queries.SetPullBaseParams{Base: base, ItemID: row.Item.ID}); err != nil {
+		update := queries.SetPullBaseParams{Base: base, ForkSha: forkSHA, ItemID: row.Item.ID}
+		if err := q.SetPullBase(ctx, update); err != nil {
 			return err
 		}
 		if err := q.TouchItem(ctx, queries.TouchItemParams{UpdatedAt: now(), ID: row.Item.ID}); err != nil {
 			return err
 		}
 		_, err = addEvent(ctx, q, "pr.retargeted", repo, number, actor, pullRetargetedEvent{
-			After:  base,
-			Before: row.Pull.Base,
-			Number: number,
+			After:   base,
+			Before:  row.Pull.Base,
+			ForkSHA: forkSHA,
+			Number:  number,
 		})
 		return err
 	})
+}
+
+func (s *Store) RetargetPulls(
+	ctx context.Context,
+	repo string,
+	actor Actor,
+	from, to, forkSHA string,
+) ([]int64, error) {
+	retargeted := []int64{}
+	open, err := s.Pulls(ctx, repo, "open")
+	if err != nil {
+		return retargeted, err
+	}
+	for _, pull := range open {
+		if pull.Base != from {
+			continue
+		}
+		if err := s.SetPullBase(ctx, repo, pull.Number, actor, to, forkSHA); err != nil {
+			return retargeted, err
+		}
+		retargeted = append(retargeted, pull.Number)
+	}
+	return retargeted, nil
 }
 
 func (s *Store) MarkPullMerged(

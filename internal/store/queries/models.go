@@ -208,6 +208,7 @@ type Pull struct {
 	MergeSha   string       `json:"merge_sha"`
 	MergedAt   sql.NullTime `json:"merged_at"`
 	Conflicted bool         `json:"conflicted"`
+	ForkSha    string       `json:"fork_sha"`
 }
 
 type Release struct {

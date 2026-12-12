@@ -49,3 +49,7 @@
   color: var(--muted);
   font-size: var(--text-xs);
 }
+
+.lyra-item-list-stackedOn {
+  color: var(--accent);
+}

@@ -14,6 +14,29 @@ it with its head branch, and is refused if that branch was deleted.
 `lyra pr diff` prints the unified diff against the merge base, and `--files` lists the
 changed files as JSON.
 
+## Stacks
+
+A pull request whose base is another open pull request's head branch is stacked on it, so
+an agent can build on work that hasn't merged yet with `lyra pr create --base <branch>`.
+A stack is every open pull request linked that way: the bottom one is based on a branch no
+open pull request proposes (the trunk), and a pull request can have several stacked on it.
+
+`lyra stack view` and `stack` in `lyra pr view` list the stack bottom first, each pull
+request after the one it's based on, with its checks, conflicts and the reasons it can't be
+merged into its base now.
+
+`lyra stack merge <number>` merges that pull request and every one below it into the
+bottom one's base, bottom first:
+
+- Each one becomes its own squash commit, as with `lyra pr merge --squash`, counted from
+  the head of the one below it, and the base branch moves once, to the last commit.
+- Every pull request must pass the base branch's rules, and any conflict or block merges
+  none (HTTP 409). Only squash merges are possible.
+- Pull requests stacked above the merged ones are retargeted to the base.
+
+Stacks exist only in Lyra. Each pull request in one is
+[promoted](upstream.md#stacked-pull-requests) on its own.
+
 ## How pushes update them
 
 - A push to an open pull request's head branch updates it (`pr.synchronized`).
@@ -26,6 +49,12 @@ changed files as JSON.
 - Commits pushed to the default branch close the issues they reference with `close`,
   `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` or `resolved` followed
   by `#<number>`. So does merging a pull request whose title or body references them.
+- When a pull request is merged, open pull requests based on its head branch are retargeted to
+  its base (`pr.retargeted`), and the push prints them. Their branches aren't changed: each
+  records the merged head as `fork_sha`, and its diff, commits, conflict check and squash
+  merge count from the last commit it shares with that head, until the branch is rebased
+  onto or merges its new base.
+  `merge.merge_base` in `lyra pr view` is the commit they count from.
 
 ## Merging
 
@@ -42,8 +71,9 @@ changed files as JSON.
 - **Safety:** the base branch is updated only if it hasn't moved since Lyra read it.
   `--match-head-commit SHA` refuses the merge if the head branch is no longer at the commit
   you reviewed. Conflicts and moved branches return HTTP 409.
-- **Afterwards:** a merge records the same events as a push, and closes issues referenced
-  in the pull request or the squash message.
+- **Afterwards:** a merge records the same events as a push, retargets open pull requests
+  based on the head branch to the base before `--delete-branch` deletes it, and closes issues
+  referenced in the pull request or the squash message.
 
 `lyra pr view` includes `merge`, with the current head and base commits, `fast_forward`, the
 `conflicts`, the `methods` the branch rules allow, and the reasons the merge is `blocked`.

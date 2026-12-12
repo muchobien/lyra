@@ -301,6 +301,12 @@ func (s *Server) registerPulls(api huma.API) {
 		OperationID: "listPullFiles", Method: http.MethodGet, Path: pulls + "/{number}/files", Tags: tags,
 		Summary: "List changed files", Description: "Scope: read.",
 	}, s.handlePullFiles)
+	register(api, huma.Operation{
+		OperationID: "getPullStack", Method: http.MethodGet, Path: pulls + "/{number}/stack", Tags: tags,
+		Summary: "List the open pull requests stacked with a pull request",
+		Description: "Scope: read. A stack is the open pull requests linked by basing one on another's head " +
+			"branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.",
+	}, s.handleGetPullStack)
 }
 
 func (s *Server) registerReviews(api huma.API) {
@@ -311,6 +317,13 @@ func (s *Server) registerReviews(api huma.API) {
 		Description: "Scope: write. Returns 409 on conflicts, when a branch moved, or when head_sha doesn't " +
 			"match the head branch.",
 	}, s.handleMergePull)
+	register(api, huma.Operation{
+		OperationID: "mergePullStack", Method: http.MethodPost, Path: pulls + "/{number}/stack/merge",
+		Tags: []string{"Pull requests"}, Summary: "Merge a pull request and the ones it is stacked on",
+		Description: "Scope: write. Squashes each pull request from the bottom of the stack up to this one " +
+			"into the bottom one's base, in order, and moves that branch once. Every pull request must " +
+			"pass the base's branch rules; any conflict or block merges none and returns 409.",
+	}, s.handleMergePullStack)
 	register(api, huma.Operation{
 		OperationID: "reviewPull", Method: http.MethodPost, Path: pulls + "/{number}/reviews",
 		Tags: []string{"Pull requests"}, DefaultStatus: http.StatusCreated,

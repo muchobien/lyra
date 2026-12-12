@@ -429,7 +429,7 @@ func (s *Server) syncReopened(ctx context.Context, pull *store.Pull, actor store
 	if err != nil || tip == pull.HeadSHA {
 		return nil
 	}
-	base, err := s.git.MergeBase(ctx, dir, "refs/heads/"+pull.Base, tip)
+	base, err := pullMergeBase(ctx, s.git, dir, *pull, "refs/heads/"+pull.Base, tip)
 	if err != nil {
 		base = pull.BaseSHA
 	}

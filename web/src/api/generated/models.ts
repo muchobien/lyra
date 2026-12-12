@@ -493,6 +493,8 @@ export interface MergePlan {
   conflicts: string[];
   fast_forward: boolean;
   head_sha: string;
+  /** The commit the pull request's changes are counted from. */
+  merge_base: string;
   methods: string[];
 }
 
@@ -508,6 +510,8 @@ export interface Pull {
   /** Head and base conflicted after the last push to either. */
   conflicted: boolean;
   created_at: string;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;
@@ -533,6 +537,20 @@ export interface RenderedReview {
   state: string;
 }
 
+export interface StackPull {
+  base: string;
+  /** Why it can't be merged into its base now. */
+  blocked: string[];
+  /** State of the checks on the head commit. */
+  checks: string;
+  /** Files that conflict with its base. */
+  conflicts: string[];
+  head: string;
+  head_sha: string;
+  number: number;
+  title: string;
+}
+
 export interface ItemWorkspace {
   can_write: boolean;
   checks: Checks | null;
@@ -544,6 +562,7 @@ export interface ItemWorkspace {
   merge_error: string;
   pull: Pull | null;
   reviews: RenderedReview[];
+  stack: StackPull[];
 }
 
 export interface Label {
@@ -718,6 +737,8 @@ export interface PullWrite {
   conflicted: boolean;
   created_at: string;
   event_id?: number;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;
@@ -756,6 +777,8 @@ export interface PullView {
   /** Head and base conflicted after the last push to either. */
   conflicted: boolean;
   created_at: string;
+  /** Head of the merged pull request it was stacked on. */
+  fork_sha?: string;
   head: string;
   head_sha: string;
   kind: string;
@@ -768,6 +791,8 @@ export interface PullView {
   number: number;
   repo: string;
   reviews: Review[];
+  /** Open pull requests stacked with this one, bottom first. */
+  stack: StackPull[];
   state: string;
   title: string;
   updated_at: string;
@@ -832,6 +857,19 @@ export interface ReviewWrite {
   event_id: number;
   id: number;
   state: string;
+}
+
+export interface StackMergeRequest {
+  /** Delete each merged head branch. */
+  delete_branch?: boolean;
+  /** Refuse the merge unless the top head branch is at this commit. */
+  head_sha?: string;
+}
+
+export interface StackMergeResult {
+  event_id: number;
+  /** The merged pull requests, bottom first. */
+  pulls: Pull[];
 }
 
 export interface Asset {
