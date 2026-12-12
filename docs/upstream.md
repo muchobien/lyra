@@ -24,7 +24,8 @@ lyra upstream sync -R acme/api
   returned. Unlike Actions secrets, jobs never receive it.
   To have promoted commits show as yours and verified (see below), also grant the account
   permission **SSH signing keys: read and write** (the `admin:ssh_signing_key` scope on a
-  classic token).
+  classic token). Promoting commits that change `.github/workflows` also needs
+  **Workflows: read and write** (the `workflow` scope); GitHub refuses the push without it.
 - **Host:** upstreams must live on `--github-url` (default `https://github.com`). Lyra talks
   to it only over that URL's scheme.
 - **Scope:** setting, changing and removing the upstream needs `admin`. Syncing needs
@@ -90,7 +91,8 @@ lyra promote -R acme/api --branch agent/fix --base main --mode squash --title "F
 4. The open GitHub pull request from that branch is found, and its title, description and
    base updated, or one is created, as a draft unless `--ready`. `--label`, `--assignee`
    (`@me` is the token's user) and `--reviewer` add to it; a failed promotion keeps them for
-   `lyra promotion retry`.
+   `lyra promotion retry`. Images and videos attached in Lyra and linked from the description
+   are uploaded to GitHub, once each, and the GitHub description links those copies.
 
 Without `--expect <sha>`, `lyra promote` runs a dry run first and promotes the commit it
 reports. The API requires `expect`, so a branch that moved after review is refused.

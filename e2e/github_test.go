@@ -23,6 +23,7 @@ type fakeGitHub struct {
 	mutex         sync.Mutex
 	pulls         map[string][]*fakePull
 	keys          map[int64]string
+	uploads       []string
 	nextKey       int64
 	keysForbidden bool
 }
@@ -79,6 +80,26 @@ func startGitHub(test *testing.T) *fakeGitHub {
 	mux.HandleFunc("POST /api/repos/{owner}/{repo}/issues/{number}/labels", hub.handlePullDetails)
 	mux.HandleFunc("POST /api/repos/{owner}/{repo}/issues/{number}/assignees", hub.handlePullDetails)
 	mux.HandleFunc("POST /api/repos/{owner}/{repo}/pulls/{number}/requested_reviewers", hub.handlePullDetails)
+	mux.HandleFunc("GET /api/repos/{owner}/{repo}", func(w http.ResponseWriter, r *http.Request) {
+		if hub.authorized(w, r) {
+			writeJSON(w, http.StatusOK, map[string]any{"id": 7})
+		}
+	})
+	mux.HandleFunc("POST /api/uploads/user-attachments/assets", func(w http.ResponseWriter, r *http.Request) {
+		if !hub.authorized(w, r) {
+			return
+		}
+		if r.URL.Query().Get("repository_id") != "7" || r.Header.Get("Content-Type") != "application/octet-stream" {
+			http.Error(w, `{"message":"Invalid request"}`, http.StatusUnprocessableEntity)
+			return
+		}
+		hub.mutex.Lock()
+		defer hub.mutex.Unlock()
+		hub.uploads = append(hub.uploads, r.URL.Query().Get("name"))
+		writeJSON(w, http.StatusCreated, map[string]any{
+			"url": hub.url + "/user-attachments/assets/" + strconv.Itoa(len(hub.uploads)),
+		})
+	})
 	mux.HandleFunc("GET /api/user", func(w http.ResponseWriter, r *http.Request) {
 		if hub.authorized(w, r) {
 			writeJSON(w, http.StatusOK, map[string]any{"id": 42, "login": githubLogin, "name": githubName})

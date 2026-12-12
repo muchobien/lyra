@@ -35,6 +35,7 @@ type Attachment struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
+	GithubUrl   string    `json:"github_url"`
 }
 
 type BranchRule struct {

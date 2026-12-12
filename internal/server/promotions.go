@@ -429,7 +429,13 @@ func (s *Server) publishPromotion(
 	if promotion, _, err = s.store.UpdatePromotion(ctx, actor, promotion, "promotion.pushed"); err != nil {
 		return promotion, 0, err
 	}
-	number, link, err := s.openGitHubPull(ctx, token, upstream, promotion)
+	published := promotion
+	published.Body, err = s.githubBody(ctx, token, upstream, promotion.Body)
+	var number int64
+	var link string
+	if err == nil {
+		number, link, err = s.openGitHubPull(ctx, token, upstream, published)
+	}
 	if err == nil {
 		err = s.addGitHubPullDetails(ctx, token, upstream, number, promotion)
 	}

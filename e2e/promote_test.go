@@ -1,9 +1,12 @@
 package e2e
 
 import (
+	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,6 +24,7 @@ type promotion struct {
 	GitHubPull int64  `json:"github_pull"`
 	GitHubURL  string `json:"github_url"`
 	Draft      bool   `json:"draft"`
+	Body       string `json:"body"`
 	Commits    []struct {
 		SHA      string `json:"sha"`
 		Subject  string `json:"subject"`
@@ -141,12 +145,23 @@ func TestPromote(test *testing.T) {
 		test.Errorf("stacked promote over a moved base: %+v", result)
 	}
 	var again promotion
-	lyraJSON(test, srv, token, &again, "promote", "-R", "acme/api", "1", "--title", "Feature A, revised", "--body", "Adds a3.")
+	status, uploaded := call(test, http.MethodPost, srv.url+"/api/repos/acme/api/attachments?name=a3.png",
+		map[string]string{"Authorization": "Bearer " + token, "Content-Type": "image/png"}, "a3 screenshot")
+	var shot struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(uploaded, &shot); status != http.StatusCreated || err != nil {
+		test.Fatalf("upload attachment: %d %s", status, uploaded)
+	}
+	body := "Adds a3.\n\n![a3](" + shot.URL + ")"
+	lyraJSON(test, srv, token, &again, "promote", "-R", "acme/api", "1", "--title", "Feature A, revised", "--body", body)
 	if again.Status != "opened" || again.GitHubPull != 1 || again.BaseSHA != m2 || len(again.Commits) != 3 {
 		test.Errorf("promote 1 again = %+v", again)
 	}
-	if pull := hub.pull("acme/api", "1"); pull.Title != "Feature A, revised" || pull.Body != "Adds a3." || len(pull.Labels) != 1 {
-		test.Errorf("GitHub pull 1 after promoting again = %+v", pull)
+	want := "Adds a3.\n\n![a3](" + hub.url + "/user-attachments/assets/1)"
+	if pull := hub.pull("acme/api", "1"); pull.Title != "Feature A, revised" || pull.Body != want || len(pull.Labels) != 1 ||
+		!slices.Equal(hub.uploads, []string{"a3.png"}) || again.Body != body {
+		test.Errorf("GitHub pull 1 after promoting again = %+v, uploads %v, promotion body %q", pull, hub.uploads, again.Body)
 	}
 	var restacked promotion
 	lyraJSON(test, srv, token, &restacked, "promote", "-R", "acme/api", "2")
@@ -169,7 +184,7 @@ func TestPromote(test *testing.T) {
 	}
 	mustGit(test, team, "push", "-q", github, ":refs/heads/lyra/agent/c")
 	var retried promotion
-	lyraJSON(test, srv, token, &retried, "promotion", "retry", "-R", "acme/api", "5")
+	lyraJSON(test, srv, token, &retried, "promotion", "retry", "-R", "acme/api", strconv.FormatInt(blocked.ID, 10))
 	if retried.Status != "opened" || retried.GitHubPull != 3 {
 		test.Errorf("retry = %+v", retried)
 	}
@@ -179,7 +194,7 @@ func TestPromote(test *testing.T) {
 	if got := mustGit(test, "", "--git-dir", github, "log", "-1", "--format=%s%n%an%n%(trailers:key=Co-authored-by,valueonly)", "lyra/agent/c"); got != "Feature C\n"+githubName {
 		test.Errorf("squash commit = %q", got)
 	}
-	if result := runLyra(test, srv, token, "promotion", "retry", "-R", "acme/api", "5"); result.code != 1 || !strings.Contains(result.stderr, "only failed promotions") {
+	if result := runLyra(test, srv, token, "promotion", "retry", "-R", "acme/api", strconv.FormatInt(blocked.ID, 10)); result.code != 1 || !strings.Contains(result.stderr, "only failed promotions") {
 		test.Errorf("retry an opened promotion: %+v", result)
 	}
 	if result := runLyra(test, srv, token, "promote", "-R", "acme/api", "--branch", "main"); result.code != 1 || !strings.Contains(result.stderr, "main is synced from GitHub") {
