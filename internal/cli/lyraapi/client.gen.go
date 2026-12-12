@@ -680,17 +680,23 @@ type ItemView struct {
 
 // ItemWorkspace defines model for ItemWorkspace.
 type ItemWorkspace struct {
-	CanWrite   bool              `json:"can_write"`
-	Checks     Checks            `json:"checks"`
-	Comments   []RenderedComment `json:"comments"`
-	Html       string            `json:"html"`
-	IsAuthor   bool              `json:"is_author"`
-	Item       Item              `json:"item"`
-	Merge      MergePlan         `json:"merge"`
-	MergeError string            `json:"merge_error"`
-	Pull       Pull              `json:"pull"`
-	Reviews    []RenderedReview  `json:"reviews"`
-	Stack      []StackPull       `json:"stack"`
+	CanWrite bool              `json:"can_write"`
+	Checks   Checks            `json:"checks"`
+	Comments []RenderedComment `json:"comments"`
+
+	// Commits Commits the pull request adds, up to 250.
+	Commits int64 `json:"commits"`
+
+	// Files Files the pull request changes.
+	Files      int64            `json:"files"`
+	Html       string           `json:"html"`
+	IsAuthor   bool             `json:"is_author"`
+	Item       Item             `json:"item"`
+	Merge      MergePlan        `json:"merge"`
+	MergeError string           `json:"merge_error"`
+	Pull       Pull             `json:"pull"`
+	Reviews    []RenderedReview `json:"reviews"`
+	Stack      []StackPull      `json:"stack"`
 }
 
 // ItemWrite defines model for ItemWrite.
@@ -1229,7 +1235,13 @@ type RepoView struct {
 	DefaultBranch string    `json:"default_branch"`
 	Description   string    `json:"description"`
 	Name          string    `json:"name"`
-	Workflows     bool      `json:"workflows"`
+
+	// OpenIssues Open issues.
+	OpenIssues int64 `json:"open_issues"`
+
+	// OpenPulls Open pull requests.
+	OpenPulls int64 `json:"open_pulls"`
+	Workflows bool  `json:"workflows"`
 }
 
 // Review defines model for Review.

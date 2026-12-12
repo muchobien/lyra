@@ -306,6 +306,19 @@ func (s *Store) Repo(ctx context.Context, name string) (Repo, error) {
 	return repo, notFound(err)
 }
 
+func (s *Store) OpenItems(ctx context.Context, repo string) (issues, pulls int64, err error) {
+	rows, err := s.queries.CountOpenItems(ctx, repo)
+	for _, row := range rows {
+		switch row.Kind {
+		case "issue":
+			issues = row.Count
+		case "pr":
+			pulls = row.Count
+		}
+	}
+	return issues, pulls, err
+}
+
 func (s *Store) Repos(ctx context.Context) ([]Repo, error) {
 	repos, err := s.queries.ListRepos(ctx)
 	if repos == nil {

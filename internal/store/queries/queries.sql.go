@@ -88,6 +88,38 @@ func (q *Queries) CountJobsByStatus(ctx context.Context) ([]CountJobsByStatusRow
 	return items, nil
 }
 
+const countOpenItems = `-- name: CountOpenItems :many
+SELECT kind, COUNT(*) AS count FROM items WHERE repo = ? AND state = 'open' GROUP BY kind
+`
+
+type CountOpenItemsRow struct {
+	Kind  string `json:"kind"`
+	Count int64  `json:"count"`
+}
+
+func (q *Queries) CountOpenItems(ctx context.Context, repo string) ([]CountOpenItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countOpenItems, repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountOpenItemsRow
+	for rows.Next() {
+		var i CountOpenItemsRow
+		if err := rows.Scan(&i.Kind, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countRepos = `-- name: CountRepos :one
 SELECT COUNT(*) FROM repos
 `
