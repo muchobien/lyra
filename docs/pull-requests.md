@@ -19,7 +19,9 @@ changed files as JSON.
 A pull request whose base is another open pull request's head branch is stacked on it, so
 an agent can build on work that hasn't merged yet with `lyra pr create --base <branch>`.
 A stack is every open pull request linked that way: the bottom one is based on a branch no
-open pull request proposes (the trunk), and a pull request can have several stacked on it.
+open pull request proposes (the trunk), and each one has at most one stacked on it. Creating
+or reopening a second pull request on a branch that already has one is refused (HTTP 409)
+with the head branch at the top of the stack, which is the one to build on instead.
 
 `lyra stack view` and `stack` in `lyra pr view` list the stack bottom first, each pull
 request after the one it's based on, with its checks, conflicts and the reasons it can't be

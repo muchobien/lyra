@@ -9,6 +9,7 @@ import {
   GitBranchIcon,
   GitCommitIcon,
   PencilIcon,
+  StackIcon,
 } from "@primer/octicons-react";
 import { type DiscussionComment, type Review } from "@/api";
 import { ErrorNotice } from "@/components/controls/ErrorNotice";
@@ -130,6 +131,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
       id: `review-${entry.id}`,
     })),
   ].toSorted((first, second) => Date.parse(first.at) - Date.parse(second.at));
+  const stackPosition = workspace.data.stack.findIndex((entry) => entry.number === number);
   const reviewers = new Map<string, Review>();
   for (const review of workspace.data.reviews) {
     if (review.state !== "commented") {
@@ -172,6 +174,15 @@ export function ItemDetail({ kind, number }: DetailProps) {
     detailContent = (
       <div className="lyra-workspace-columns">
         <div>
+          {pull && (
+            <StackPanel
+              owner={owner}
+              repo={repo}
+              number={number}
+              stack={workspace.data.stack}
+              canWrite={canWrite}
+            />
+          )}
           {pull && item.state === "open" && (
             <section className="lyra-workspace-panel" aria-label="Merge status">
               <div className="lyra-workspace-panelHeading">
@@ -223,15 +234,6 @@ export function ItemDetail({ kind, number }: DetailProps) {
                 </p>
               </details>
             </section>
-          )}
-          {pull && (
-            <StackPanel
-              owner={owner}
-              repo={repo}
-              number={number}
-              stack={workspace.data.stack}
-              canWrite={canWrite}
-            />
           )}
           {pull && item.state === "open" && (
             <PromotePanel owner={owner} repo={repo} number={number} />
@@ -396,6 +398,15 @@ export function ItemDetail({ kind, number }: DetailProps) {
             <p className="lyra-workspace-meta">
               <GitBranchIcon size={16} /> <code>{pull.head}</code> into <code>{pull.base}</code> ·{" "}
               <code>{pull.head_sha.slice(0, 7)}</code>
+              {stackPosition >= 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a className="lyra-workspace-link" href="#stack">
+                    <StackIcon size={16} /> Stack {stackPosition + 1}/{workspace.data.stack.length}
+                  </a>
+                </>
+              )}
               {pull.merge_sha && (
                 <>
                   {" "}

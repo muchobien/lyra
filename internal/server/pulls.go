@@ -171,6 +171,9 @@ func (s *Server) handleCreatePull(r *http.Request, input *createPullInput) (*bod
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkLinearStack(ctx, repo.Name, 0, branches.base); err != nil {
+		return nil, err
+	}
 	id := identityFrom(r)
 	pull, eventID, err := s.store.CreatePull(
 		ctx,
