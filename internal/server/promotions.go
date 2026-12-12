@@ -319,11 +319,7 @@ func (s *Server) squashPromotion(
 	if promotion.Body != "" {
 		text += "\n" + strings.TrimSpace(promotion.Body) + "\n"
 	}
-	credits := []repos.Person{}
-	for _, commit := range log {
-		credits = append(credits, commit.Author)
-	}
-	promotion.CommitSHA, err = s.promotionCommit(ctx, dir, source, tree, log[0].Author, credits,
+	promotion.CommitSHA, err = s.promotionCommit(ctx, dir, source, tree, log[0].Author,
 		log[len(log)-1].Committer.Date, text)
 	return err
 }
@@ -362,8 +358,7 @@ func (s *Server) rebasePromotion(
 		}
 		step := source
 		step.onto = onto
-		if onto, err = s.promotionCommit(ctx, dir, step, tree, commit.Author,
-			[]repos.Person{commit.Author}, commit.Committer.Date, text); err != nil {
+		if onto, err = s.promotionCommit(ctx, dir, step, tree, commit.Author, commit.Committer.Date, text); err != nil {
 			return err
 		}
 		commits[index].Promoted = onto
@@ -381,7 +376,6 @@ func (s *Server) promotionCommit(
 	source promotionSource,
 	tree string,
 	author repos.Person,
-	credits []repos.Person,
 	date, text string,
 ) (string, error) {
 	authored, err := time.Parse(time.RFC3339, author.Date)
@@ -397,7 +391,6 @@ func (s *Server) promotionCommit(
 	if source.as.Login != "" {
 		authorLine = gitIdentity(source.as.Name, source.as.Email, authored)
 		committer = gitIdentity(source.as.Name, source.as.Email, committed)
-		text = coauthorTrailers(text, source.as, credits)
 	}
 	headers := "tree " + tree + "\nparent " + source.onto + "\nauthor " + authorLine + "\ncommitter " + committer + "\n"
 	return s.writeCommitSignedBy(ctx, dir, source.signer, headers, text)

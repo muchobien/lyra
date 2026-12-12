@@ -9,13 +9,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/store"
 )
 
@@ -125,18 +123,4 @@ func (s *Server) promotionSigner(upstream store.Upstream) (ssh.Signer, store.Sig
 		return nil, store.Signer{}, fmt.Errorf("promotion signing key for %s: %w", upstream.Repo, err)
 	}
 	return signer, upstream.Signer, nil
-}
-
-func coauthorTrailers(text string, user store.Signer, credits []repos.Person) string {
-	trailers := []string{}
-	for _, person := range credits {
-		trailer := "Co-authored-by: " + person.Name + " <" + person.Email + ">"
-		if person.Email != user.Email && !slices.Contains(trailers, trailer) {
-			trailers = append(trailers, trailer)
-		}
-	}
-	if len(trailers) == 0 {
-		return text
-	}
-	return text + "\n" + strings.Join(trailers, "\n") + "\n"
 }

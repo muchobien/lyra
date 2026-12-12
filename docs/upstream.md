@@ -97,8 +97,7 @@ reports. The API requires `expect`, so a branch that moved after review is refus
 Setting the upstream reads the token's GitHub user and gives the upstream an ed25519 key of
 its own, which Lyra adds to that user's SSH signing keys on GitHub. Promoted commits are then
 authored and committed by that user, with their `<id>+<login>@users.noreply.github.com`
-address, and signed with the key, so GitHub shows them as the user's and **Verified**. The
-original authors are credited with `Co-authored-by` trailers.
+address, and signed with the key, so GitHub shows them as the user's and **Verified**.
 
 `lyra upstream view` shows the user and key under `signer`. `github_key_id` is 0 when the
 token may not add signing keys: add `public_key` as a **signing key** at GitHub's
