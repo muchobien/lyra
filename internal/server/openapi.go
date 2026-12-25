@@ -149,7 +149,8 @@ func (s *Server) registerRepos(api huma.API) {
 	tags := []string{"Repositories"}
 	register(api, huma.Operation{
 		OperationID: "listRepos", Method: http.MethodGet, Path: "/api/repos", Tags: tags,
-		Summary: "List the repositories the caller can read", Description: "Scope: read.",
+		Summary:     "List the repositories the caller can read",
+		Description: "Scope: read. Branches are left out; get a repository to read them.",
 	}, s.handleListRepos)
 	register(api, huma.Operation{
 		OperationID: "createRepo", Method: http.MethodPost, Path: "/api/repos", Tags: tags,

@@ -427,6 +427,13 @@ func TestCLI(test *testing.T) {
 	if result := runLyra(test, srv, token, "repo", "list", "--json", "name"); compactJSON(test, []byte(result.stdout)) != `[{"name":"acme/demo"},{"name":"beta/tool"}]` {
 		test.Errorf("repo list --json name: %+v", result)
 	}
+	wantKeys := "clone_url,created_at,created_by,default_branch,description,name,open_issues,open_pulls,workflows"
+	if result := runLyra(test, srv, token, "repo", "list", "--jq", `.[0] | keys | join(",")`); result.stdout != wantKeys+"\n" {
+		test.Errorf("repo list fields %q, want %q", result.stdout, wantKeys)
+	}
+	if result := runLyra(test, srv, token, "repo", "view", "acme/demo", "--jq", `keys | join(",")`); result.stdout != "branches,"+wantKeys+"\n" {
+		test.Errorf("repo view fields %q", result.stdout)
+	}
 	if result := runLyra(test, srv, token, "owner", "view", "acme", "--json", "name,description", "-q", ".description"); result.stdout != "Owner acme\n" {
 		test.Errorf("owner view --json with -q: %+v", result)
 	}

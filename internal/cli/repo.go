@@ -126,8 +126,10 @@ when that fails. --interval repeats the sync. See lyra upstream --help.`,
 func (app *app) repoListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List repositories",
-		Args:  ExactArgs(0),
+		Short: "List repositories, without their branches",
+		Long: `List repositories with their default branch, clone URL and open issue and pull request
+counts. lyra repo view also shows a repository's branches.`,
+		Args: ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return app.show(cmd)(app.client.api.ListRepos(cmd.Context()))
 		},
