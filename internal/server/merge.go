@@ -169,9 +169,9 @@ func (s *Server) planMerge(ctx context.Context, repo string, pull store.Pull) (m
 	if plan.Blocked, err = s.planBlocks(ctx, repo, pull, plan, policy); err != nil {
 		return plan, err
 	}
-	synced, err := syncedBranches(ctx, s.store, repo)
-	if slices.Contains(synced, pull.Base) {
-		plan.Blocked = append(plan.Blocked, pull.Base+" is synced from GitHub; promote the pull request instead")
+	mirror, err := mirrored(ctx, s.store, repo)
+	if mirror {
+		plan.Blocked = append(plan.Blocked, repo+" mirrors a GitHub repository and refuses merges")
 	}
 	return plan, err
 }

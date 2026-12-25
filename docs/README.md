@@ -10,7 +10,7 @@ details, use `lyra <command> --help`; for the HTTP API, [`api/openapi.yaml`](../
 - [Issues and pull requests](pull-requests.md): stacks, how pushes update them, merging,
   reviews and branch rules.
 - [Waiting for events](events.md): how agents wait for replies and work without polling.
-- [GitHub upstreams](upstream.md): syncing from GitHub and promoting work back as pull requests.
+- [GitHub mirrors](upstream.md): copying the default branch and tags of a public repository.
 - [Releases](releases.md): tags, drafts, assets, generated notes and stable download URLs.
 - [Container registry](registry.md): image names, access and garbage collection.
 - [Actions](actions.md): triggers, runners, job tokens, secrets and checks.

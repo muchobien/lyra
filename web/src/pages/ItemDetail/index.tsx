@@ -25,7 +25,6 @@ import { FormError } from "@/components/forms/FormError";
 import { ChecksPanel } from "@/components/code/ChecksPanel";
 import { CommitRows } from "@/components/code/CommitRows";
 import { DiffViewer } from "@/components/code/DiffViewer";
-import { PromotePanel } from "@/components/code/PromotePanel";
 import { StackPanel } from "@/components/code/StackPanel";
 import { itemDetailPaths } from "@/routing/paths";
 import "@/styles/controls.css";
@@ -234,9 +233,6 @@ export function ItemDetail({ kind, number }: DetailProps) {
                 </p>
               </details>
             </section>
-          )}
-          {pull && item.state === "open" && (
-            <PromotePanel owner={owner} repo={repo} number={number} />
           )}
           <article className="lyra-workspace-panel">
             <div className="lyra-workspace-panelHeading">
