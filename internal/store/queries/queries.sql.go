@@ -258,7 +258,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Relea
 const createAttachment = `-- name: CreateAttachment :one
 INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url
+RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at
 `
 
 type CreateAttachmentParams struct {
@@ -303,7 +303,6 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.Agent,
 		&i.Session,
 		&i.CreatedAt,
-		&i.GithubUrl,
 	)
 	return i, err
 }
@@ -595,97 +594,6 @@ func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) (Owner
 		&i.Description,
 		&i.User,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const createPromotion = `-- name: CreatePromotion :one
-INSERT INTO promotions (
-	repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status,
-	labels, assignees, reviewers, user, via, agent, session, created_at, updated_at
-)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers
-`
-
-type CreatePromotionParams struct {
-	Repo      string    `json:"repo"`
-	Pull      int64     `json:"pull"`
-	Source    string    `json:"source"`
-	SourceSha string    `json:"source_sha"`
-	Mode      string    `json:"mode"`
-	Base      string    `json:"base"`
-	BaseSha   string    `json:"base_sha"`
-	CommitSha string    `json:"commit_sha"`
-	Target    string    `json:"target"`
-	Title     string    `json:"title"`
-	Body      string    `json:"body"`
-	Draft     bool      `json:"draft"`
-	Status    string    `json:"status"`
-	Labels    string    `json:"labels"`
-	Assignees string    `json:"assignees"`
-	Reviewers string    `json:"reviewers"`
-	User      string    `json:"user"`
-	Via       string    `json:"via"`
-	Agent     string    `json:"agent"`
-	Session   string    `json:"session"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams) (Promotion, error) {
-	row := q.db.QueryRowContext(ctx, createPromotion,
-		arg.Repo,
-		arg.Pull,
-		arg.Source,
-		arg.SourceSha,
-		arg.Mode,
-		arg.Base,
-		arg.BaseSha,
-		arg.CommitSha,
-		arg.Target,
-		arg.Title,
-		arg.Body,
-		arg.Draft,
-		arg.Status,
-		arg.Labels,
-		arg.Assignees,
-		arg.Reviewers,
-		arg.User,
-		arg.Via,
-		arg.Agent,
-		arg.Session,
-		arg.CreatedAt,
-		arg.UpdatedAt,
-	)
-	var i Promotion
-	err := row.Scan(
-		&i.ID,
-		&i.Repo,
-		&i.Pull,
-		&i.Source,
-		&i.SourceSha,
-		&i.Mode,
-		&i.Base,
-		&i.BaseSha,
-		&i.CommitSha,
-		&i.Target,
-		&i.Title,
-		&i.Body,
-		&i.Draft,
-		&i.Status,
-		&i.Error,
-		&i.GithubPull,
-		&i.GithubUrl,
-		&i.User,
-		&i.Via,
-		&i.Agent,
-		&i.Session,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Labels,
-		&i.Assignees,
-		&i.Reviewers,
 	)
 	return i, err
 }
@@ -1485,7 +1393,7 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (ReleaseAsse
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url FROM attachments WHERE repo = ? AND id = ?
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at FROM attachments WHERE repo = ? AND id = ?
 `
 
 type GetAttachmentParams struct {
@@ -1509,7 +1417,6 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.Agent,
 		&i.Session,
 		&i.CreatedAt,
-		&i.GithubUrl,
 	)
 	return i, err
 }
@@ -1604,49 +1511,6 @@ func (q *Queries) GetOwner(ctx context.Context, name string) (Owner, error) {
 		&i.Description,
 		&i.User,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getPromotion = `-- name: GetPromotion :one
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? AND id = ?
-`
-
-type GetPromotionParams struct {
-	Repo string `json:"repo"`
-	ID   int64  `json:"id"`
-}
-
-func (q *Queries) GetPromotion(ctx context.Context, arg GetPromotionParams) (Promotion, error) {
-	row := q.db.QueryRowContext(ctx, getPromotion, arg.Repo, arg.ID)
-	var i Promotion
-	err := row.Scan(
-		&i.ID,
-		&i.Repo,
-		&i.Pull,
-		&i.Source,
-		&i.SourceSha,
-		&i.Mode,
-		&i.Base,
-		&i.BaseSha,
-		&i.CommitSha,
-		&i.Target,
-		&i.Title,
-		&i.Body,
-		&i.Draft,
-		&i.Status,
-		&i.Error,
-		&i.GithubPull,
-		&i.GithubUrl,
-		&i.User,
-		&i.Via,
-		&i.Agent,
-		&i.Session,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Labels,
-		&i.Assignees,
-		&i.Reviewers,
 	)
 	return i, err
 }
@@ -1940,7 +1804,7 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 }
 
 const getUpstream = `-- name: GetUpstream :one
-SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams WHERE repo = ?
+SELECT repo, url, default_branch, sync_interval, synced_at, sync_error, user, created_at FROM upstreams WHERE repo = ?
 `
 
 func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error) {
@@ -1949,19 +1813,12 @@ func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error
 	err := row.Scan(
 		&i.Repo,
 		&i.Url,
-		&i.Token,
 		&i.DefaultBranch,
-		&i.Tracked,
 		&i.SyncInterval,
 		&i.SyncedAt,
 		&i.SyncError,
 		&i.User,
 		&i.CreatedAt,
-		&i.SigningPublicKey,
-		&i.SignerLogin,
-		&i.SignerName,
-		&i.SignerEmail,
-		&i.GithubKeyID,
 	)
 	return i, err
 }
@@ -2141,7 +1998,7 @@ func (q *Queries) ListAllAssets(ctx context.Context) ([]ListAllAssetsRow, error)
 }
 
 const listAllAttachments = `-- name: ListAllAttachments :many
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, github_url FROM attachments ORDER BY repo, id
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at FROM attachments ORDER BY repo, id
 `
 
 func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) {
@@ -2166,7 +2023,6 @@ func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) 
 			&i.Agent,
 			&i.Session,
 			&i.CreatedAt,
-			&i.GithubUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -2847,60 +2703,6 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 	return items, nil
 }
 
-const listOpenedPromotions = `-- name: ListOpenedPromotions :many
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? AND status = 'opened' ORDER BY id
-`
-
-func (q *Queries) ListOpenedPromotions(ctx context.Context, repo string) ([]Promotion, error) {
-	rows, err := q.db.QueryContext(ctx, listOpenedPromotions, repo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Promotion
-	for rows.Next() {
-		var i Promotion
-		if err := rows.Scan(
-			&i.ID,
-			&i.Repo,
-			&i.Pull,
-			&i.Source,
-			&i.SourceSha,
-			&i.Mode,
-			&i.Base,
-			&i.BaseSha,
-			&i.CommitSha,
-			&i.Target,
-			&i.Title,
-			&i.Body,
-			&i.Draft,
-			&i.Status,
-			&i.Error,
-			&i.GithubPull,
-			&i.GithubUrl,
-			&i.User,
-			&i.Via,
-			&i.Agent,
-			&i.Session,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Labels,
-			&i.Assignees,
-			&i.Reviewers,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOwners = `-- name: ListOwners :many
 SELECT name, description, user, created_at FROM owners ORDER BY name
 `
@@ -2919,60 +2721,6 @@ func (q *Queries) ListOwners(ctx context.Context) ([]Owner, error) {
 			&i.Description,
 			&i.User,
 			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPromotions = `-- name: ListPromotions :many
-SELECT id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers FROM promotions WHERE repo = ? ORDER BY id DESC
-`
-
-func (q *Queries) ListPromotions(ctx context.Context, repo string) ([]Promotion, error) {
-	rows, err := q.db.QueryContext(ctx, listPromotions, repo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Promotion
-	for rows.Next() {
-		var i Promotion
-		if err := rows.Scan(
-			&i.ID,
-			&i.Repo,
-			&i.Pull,
-			&i.Source,
-			&i.SourceSha,
-			&i.Mode,
-			&i.Base,
-			&i.BaseSha,
-			&i.CommitSha,
-			&i.Target,
-			&i.Title,
-			&i.Body,
-			&i.Draft,
-			&i.Status,
-			&i.Error,
-			&i.GithubPull,
-			&i.GithubUrl,
-			&i.User,
-			&i.Via,
-			&i.Agent,
-			&i.Session,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Labels,
-			&i.Assignees,
-			&i.Reviewers,
 		); err != nil {
 			return nil, err
 		}
@@ -3753,7 +3501,7 @@ func (q *Queries) ListTokens(ctx context.Context, user string) ([]Token, error) 
 }
 
 const listUpstreams = `-- name: ListUpstreams :many
-SELECT repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id FROM upstreams ORDER BY repo
+SELECT repo, url, default_branch, sync_interval, synced_at, sync_error, user, created_at FROM upstreams ORDER BY repo
 `
 
 func (q *Queries) ListUpstreams(ctx context.Context) ([]Upstream, error) {
@@ -3768,19 +3516,12 @@ func (q *Queries) ListUpstreams(ctx context.Context) ([]Upstream, error) {
 		if err := rows.Scan(
 			&i.Repo,
 			&i.Url,
-			&i.Token,
 			&i.DefaultBranch,
-			&i.Tracked,
 			&i.SyncInterval,
 			&i.SyncedAt,
 			&i.SyncError,
 			&i.User,
 			&i.CreatedAt,
-			&i.SigningPublicKey,
-			&i.SignerLogin,
-			&i.SignerName,
-			&i.SignerEmail,
-			&i.GithubKeyID,
 		); err != nil {
 			return nil, err
 		}
@@ -4021,20 +3762,6 @@ func (q *Queries) RemoveItemLabel(ctx context.Context, arg RemoveItemLabelParams
 	return result.RowsAffected()
 }
 
-const setAttachmentGitHubURL = `-- name: SetAttachmentGitHubURL :exec
-UPDATE attachments SET github_url = ? WHERE id = ?
-`
-
-type SetAttachmentGitHubURLParams struct {
-	GithubUrl string `json:"github_url"`
-	ID        int64  `json:"id"`
-}
-
-func (q *Queries) SetAttachmentGitHubURL(ctx context.Context, arg SetAttachmentGitHubURLParams) error {
-	_, err := q.db.ExecContext(ctx, setAttachmentGitHubURL, arg.GithubUrl, arg.ID)
-	return err
-}
-
 const setImageTag = `-- name: SetImageTag :one
 INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, pushed_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -4231,21 +3958,18 @@ func (q *Queries) SetTaskLog(ctx context.Context, arg SetTaskLogParams) error {
 }
 
 const setUpstream = `-- name: SetUpstream :one
-INSERT INTO upstreams (repo, url, token, tracked, sync_interval, user, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO upstreams (repo, url, sync_interval, user, created_at)
+VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (repo) DO UPDATE SET
+	default_branch = CASE WHEN upstreams.url = excluded.url THEN upstreams.default_branch ELSE '' END,
 	url = excluded.url,
-	token = excluded.token,
-	tracked = excluded.tracked,
 	sync_interval = excluded.sync_interval
-RETURNING repo, url, token, default_branch, tracked, sync_interval, synced_at, sync_error, user, created_at, signing_public_key, signer_login, signer_name, signer_email, github_key_id
+RETURNING repo, url, default_branch, sync_interval, synced_at, sync_error, user, created_at
 `
 
 type SetUpstreamParams struct {
 	Repo         string    `json:"repo"`
 	Url          string    `json:"url"`
-	Token        []byte    `json:"token"`
-	Tracked      string    `json:"tracked"`
 	SyncInterval int64     `json:"sync_interval"`
 	User         string    `json:"user"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -4255,8 +3979,6 @@ func (q *Queries) SetUpstream(ctx context.Context, arg SetUpstreamParams) (Upstr
 	row := q.db.QueryRowContext(ctx, setUpstream,
 		arg.Repo,
 		arg.Url,
-		arg.Token,
-		arg.Tracked,
 		arg.SyncInterval,
 		arg.User,
 		arg.CreatedAt,
@@ -4265,48 +3987,14 @@ func (q *Queries) SetUpstream(ctx context.Context, arg SetUpstreamParams) (Upstr
 	err := row.Scan(
 		&i.Repo,
 		&i.Url,
-		&i.Token,
 		&i.DefaultBranch,
-		&i.Tracked,
 		&i.SyncInterval,
 		&i.SyncedAt,
 		&i.SyncError,
 		&i.User,
 		&i.CreatedAt,
-		&i.SigningPublicKey,
-		&i.SignerLogin,
-		&i.SignerName,
-		&i.SignerEmail,
-		&i.GithubKeyID,
 	)
 	return i, err
-}
-
-const setUpstreamSigner = `-- name: SetUpstreamSigner :exec
-UPDATE upstreams
-SET signing_public_key = ?, signer_login = ?, signer_name = ?, signer_email = ?, github_key_id = ?
-WHERE repo = ?
-`
-
-type SetUpstreamSignerParams struct {
-	SigningPublicKey string `json:"signing_public_key"`
-	SignerLogin      string `json:"signer_login"`
-	SignerName       string `json:"signer_name"`
-	SignerEmail      string `json:"signer_email"`
-	GithubKeyID      int64  `json:"github_key_id"`
-	Repo             string `json:"repo"`
-}
-
-func (q *Queries) SetUpstreamSigner(ctx context.Context, arg SetUpstreamSignerParams) error {
-	_, err := q.db.ExecContext(ctx, setUpstreamSigner,
-		arg.SigningPublicKey,
-		arg.SignerLogin,
-		arg.SignerName,
-		arg.SignerEmail,
-		arg.GithubKeyID,
-		arg.Repo,
-	)
-	return err
 }
 
 const setVariable = `-- name: SetVariable :exec
@@ -4508,62 +4196,6 @@ func (q *Queries) UpdateJob(ctx context.Context, arg UpdateJobParams) error {
 		arg.ID,
 	)
 	return err
-}
-
-const updatePromotion = `-- name: UpdatePromotion :one
-UPDATE promotions SET status = ?, error = ?, github_pull = ?, github_url = ?, updated_at = ?
-WHERE id = ?
-RETURNING id, repo, pull, source, source_sha, mode, base, base_sha, commit_sha, target, title, body, draft, status, error, github_pull, github_url, user, via, agent, session, created_at, updated_at, labels, assignees, reviewers
-`
-
-type UpdatePromotionParams struct {
-	Status     string    `json:"status"`
-	Error      string    `json:"error"`
-	GithubPull int64     `json:"github_pull"`
-	GithubUrl  string    `json:"github_url"`
-	UpdatedAt  time.Time `json:"updated_at"`
-	ID         int64     `json:"id"`
-}
-
-func (q *Queries) UpdatePromotion(ctx context.Context, arg UpdatePromotionParams) (Promotion, error) {
-	row := q.db.QueryRowContext(ctx, updatePromotion,
-		arg.Status,
-		arg.Error,
-		arg.GithubPull,
-		arg.GithubUrl,
-		arg.UpdatedAt,
-		arg.ID,
-	)
-	var i Promotion
-	err := row.Scan(
-		&i.ID,
-		&i.Repo,
-		&i.Pull,
-		&i.Source,
-		&i.SourceSha,
-		&i.Mode,
-		&i.Base,
-		&i.BaseSha,
-		&i.CommitSha,
-		&i.Target,
-		&i.Title,
-		&i.Body,
-		&i.Draft,
-		&i.Status,
-		&i.Error,
-		&i.GithubPull,
-		&i.GithubUrl,
-		&i.User,
-		&i.Via,
-		&i.Agent,
-		&i.Session,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Labels,
-		&i.Assignees,
-		&i.Reviewers,
-	)
-	return i, err
 }
 
 const updatePullHead = `-- name: UpdatePullHead :exec

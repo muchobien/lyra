@@ -18,7 +18,6 @@ type Attachment struct {
 	URL         string    `json:"url"`
 	Repo        string    `json:"-"`
 	Object      string    `json:"-"`
-	GitHubURL   string    `json:"-"`
 }
 
 func attachmentFromRow(row queries.Attachment) Attachment {
@@ -32,7 +31,6 @@ func attachmentFromRow(row queries.Attachment) Attachment {
 		CreatedAt:   row.CreatedAt,
 		Repo:        row.Repo,
 		Object:      row.Object,
-		GitHubURL:   row.GithubUrl,
 	}
 }
 
@@ -62,8 +60,4 @@ func (s *Store) Attachment(ctx context.Context, repo string, id int64) (Attachme
 		return Attachment{}, notFound(err)
 	}
 	return attachmentFromRow(row), nil
-}
-
-func (s *Store) SetAttachmentGitHubURL(ctx context.Context, id int64, url string) error {
-	return s.queries.SetAttachmentGitHubURL(ctx, queries.SetAttachmentGitHubURLParams{GithubUrl: url, ID: id})
 }

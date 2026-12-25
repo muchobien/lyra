@@ -330,14 +330,6 @@ func (g Git) MergeTreeFrom(ctx context.Context, dir, mergeBase, base, head strin
 	return fields[0], conflicts, nil
 }
 
-func (g Git) TreeOf(ctx context.Context, dir, sha string) (string, error) {
-	stdout, stderr, err := g.run(ctx, dir, "rev-parse", "--verify", sha+"^{tree}")
-	if err != nil {
-		return "", fmt.Errorf("rev-parse: %v: %s", err, stderr)
-	}
-	return strings.TrimSpace(string(stdout)), nil
-}
-
 func (g Git) WriteCommit(ctx context.Context, dir string, raw []byte) (string, error) {
 	stdout, stderr, err := g.command(ctx, dir, raw, "hash-object", "-w", "-t", "commit", "--stdin")
 	if err != nil {
@@ -670,14 +662,8 @@ func (g Git) RemoteHead(ctx context.Context, dir, url string, config []string) (
 }
 
 func (g Git) Fetch(ctx context.Context, dir, url string, config []string, refspecs ...string) error {
-	args := append([]string{"fetch", "--quiet", "--prune", "--no-tags", "--no-write-fetch-head", url}, refspecs...)
+	args := append([]string{"fetch", "--quiet", "--atomic", "--no-tags", "--no-write-fetch-head", url}, refspecs...)
 	_, err := g.remote(ctx, dir, config, args...)
-	return err
-}
-
-func (g Git) Push(ctx context.Context, dir, url string, config []string, sha, ref, expected string) error {
-	lease := "--force-with-lease=" + ref + ":" + expected
-	_, err := g.remote(ctx, dir, config, "push", "--quiet", "--porcelain", lease, url, sha+":"+ref)
 	return err
 }
 

@@ -2,13 +2,12 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,16 +15,9 @@ import (
 	"github.com/muchobien/lyra/internal/store"
 )
 
-const upstreamBranches = "refs/upstream/heads/"
-
-var upstreamRefspecs = []string{"+refs/heads/*:" + upstreamBranches + "*", "+refs/tags/*:refs/upstream/tags/*"}
-
 type setUpstreamRequest struct {
-	URL          string   `json:"url" doc:"The GitHub repository, such as https://github.com/acme/api."`
-	Token        string   `json:"token,omitzero" doc:"GitHub token for contents and pull requests; kept when omitted."`
-	Tracked      []string `json:"tracked,omitzero" doc:"Branches besides the default branch that sync updates."`
-	SyncInterval int64    `json:"sync_interval,omitzero" minimum:"0" doc:"Minutes between automatic syncs; 0 is off."`
-	Email        string   `json:"email,omitzero" doc:"Promoted commits' email, verified on GitHub; kept when omitted."`
+	URL          string `json:"url" doc:"A public GitHub repository, such as https://github.com/actions/checkout."`
+	SyncInterval int64  `json:"sync_interval,omitzero" minimum:"0" doc:"Minutes between automatic syncs; 0 is off."`
 }
 
 type setUpstreamInput struct {
@@ -33,51 +25,20 @@ type setUpstreamInput struct {
 	Body setUpstreamRequest
 }
 
-type trackedBranch struct {
-	Branch   string `json:"branch"`
-	Local    string `json:"local" doc:"The Lyra branch's commit; empty when it doesn't exist."`
-	Upstream string `json:"upstream" doc:"The GitHub branch's commit at the last sync; empty when it doesn't exist."`
-	Ahead    int    `json:"ahead" doc:"Commits on the Lyra branch that the GitHub branch doesn't have."`
-	Behind   int    `json:"behind" doc:"Commits on the GitHub branch that the Lyra branch doesn't have."`
-}
-
-type upstreamView struct {
-	store.Upstream
-	Branches []trackedBranch `json:"branches"`
-}
-
 type upstreamWrite struct {
 	store.Upstream
-	Branches []trackedBranch `json:"branches"`
-	EventID  int64           `json:"event_id"`
-}
-
-type syncUpstreamRequest struct {
-	Reset []string `json:"reset,omitzero" doc:"Tracked branches to move to GitHub's commit even when diverged; admin."`
-}
-
-type syncUpstreamInput struct {
-	RepoPath
-	Body syncUpstreamRequest
-}
-
-type branchSync struct {
-	Branch   string `json:"branch"`
-	Result   string `json:"result" enum:"created,unchanged,fast-forwarded,followed,reset,diverged,gone"`
-	Previous string `json:"previous,omitempty" doc:"The Lyra branch's commit before the sync, when the sync moved it."`
-	Local    string `json:"local"`
-	Upstream string `json:"upstream"`
+	EventID int64 `json:"event_id"`
 }
 
 type syncedEvent struct {
-	DefaultBranch string       `json:"default_branch"`
-	Branches      []branchSync `json:"branches"`
+	DefaultBranch string      `json:"default_branch"`
+	Refs          []RefUpdate `json:"refs" doc:"The branch and tags the sync moved."`
 }
 
 type upstreamSync struct {
-	DefaultBranch string       `json:"default_branch"`
-	Branches      []branchSync `json:"branches"`
-	EventID       int64        `json:"event_id"`
+	DefaultBranch string      `json:"default_branch"`
+	Refs          []RefUpdate `json:"refs" doc:"The branch and tags the sync moved."`
+	EventID       int64       `json:"event_id"`
 }
 
 func (s *Server) upstreamURL(raw string) (string, error) {
@@ -90,61 +51,15 @@ func (s *Server) upstreamURL(raw string) (string, error) {
 	return host + "/" + owner + "/" + name + ".git", nil
 }
 
-func (s *Server) upstreamGitConfig(token []byte) []string {
-	host := strings.TrimSuffix(s.config.GitHubURL, "/") + "/"
-	scheme, _, _ := strings.Cut(host, "://")
-	credential := base64.StdEncoding.EncodeToString(append([]byte("x-access-token:"), token...))
-	return []string{
-		"protocol.allow=never",
-		"protocol." + scheme + ".allow=always",
-		"credential.helper=",
-		"http." + host + ".extraHeader=Authorization: Basic " + credential,
-	}
-}
-
-func trackedBranches(upstream store.Upstream, defaultBranch string) []string {
-	branches := []string{}
-	if defaultBranch != "" {
-		branches = append(branches, defaultBranch)
-	}
-	for _, branch := range upstream.Tracked {
-		if !slices.Contains(branches, branch) {
-			branches = append(branches, branch)
-		}
-	}
-	return branches
-}
-
-func syncedBranches(ctx context.Context, db *store.Store, repo string) ([]string, error) {
-	upstream, err := db.Upstream(ctx, repo)
+func mirrored(ctx context.Context, db *store.Store, repo string) (bool, error) {
+	_, err := db.Upstream(ctx, repo)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, nil
+		return false, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return trackedBranches(upstream, upstream.DefaultBranch), nil
+	return err == nil, err
 }
 
-func (s *Server) viewUpstream(ctx context.Context, upstream store.Upstream) (upstreamView, error) {
-	dir := s.repoDir(upstream.Repo)
-	view := upstreamView{Upstream: upstream, Branches: []trackedBranch{}}
-	for _, branch := range trackedBranches(upstream, upstream.DefaultBranch) {
-		local, _ := s.git.ResolveCommit(ctx, dir, "refs/heads/"+branch)
-		remote, _ := s.git.ResolveCommit(ctx, dir, upstreamBranches+branch)
-		tracked := trackedBranch{Branch: branch, Local: local, Upstream: remote}
-		if local != "" && remote != "" {
-			var err error
-			if tracked.Ahead, tracked.Behind, err = s.git.AheadBehind(ctx, dir, remote, local); err != nil {
-				return view, err
-			}
-		}
-		view.Branches = append(view.Branches, tracked)
-	}
-	return view, nil
-}
-
-func (s *Server) handleGetUpstream(r *http.Request, input *RepoPath) (*body[upstreamView], error) {
+func (s *Server) handleGetUpstream(r *http.Request, input *RepoPath) (*body[store.Upstream], error) {
 	repo, err := s.lookupRepo(r, scopeRead, input.fullName())
 	if err != nil {
 		return nil, err
@@ -153,63 +68,24 @@ func (s *Server) handleGetUpstream(r *http.Request, input *RepoPath) (*body[upst
 	if err != nil {
 		return nil, missing(err, repo.Name+" has no upstream")
 	}
-	view, err := s.viewUpstream(r.Context(), upstream)
-	if err != nil {
-		return nil, err
-	}
-	return reply(view)
-}
-
-func (s *Server) upstreamToken(ctx context.Context, repo, token string) ([]byte, error) {
-	if token != "" {
-		return s.sealSecret([]byte(token))
-	}
-	existing, err := s.store.Upstream(ctx, repo)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, badRequest("a token is required to set an upstream")
-	}
-	return existing.Token, err
+	return reply(upstream)
 }
 
 func (s *Server) handleSetUpstream(r *http.Request, input *setUpstreamInput) (*body[upstreamWrite], error) {
-	ctx := r.Context()
 	repo, err := s.lookupRepo(r, scopeAdmin, input.fullName())
 	if err != nil {
 		return nil, err
 	}
-	request := input.Body
-	url, err := s.upstreamURL(request.URL)
+	url, err := s.upstreamURL(input.Body.URL)
 	if err != nil {
 		return nil, err
 	}
-	tracked := slices.Compact(slices.Sorted(slices.Values(request.Tracked)))
-	for _, branch := range tracked {
-		if !s.git.ValidRef(ctx, "refs/heads/"+branch) {
-			return nil, badRequest(branch + " isn't a valid branch name")
-		}
-	}
-	sealed, err := s.upstreamToken(ctx, repo.Name, request.Token)
+	upstream := store.Upstream{Repo: repo.Name, URL: url, SyncInterval: input.Body.SyncInterval}
+	saved, eventID, err := s.store.SetUpstream(r.Context(), identityFrom(r).actor, upstream)
 	if err != nil {
 		return nil, err
 	}
-	upstream, eventID, err := s.store.SetUpstream(ctx, identityFrom(r).actor, store.Upstream{
-		Repo:         repo.Name,
-		URL:          url,
-		Tracked:      tracked,
-		SyncInterval: request.SyncInterval,
-		Token:        sealed,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if upstream, err = s.refreshSigner(ctx, upstream, request.Email); err != nil {
-		return nil, err
-	}
-	view, err := s.viewUpstream(ctx, upstream)
-	if err != nil {
-		return nil, err
-	}
-	return reply(upstreamWrite{Upstream: view.Upstream, Branches: view.Branches, EventID: eventID})
+	return reply(upstreamWrite{Upstream: saved, EventID: eventID})
 }
 
 func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo string, request setUpstreamRequest) error {
@@ -217,16 +93,9 @@ func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo str
 	if err != nil {
 		return err
 	}
-	sealed, err := s.sealSecret([]byte(request.Token))
-	if err != nil {
-		return err
-	}
-	upstream := store.Upstream{Repo: repo, URL: url, Tracked: request.Tracked, SyncInterval: request.SyncInterval}
-	upstream.Token = sealed
-	if upstream, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
-		if _, err = s.refreshSigner(ctx, upstream, request.Email); err == nil {
-			_, err = s.syncUpstream(ctx, repo, actor, nil)
-		}
+	upstream := store.Upstream{Repo: repo, URL: url, SyncInterval: request.SyncInterval}
+	if _, _, err = s.store.SetUpstream(ctx, actor, upstream); err == nil {
+		_, err = s.syncUpstream(ctx, repo, actor)
 	}
 	if err == nil {
 		return nil
@@ -241,143 +110,101 @@ func (s *Server) importUpstream(ctx context.Context, actor store.Actor, repo str
 }
 
 func (s *Server) handleDeleteUpstream(r *http.Request, input *RepoPath) (*body[deletedWithEvent], error) {
-	ctx := r.Context()
 	repo, err := s.lookupRepo(r, scopeAdmin, input.fullName())
 	if err != nil {
 		return nil, err
 	}
-	upstream, err := s.store.Upstream(ctx, repo.Name)
+	eventID, err := s.store.DeleteUpstream(r.Context(), identityFrom(r).actor, repo.Name)
 	if err != nil {
 		return nil, missing(err, repo.Name+" has no upstream")
-	}
-	eventID, err := s.store.DeleteUpstream(ctx, identityFrom(r).actor, repo.Name)
-	if err != nil {
-		return nil, missing(err, repo.Name+" has no upstream")
-	}
-	s.removeGitHubSigningKey(ctx, upstream)
-	dir := s.repoDir(repo.Name)
-	refs, err := s.git.Refs(ctx, dir)
-	if err != nil {
-		return nil, err
-	}
-	for ref := range refs {
-		if strings.HasPrefix(ref, "refs/upstream/") {
-			if err := s.git.UpdateRef(ctx, dir, ref, "", ""); err != nil {
-				return nil, err
-			}
-		}
 	}
 	return reply(deletedWithEvent{Deleted: repo.Name, EventID: eventID})
 }
 
-func (s *Server) handleSyncUpstream(r *http.Request, input *syncUpstreamInput) (*body[upstreamSync], error) {
+func (s *Server) handleSyncUpstream(r *http.Request, input *RepoPath) (*body[upstreamSync], error) {
 	repo, err := s.lookupRepo(r, scopeWrite, input.fullName())
 	if err != nil {
 		return nil, err
 	}
-	if len(input.Body.Reset) > 0 && !identityFrom(r).can(scopeAdmin, repo.Name) {
-		return nil, forbidden("resetting a tracked branch needs admin access to " + repo.Name)
-	}
-	result, err := s.syncUpstream(r.Context(), repo.Name, identityFrom(r).actor, input.Body.Reset)
+	result, err := s.syncUpstream(r.Context(), repo.Name, identityFrom(r).actor)
 	if err != nil {
 		return nil, missing(err, repo.Name+" has no upstream")
 	}
 	return reply(result)
 }
 
-func (s *Server) syncUpstream(
-	ctx context.Context,
-	repo string,
-	actor store.Actor,
-	reset []string,
-) (upstreamSync, error) {
-	unlock := s.lockUpstream(repo)
-	defer unlock()
-	return s.syncLocked(ctx, repo, actor, reset)
-}
-
-func (s *Server) lockUpstream(repo string) func() {
+func (s *Server) syncUpstream(ctx context.Context, repo string, actor store.Actor) (upstreamSync, error) {
 	lock, _ := s.upstreams.LoadOrStore(repo, &sync.Mutex{})
 	lock.(*sync.Mutex).Lock()
-	return lock.(*sync.Mutex).Unlock
-}
-
-func (s *Server) syncLocked(ctx context.Context, repo string, actor store.Actor, reset []string) (upstreamSync, error) {
+	defer lock.(*sync.Mutex).Unlock()
 	upstream, err := s.store.Upstream(ctx, repo)
 	if err != nil {
 		return upstreamSync{}, err
 	}
-	synced, err := s.fetchUpstream(ctx, upstream, reset)
+	synced, err := s.fetchUpstream(ctx, upstream)
 	if err != nil {
-		if recordErr := s.store.RecordUpstreamSync(ctx, repo, upstream.DefaultBranch, err.Error()); recordErr != nil {
-			return upstreamSync{}, recordErr
-		}
-		return upstreamSync{}, err
+		return upstreamSync{}, errors.Join(
+			err, s.store.RecordUpstreamSync(ctx, repo, upstream.DefaultBranch, err.Error()),
+		)
 	}
 	if err := s.store.RecordUpstreamSync(ctx, repo, synced.DefaultBranch, ""); err != nil {
 		return upstreamSync{}, err
 	}
-	eventID, err := s.announceSync(ctx, repo, actor, synced)
-	if err == nil {
-		err = s.trackPromotions(ctx, upstream, actor)
-	}
-	return upstreamSync{DefaultBranch: synced.DefaultBranch, Branches: synced.Branches, EventID: eventID}, err
+	eventID, err := s.store.AddEvent(ctx, "upstream.synced", repo, actor, synced)
+	return upstreamSync{DefaultBranch: synced.DefaultBranch, Refs: synced.Refs, EventID: eventID}, err
 }
 
-func (s *Server) trackPromotions(ctx context.Context, upstream store.Upstream, actor store.Actor) error {
-	promotions, err := s.store.OpenedPromotions(ctx, upstream.Repo)
-	if err != nil || len(promotions) == 0 {
-		return err
-	}
-	token, err := s.openSecret(upstream.Token)
+func (s *Server) fetchUpstream(ctx context.Context, upstream store.Upstream) (syncedEvent, error) {
+	synced := syncedEvent{Refs: []RefUpdate{}}
+	dir := s.repoDir(upstream.Repo)
+	scheme, _, _ := strings.Cut(upstream.URL, "://")
+	config := []string{"protocol.allow=never", "protocol." + scheme + ".allow=always"}
+	before, err := s.git.Refs(ctx, dir)
 	if err != nil {
-		return err
+		return synced, err
 	}
-	slug := s.githubSlug(upstream)
-	for _, promotion := range promotions {
-		var pull githubPull
-		path := "/repos/" + slug + "/pulls/" + strconv.FormatInt(promotion.GitHubPull, 10)
-		if err := s.github(ctx, token, http.MethodGet, path, nil, &pull); err != nil {
-			return err
+	branch, err := s.git.RemoteHead(ctx, dir, upstream.URL, config)
+	if err != nil {
+		return synced, err
+	}
+	if branch == "" {
+		return synced, conflict(upstream.URL + " has no default branch")
+	}
+	synced.DefaultBranch = branch
+	ref := "refs/heads/" + branch
+	refspec := ref + ":" + ref
+	first := upstream.DefaultBranch == ""
+	if !first {
+		refspec = "+" + refspec
+	}
+	err = s.git.Fetch(ctx, dir, upstream.URL, config, refspec, "+refs/tags/*:refs/tags/*")
+	if err != nil && first && before[ref] != "" {
+		return synced, conflict("the first sync couldn't fast-forward " + branch +
+			"; it may have commits GitHub doesn't: " + err.Error())
+	}
+	if err != nil {
+		return synced, err
+	}
+	if s.git.DefaultBranch(ctx, dir) != branch {
+		if err := s.git.SetHead(ctx, dir, branch); err != nil {
+			return synced, err
 		}
-		switch {
-		case pull.Merged:
-			promotion.Status = "merged"
-			if _, _, err := s.store.UpdatePromotion(ctx, actor, promotion, "promotion.merged"); err != nil {
-				return err
-			}
-			if err := s.closePromotedPull(ctx, actor, promotion, pull.MergeSHA); err != nil {
-				return err
-			}
-		case pull.State == "closed":
-			promotion.Status = "closed"
-			if _, _, err := s.store.UpdatePromotion(ctx, actor, promotion, "promotion.closed"); err != nil {
-				return err
-			}
+	}
+	after, err := s.git.Refs(ctx, dir)
+	if err != nil {
+		return synced, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(after)) {
+		if name != ref && !strings.HasPrefix(name, "refs/tags/") || before[name] == after[name] {
+			continue
 		}
+		old := before[name]
+		if old == "" {
+			old = strings.Repeat("0", len(after[name]))
+		}
+		synced.Refs = append(synced.Refs, RefUpdate{Ref: name, Old: old, New: after[name]})
 	}
-	return nil
-}
-
-func (s *Server) closePromotedPull(
-	ctx context.Context,
-	actor store.Actor,
-	promotion store.Promotion,
-	mergeSHA string,
-) error {
-	if promotion.Pull == 0 {
-		return nil
-	}
-	pull, err := s.store.Pull(ctx, promotion.Repo, promotion.Pull)
-	if err != nil || pull.State != stateOpen {
-		return err
-	}
-	if _, err := s.store.MarkPullMerged(ctx, promotion.Repo, pull.Number, actor, mergeSHA, promotion.BaseSHA,
-		"github"); err != nil {
-		return err
-	}
-	_, err = s.store.RetargetPulls(ctx, promotion.Repo, actor, pull.Head, pull.Base, pull.HeadSHA)
-	return err
+	return synced, nil
 }
 
 func (s *Server) syncDueUpstreams(ctx context.Context, minute time.Time) {
@@ -392,131 +219,8 @@ func (s *Server) syncDueUpstreams(ctx context.Context, minute time.Time) {
 			continue
 		}
 		actor := store.Actor{User: lyraUser, Via: "schedule"}
-		if _, err := s.syncUpstream(ctx, upstream.Repo, actor, nil); err != nil {
+		if _, err := s.syncUpstream(ctx, upstream.Repo, actor); err != nil {
 			slog.Warn("upstream sync", "repo", upstream.Repo, "error", err)
 		}
 	}
-}
-
-func (s *Server) fetchUpstream(ctx context.Context, upstream store.Upstream, reset []string) (syncedEvent, error) {
-	synced := syncedEvent{Branches: []branchSync{}}
-	token, err := s.openSecret(upstream.Token)
-	if err != nil {
-		return synced, err
-	}
-	dir := s.repoDir(upstream.Repo)
-	config := s.upstreamGitConfig(token)
-	before, err := s.git.Refs(ctx, dir)
-	if err != nil {
-		return synced, err
-	}
-	if synced.DefaultBranch, err = s.git.RemoteHead(ctx, dir, upstream.URL, config); err != nil {
-		return synced, err
-	}
-	if err := s.git.Fetch(ctx, dir, upstream.URL, config, upstreamRefspecs...); err != nil {
-		return synced, err
-	}
-	after, err := s.git.Refs(ctx, dir)
-	if err != nil {
-		return synced, err
-	}
-	branches := trackedBranches(upstream, synced.DefaultBranch)
-	for _, branch := range reset {
-		if !slices.Contains(branches, branch) {
-			return synced, store.InvalidError(branch + " isn't a tracked branch")
-		}
-	}
-	for _, branch := range branches {
-		previous := before[upstreamBranches+branch]
-		outcome, err := s.syncBranch(ctx, dir, branch, previous, after, slices.Contains(reset, branch))
-		if err != nil {
-			return synced, err
-		}
-		synced.Branches = append(synced.Branches, outcome)
-	}
-	if _, err := s.git.ResolveCommit(ctx, dir, "HEAD"); err != nil && synced.DefaultBranch != "" {
-		err = s.git.SetHead(ctx, dir, synced.DefaultBranch)
-		return synced, err
-	}
-	return synced, nil
-}
-
-func (s *Server) syncBranch(
-	ctx context.Context,
-	dir, branch, previous string,
-	refs map[string]string,
-	reset bool,
-) (branchSync, error) {
-	remote := refs[upstreamBranches+branch]
-	local := refs["refs/heads/"+branch]
-	outcome := branchSync{Branch: branch, Local: local, Upstream: remote}
-	switch {
-	case remote == "":
-		outcome.Result = "gone"
-		return outcome, nil
-	case local == remote:
-		outcome.Result = "unchanged"
-		return outcome, nil
-	case local == "":
-		outcome.Result = "created"
-	case reset:
-		outcome.Result = "reset"
-	default:
-		forward, err := s.git.IsAncestor(ctx, dir, local, remote)
-		if err != nil {
-			return outcome, err
-		}
-		switch {
-		case forward:
-			outcome.Result = "fast-forwarded"
-		case local == previous:
-			outcome.Result = "followed"
-		default:
-			outcome.Result = "diverged"
-			return outcome, nil
-		}
-	}
-	expected := local
-	if expected == "" {
-		expected = strings.Repeat("0", len(remote))
-	}
-	if err := s.git.UpdateRef(ctx, dir, "refs/heads/"+branch, remote, expected); err != nil {
-		return outcome, conflict(branch + " moved during the sync; sync again")
-	}
-	outcome.Previous, outcome.Local = local, remote
-	return outcome, nil
-}
-
-func (s *Server) announceSync(ctx context.Context, repo string, actor store.Actor, synced syncedEvent) (int64, error) {
-	eventID, err := s.store.AddEvent(ctx, "upstream.synced", repo, actor, synced)
-	if err != nil {
-		return 0, err
-	}
-	updates := []RefUpdate{}
-	for _, branch := range synced.Branches {
-		if !slices.Contains([]string{"created", "fast-forwarded", "followed", "reset"}, branch.Result) {
-			continue
-		}
-		old := branch.Previous
-		if old == "" {
-			old = strings.Repeat("0", len(branch.Local))
-		}
-		updates = append(updates, RefUpdate{Ref: "refs/heads/" + branch.Branch, Old: old, New: branch.Local})
-	}
-	if len(updates) == 0 {
-		return eventID, nil
-	}
-	if _, err := s.store.AddEvent(ctx, "push", repo, actor, PushEvent{Method: "upstream", Refs: updates}); err != nil {
-		return eventID, err
-	}
-	dir := s.repoDir(repo)
-	work := push{db: s.store, git: s.git, dir: dir, repo: repo, actor: actor, updates: updates}
-	if _, _, err := work.syncPulls(ctx); err != nil {
-		return eventID, err
-	}
-	if _, err := work.mergePulls(ctx, s.git.DefaultBranch(ctx, dir)); err != nil {
-		return eventID, err
-	}
-	_, err = work.checkConflicts(ctx)
-	return eventID, err
 }

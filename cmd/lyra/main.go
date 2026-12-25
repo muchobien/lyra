@@ -134,13 +134,7 @@ func addUpstreamFlags(command *cobra.Command, config *server.Config) {
 		&config.GitHubURL,
 		"github-url",
 		envOr("LYRA_GITHUB_URL", "https://github.com"),
-		"GitHub host that upstream repositories are fetched from and promoted to (LYRA_GITHUB_URL)",
-	)
-	flags.StringVar(
-		&config.GitHubAPIURL,
-		"github-api-url",
-		envOr("LYRA_GITHUB_API_URL", "https://api.github.com"),
-		"GitHub REST API that promotions open pull requests through (LYRA_GITHUB_API_URL)",
+		"GitHub host that mirrored repositories are fetched from (LYRA_GITHUB_URL)",
 	)
 }
 

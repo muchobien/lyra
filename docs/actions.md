@@ -102,7 +102,7 @@ latest run of each workflow and event for the pull request's head commit, with a
 ## Hosting actions
 
 `--actions-owners` (`LYRA_ACTIONS_OWNERS`, comma-separated, default none) names owners
-whose repositories hold actions, such as `actions` for mirrors of upstream actions:
+whose repositories hold actions, such as `actions` for [mirrors](upstream.md) of GitHub's:
 
 - **Anonymous clones:** anyone can clone and fetch their repositories over Git HTTP,
   because the runner clones actions without credentials. Pushes, the API and the web UI

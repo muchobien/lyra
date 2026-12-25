@@ -38,7 +38,7 @@ type meView struct {
 type createRepoRequest struct {
 	Name        string              `json:"name" doc:"owner/name"`
 	Description string              `json:"description,omitzero"`
-	Upstream    *setUpstreamRequest `json:"upstream,omitzero" doc:"Import from GitHub: set this upstream and sync."`
+	Upstream    *setUpstreamRequest `json:"upstream,omitzero" doc:"Mirror GitHub: set this upstream and sync."`
 }
 
 type repoCreated struct {
@@ -135,9 +135,6 @@ func (s *Server) handleCreateRepo(r *http.Request, input *bodyInput[createRepoRe
 	if request.Upstream != nil {
 		if _, err := s.upstreamURL(request.Upstream.URL); err != nil {
 			return nil, err
-		}
-		if request.Upstream.Token == "" {
-			return nil, badRequest("a token is required to import from GitHub")
 		}
 	}
 	repo, err := s.store.CreateRepo(ctx, request.Name, request.Description, id.actor.User)

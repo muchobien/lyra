@@ -36,9 +36,6 @@ bottom one's base, bottom first:
   none (HTTP 409). Only squash merges are possible.
 - Pull requests stacked above the merged ones are retargeted to the base.
 
-Stacks exist only in Lyra. Each pull request in one is
-[promoted](upstream.md#stacked-pull-requests) on its own.
-
 ## How pushes update them
 
 - A push to an open pull request's head branch updates it (`pr.synchronized`).

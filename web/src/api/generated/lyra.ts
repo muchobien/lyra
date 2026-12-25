@@ -82,9 +82,6 @@ import type {
   OwnerGroup,
   OwnerWrite,
   PreviewReleaseNotesParams,
-  PromoteRequest,
-  Promotion,
-  PromotionResult,
   Pull,
   PullPatch,
   PullView,
@@ -120,15 +117,14 @@ import type {
   StackPull,
   StatusView,
   StorageCheck,
-  SyncUpstreamRequest,
   Tag,
   Token,
   TokenCreated,
   TreeResponse,
   UploadAssetParams,
   UploadAttachmentParams,
+  Upstream,
   UpstreamSync,
-  UpstreamView,
   UpstreamWrite,
   ValueRequest,
   Variable,
@@ -4836,431 +4832,6 @@ export const useDeleteLabel = <TError = ErrorType<ErrorBody>,
       return useMutation(getDeleteLabelMutationOptions(options), queryClient);
     }
 
-export const getListPromotionsUrl = (owner: string,
-    repo: string,) => {
-
-
-
-
-  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions`
-}
-
-/**
- * Scope: read.
- * @summary List promotions, newest first
- */
-export const listPromotions = async (owner: string,
-    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<Promotion[]> => {
-
-  return orvalFetch<Promotion[]>(getListPromotionsUrl(owner,repo),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListPromotionsQueryKey = (owner: string,
-    repo: string,) => {
-    return [
-    `/api/repos/${owner}/${repo}/promotions`
-    ] as const;
-    }
-
-
-export const getListPromotionsQueryOptions = <TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(owner: string,
-    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListPromotionsQueryKey(owner,repo);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPromotions>>> = ({ signal }) => listPromotions(owner,repo, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListPromotionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPromotions>>>
-export type ListPromotionsQueryError = ErrorType<ErrorBody>
-
-
-/**
- * Scope: read.
- * @summary List promotions, newest first
- */
-export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listPromotions>>,
-          TError,
-          Awaited<ReturnType<typeof listPromotions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary List promotions, newest first
- */
-export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listPromotions>>,
-          TError,
-          Awaited<ReturnType<typeof listPromotions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary List promotions, newest first
- */
-export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary List promotions, newest first
- */
-export function useListPromotions<TData = Awaited<ReturnType<typeof listPromotions>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPromotions>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListPromotionsQueryOptions(owner,repo,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getPromoteUrl = (owner: string,
-    repo: string,) => {
-
-
-
-
-  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions`
-}
-
-/**
- * Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
- * @summary Promote a pull request or branch to GitHub as a pull request
- */
-export const promote = async (owner: string,
-    repo: string,
-    promoteRequest: PromoteRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<PromotionResult> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return orvalFetch<PromotionResult>(getPromoteUrl(owner,repo),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(promoteRequest)
-  }
-);}
-
-
-
-
-
-export const getPromoteMutationKey = () => ['promote'] as const;
-
-export const getPromoteMutationOptions = <TError = ErrorType<ErrorBody>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext> => {
-
-const mutationKey = getPromoteMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof promote>>, PromoteMutationVariables> = (props) => {
-          const {owner,repo,data} = props ?? {};
-
-          return  promote(owner,repo,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PromoteMutationResult = NonNullable<Awaited<ReturnType<typeof promote>>>
-    export type PromoteMutationBody = PromoteRequest
-    export type PromoteMutationError = ErrorType<ErrorBody>
-    export type PromoteMutationVariables = {owner: string;repo: string;data: PromoteRequest}
-
-    /**
- * Scope: admin; read with dry_run. Rebases or squashes the work onto GitHub's branch, pushes it to a GitHub branch of the same name with a lease, and opens or updates a GitHub pull request. A base that is another promoted branch stacks the GitHub pull request on that one's branch.
- * @summary Promote a pull request or branch to GitHub as a pull request
- */
-export const usePromote = <TError = ErrorType<ErrorBody>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promote>>, TError,PromoteMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof promote>>,
-        TError,
-        PromoteMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPromoteMutationOptions(options), queryClient);
-    }
-
-export const getGetPromotionUrl = (owner: string,
-    repo: string,
-    number: number,) => {
-
-
-
-
-  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions/${encodeURIComponent(String(number))}`
-}
-
-/**
- * Scope: read.
- * @summary Get a promotion
- */
-export const getPromotion = async (owner: string,
-    repo: string,
-    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<Promotion> => {
-
-  return orvalFetch<Promotion>(getGetPromotionUrl(owner,repo,number),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetPromotionQueryKey = (owner: string,
-    repo: string,
-    number: number,) => {
-    return [
-    `/api/repos/${owner}/${repo}/promotions/${number}`
-    ] as const;
-    }
-
-
-export const getGetPromotionQueryOptions = <TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(owner: string,
-    repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetPromotionQueryKey(owner,repo,number);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromotion>>> = ({ signal }) => getPromotion(owner,repo,number, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetPromotionQueryResult = NonNullable<Awaited<ReturnType<typeof getPromotion>>>
-export type GetPromotionQueryError = ErrorType<ErrorBody>
-
-
-/**
- * Scope: read.
- * @summary Get a promotion
- */
-export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string,
-    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPromotion>>,
-          TError,
-          Awaited<ReturnType<typeof getPromotion>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary Get a promotion
- */
-export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPromotion>>,
-          TError,
-          Awaited<ReturnType<typeof getPromotion>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary Get a promotion
- */
-export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Scope: read.
- * @summary Get a promotion
- */
-export function useGetPromotion<TData = Awaited<ReturnType<typeof getPromotion>>, TError = ErrorType<ErrorBody>>(
- owner: string,
-    repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotion>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetPromotionQueryOptions(owner,repo,number,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getRetryPromotionUrl = (owner: string,
-    repo: string,
-    number: number,) => {
-
-
-
-
-  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/promotions/${encodeURIComponent(String(number))}/retry`
-}
-
-/**
- * Scope: admin.
- * @summary Push a failed promotion's commit and open its GitHub pull request again
- */
-export const retryPromotion = async (owner: string,
-    repo: string,
-    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<PromotionResult> => {
-
-  return orvalFetch<PromotionResult>(getRetryPromotionUrl(owner,repo,number),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getRetryPromotionMutationKey = () => ['retryPromotion'] as const;
-
-export const getRetryPromotionMutationOptions = <TError = ErrorType<ErrorBody>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext> => {
-
-const mutationKey = getRetryPromotionMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryPromotion>>, RetryPromotionMutationVariables> = (props) => {
-          const {owner,repo,number} = props ?? {};
-
-          return  retryPromotion(owner,repo,number,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RetryPromotionMutationResult = NonNullable<Awaited<ReturnType<typeof retryPromotion>>>
-
-    export type RetryPromotionMutationError = ErrorType<ErrorBody>
-    export type RetryPromotionMutationVariables = {owner: string;repo: string;number: number}
-
-    /**
- * Scope: admin.
- * @summary Push a failed promotion's commit and open its GitHub pull request again
- */
-export const useRetryPromotion = <TError = ErrorType<ErrorBody>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryPromotion>>, TError,RetryPromotionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof retryPromotion>>,
-        TError,
-        RetryPromotionMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRetryPromotionMutationOptions(options), queryClient);
-    }
-
 export const getListPullsUrl = (owner: string,
     repo: string,
     params?: ListPullsParams,) => {
@@ -9940,8 +9511,8 @@ export const getDeleteUpstreamUrl = (owner: string,
 }
 
 /**
- * Scope: admin. Branches, pull requests and promotions stay.
- * @summary Remove the upstream and the refs fetched from it
+ * Scope: admin. Branches and tags stay.
+ * @summary Stop mirroring
  */
 export const deleteUpstream = async (owner: string,
     repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedWithEvent> => {
@@ -9994,8 +9565,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteUpstreamMutationVariables = {owner: string;repo: string}
 
     /**
- * Scope: admin. Branches, pull requests and promotions stay.
- * @summary Remove the upstream and the refs fetched from it
+ * Scope: admin. Branches and tags stay.
+ * @summary Stop mirroring
  */
 export const useDeleteUpstream = <TError = ErrorType<ErrorBody>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUpstream>>, TError,DeleteUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
@@ -10018,13 +9589,13 @@ export const getGetUpstreamUrl = (owner: string,
 }
 
 /**
- * Scope: read. The token is never returned.
- * @summary The GitHub repository this one syncs from, with its tracked branches
+ * Scope: read.
+ * @summary The GitHub repository this one mirrors, with its last sync
  */
 export const getUpstream = async (owner: string,
-    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamView> => {
+    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<Upstream> => {
 
-  return orvalFetch<UpstreamView>(getGetUpstreamUrl(owner,repo),
+  return orvalFetch<Upstream>(getGetUpstreamUrl(owner,repo),
   {
     ...options,
     method: 'GET'
@@ -10069,8 +9640,8 @@ export type GetUpstreamQueryError = ErrorType<ErrorBody>
 
 
 /**
- * Scope: read. The token is never returned.
- * @summary The GitHub repository this one syncs from, with its tracked branches
+ * Scope: read.
+ * @summary The GitHub repository this one mirrors, with its last sync
  */
 export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
  owner: string,
@@ -10084,8 +9655,8 @@ export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read. The token is never returned.
- * @summary The GitHub repository this one syncs from, with its tracked branches
+ * Scope: read.
+ * @summary The GitHub repository this one mirrors, with its last sync
  */
 export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
  owner: string,
@@ -10099,8 +9670,8 @@ export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read. The token is never returned.
- * @summary The GitHub repository this one syncs from, with its tracked branches
+ * Scope: read.
+ * @summary The GitHub repository this one mirrors, with its last sync
  */
 export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
  owner: string,
@@ -10108,8 +9679,8 @@ export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read. The token is never returned.
- * @summary The GitHub repository this one syncs from, with its tracked branches
+ * Scope: read.
+ * @summary The GitHub repository this one mirrors, with its last sync
  */
 export function useGetUpstream<TData = Awaited<ReturnType<typeof getUpstream>>, TError = ErrorType<ErrorBody>>(
  owner: string,
@@ -10140,8 +9711,8 @@ export const getSetUpstreamUrl = (owner: string,
 }
 
 /**
- * Scope: admin. Doesn't sync; call syncUpstream for that.
- * @summary Set the GitHub repository this one syncs from
+ * Scope: admin. The repository then refuses pushes and merges. Doesn't sync; call syncUpstream for that.
+ * @summary Set the public GitHub repository this one mirrors
  */
 export const setUpstream = async (owner: string,
     repo: string,
@@ -10209,8 +9780,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetUpstreamMutationVariables = {owner: string;repo: string;data: SetUpstreamRequest}
 
     /**
- * Scope: admin. Doesn't sync; call syncUpstream for that.
- * @summary Set the GitHub repository this one syncs from
+ * Scope: admin. The repository then refuses pushes and merges. Doesn't sync; call syncUpstream for that.
+ * @summary Set the public GitHub repository this one mirrors
  */
 export const useSetUpstream = <TError = ErrorType<ErrorBody>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUpstream>>, TError,SetUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
@@ -10233,33 +9804,18 @@ export const getSyncUpstreamUrl = (owner: string,
 }
 
 /**
- * Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
- * @summary Fetch the upstream and move the tracked branches
+ * Scope: write. Moves the refs that changed on GitHub. Other branches, and tags GitHub doesn't have, stay. The first sync is refused when the branch has commits GitHub doesn't.
+ * @summary Copy GitHub's default branch and tags
  */
 export const syncUpstream = async (owner: string,
-    repo: string,
-    syncUpstreamRequest: SyncUpstreamRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamSync> => {
+    repo: string, options?: Parameters<typeof orvalFetch>[1]): Promise<UpstreamSync> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return orvalFetch<UpstreamSync>(getSyncUpstreamUrl(owner,repo),
+  return orvalFetch<UpstreamSync>(getSyncUpstreamUrl(owner,repo),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(syncUpstreamRequest)
+    method: 'POST'
+
+
   }
 );}
 
@@ -10284,9 +9840,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncUpstream>>, SyncUpstreamMutationVariables> = (props) => {
-          const {owner,repo,data} = props ?? {};
+          const {owner,repo} = props ?? {};
 
-          return  syncUpstream(owner,repo,data,requestOptions)
+          return  syncUpstream(owner,repo,requestOptions)
         }
 
 
@@ -10297,13 +9853,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SyncUpstreamMutationResult = NonNullable<Awaited<ReturnType<typeof syncUpstream>>>
-    export type SyncUpstreamMutationBody = SyncUpstreamRequest
+
     export type SyncUpstreamMutationError = ErrorType<ErrorBody>
-    export type SyncUpstreamMutationVariables = {owner: string;repo: string;data: SyncUpstreamRequest}
+    export type SyncUpstreamMutationVariables = {owner: string;repo: string}
 
     /**
- * Scope: write; admin with reset. Fetches every GitHub branch and tag into refs/upstream/, then moves each tracked branch when it has no commits of its own. Other branches are never touched.
- * @summary Fetch the upstream and move the tracked branches
+ * Scope: write. Moves the refs that changed on GitHub. Other branches, and tags GitHub doesn't have, stay. The first sync is refused when the branch has commits GitHub doesn't.
+ * @summary Copy GitHub's default branch and tags
  */
 export const useSyncUpstream = <TError = ErrorType<ErrorBody>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncUpstream>>, TError,SyncUpstreamMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}

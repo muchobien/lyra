@@ -163,12 +163,12 @@ func (s *Server) stackMergePolicy(
 	path []store.Pull,
 	request stackMergeRequest,
 ) (branchPolicy, error) {
-	synced, err := syncedBranches(ctx, s.store, repo)
+	mirror, err := mirrored(ctx, s.store, repo)
 	if err != nil {
 		return branchPolicy{}, err
 	}
-	if slices.Contains(synced, trunk) {
-		return branchPolicy{}, conflict(trunk + " is synced from GitHub; promote the pull requests instead")
+	if mirror {
+		return branchPolicy{}, conflict(repo + " mirrors a GitHub repository and refuses merges")
 	}
 	rules, err := s.store.Rules(ctx, repo)
 	if err != nil {

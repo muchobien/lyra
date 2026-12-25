@@ -8,7 +8,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
-	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -98,36 +98,28 @@ saved file's path and size.`,
 }
 
 func (app *app) repoCreateCommand() *cobra.Command {
-	var description, upstream, tokenFile string
-	var tracked []string
+	var description, upstream string
+	var interval time.Duration
 	create := &cobra.Command{
 		Use:   "create <owner>/<name>",
-		Short: "Create a repository under an existing owner, optionally imported from GitHub",
-		Long: `Create a repository under an existing owner. With --upstream and --token-file, import
-it from GitHub: the upstream is set and synced before the command returns, and the repository
-isn't created when that fails. See lyra upstream --help.`,
+		Short: "Create a repository under an existing owner, optionally as a mirror of a GitHub one",
+		Long: `Create a repository under an existing owner. With --upstream, it mirrors a public GitHub
+repository: the first sync runs before the command returns, and the repository isn't created
+when that fails. --interval repeats the sync. See lyra upstream --help.`,
 		Args: ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body := lyraapi.CreateRepoRequest{Name: args[0], Description: &description}
 			if upstream != "" {
-				if tokenFile == "" {
-					return UsageError{errors.New("--upstream needs --token-file")}
-				}
-				token, err := readInput(cmd, tokenFile)
-				if err != nil {
-					return err
-				}
-				value := strings.TrimSpace(string(token))
-				body.Upstream = &lyraapi.SetUpstreamRequest{Url: upstream, Token: &value, Tracked: &tracked}
+				minutes := int64(interval / time.Minute)
+				body.Upstream = &lyraapi.SetUpstreamRequest{Url: upstream, SyncInterval: &minutes}
 			}
 			return app.show(cmd)(app.client.api.CreateRepo(cmd.Context(), body))
 		},
 	}
 	flags := create.Flags()
 	flags.StringVar(&description, "description", "", "repository description")
-	flags.StringVar(&upstream, "upstream", "", "GitHub repository to import, such as https://github.com/acme/api")
-	flags.StringVar(&tokenFile, "token-file", "", "file with the GitHub token for --upstream, or - for stdin")
-	flags.StringSliceVar(&tracked, "track", nil, "branches besides the default branch to keep in sync")
+	flags.StringVar(&upstream, "upstream", "", "public GitHub repository to mirror (https://github.com/<owner>/<repo>)")
+	flags.DurationVar(&interval, "interval", 0, "with --upstream, sync this often, such as 24h (0: only on request)")
 	return create
 }
 

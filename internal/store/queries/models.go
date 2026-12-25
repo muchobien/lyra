@@ -35,7 +35,6 @@ type Attachment struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
-	GithubUrl   string    `json:"github_url"`
 }
 
 type BranchRule struct {
@@ -168,35 +167,6 @@ type Owner struct {
 	Description string    `json:"description"`
 	User        string    `json:"user"`
 	CreatedAt   time.Time `json:"created_at"`
-}
-
-type Promotion struct {
-	ID         int64     `json:"id"`
-	Repo       string    `json:"repo"`
-	Pull       int64     `json:"pull"`
-	Source     string    `json:"source"`
-	SourceSha  string    `json:"source_sha"`
-	Mode       string    `json:"mode"`
-	Base       string    `json:"base"`
-	BaseSha    string    `json:"base_sha"`
-	CommitSha  string    `json:"commit_sha"`
-	Target     string    `json:"target"`
-	Title      string    `json:"title"`
-	Body       string    `json:"body"`
-	Draft      bool      `json:"draft"`
-	Status     string    `json:"status"`
-	Error      string    `json:"error"`
-	GithubPull int64     `json:"github_pull"`
-	GithubUrl  string    `json:"github_url"`
-	User       string    `json:"user"`
-	Via        string    `json:"via"`
-	Agent      string    `json:"agent"`
-	Session    string    `json:"session"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
-	Labels     string    `json:"labels"`
-	Assignees  string    `json:"assignees"`
-	Reviewers  string    `json:"reviewers"`
 }
 
 type Pull struct {
@@ -349,21 +319,14 @@ type Token struct {
 }
 
 type Upstream struct {
-	Repo             string       `json:"repo"`
-	Url              string       `json:"url"`
-	Token            []byte       `json:"token"`
-	DefaultBranch    string       `json:"default_branch"`
-	Tracked          string       `json:"tracked"`
-	SyncInterval     int64        `json:"sync_interval"`
-	SyncedAt         sql.NullTime `json:"synced_at"`
-	SyncError        string       `json:"sync_error"`
-	User             string       `json:"user"`
-	CreatedAt        time.Time    `json:"created_at"`
-	SigningPublicKey string       `json:"signing_public_key"`
-	SignerLogin      string       `json:"signer_login"`
-	SignerName       string       `json:"signer_name"`
-	SignerEmail      string       `json:"signer_email"`
-	GithubKeyID      int64        `json:"github_key_id"`
+	Repo          string       `json:"repo"`
+	Url           string       `json:"url"`
+	DefaultBranch string       `json:"default_branch"`
+	SyncInterval  int64        `json:"sync_interval"`
+	SyncedAt      sql.NullTime `json:"synced_at"`
+	SyncError     string       `json:"sync_error"`
+	User          string       `json:"user"`
+	CreatedAt     time.Time    `json:"created_at"`
 }
 
 type Variable struct {
