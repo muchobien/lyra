@@ -336,6 +336,12 @@ SELECT * FROM runs WHERE repo = ? ORDER BY number DESC LIMIT ?;
 -- name: UpdateRunStatus :exec
 UPDATE runs SET status = ?, started_at = ?, stopped_at = ? WHERE id = ?;
 
+-- name: SetRunConcurrency :exec
+UPDATE runs SET concurrency_group = ?, cancel_in_progress = ? WHERE id = ?;
+
+-- name: ListActiveRunsInGroup :many
+SELECT * FROM runs WHERE repo = ? AND concurrency_group = ? AND status IN ('waiting', 'running') ORDER BY id;
+
 -- name: CreateJob :one
 INSERT INTO jobs (run_id, job_key, name, needs, runs_on, conditional, payload, status)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -348,7 +354,16 @@ SELECT * FROM jobs WHERE run_id = ? ORDER BY id;
 SELECT * FROM jobs WHERE id = ?;
 
 -- name: ListWaitingJobs :many
-SELECT * FROM jobs WHERE status = 'waiting' ORDER BY id;
+SELECT jobs.* FROM jobs JOIN runs ON runs.id = jobs.run_id
+WHERE jobs.status = 'waiting' AND (runs.status = 'running' OR runs.concurrency_group = '' OR NOT EXISTS (
+	SELECT 1 FROM runs AS other
+	WHERE other.repo = runs.repo AND other.concurrency_group = runs.concurrency_group AND other.id != runs.id
+	AND (other.status = 'running' OR EXISTS (
+		SELECT 1 FROM tasks JOIN jobs AS held ON held.id = tasks.job_id
+		WHERE held.run_id = other.id AND tasks.status = 'running'
+	))
+))
+ORDER BY jobs.id;
 
 -- name: UpdateJob :exec
 UPDATE jobs SET status = ?, attempt = ?, outputs = ?, started_at = ?, stopped_at = ? WHERE id = ?;

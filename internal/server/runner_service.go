@@ -276,13 +276,9 @@ func (service runnerService) buildTask(
 		return nil, err
 	}
 	secrets["GITHUB_TOKEN"], secrets["FORGEJO_TOKEN"] = token, token
-	stored, err := service.server.store.Variables(ctx, run.Repo)
+	variables, err := repoVariables(ctx, service.server.store, run.Repo)
 	if err != nil {
 		return nil, err
-	}
-	variables := map[string]string{}
-	for _, variable := range stored {
-		variables[variable.Name] = variable.Value
 	}
 	return &runnerv1.Task{
 		Id:              assignment.Task.ID,

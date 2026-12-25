@@ -955,6 +955,7 @@ export interface Job {
 export interface Run {
   author: Actor;
   base_ref?: string;
+  concurrency_group?: string;
   created_at: string;
   event: string;
   head_ref?: string;
@@ -994,6 +995,7 @@ export interface RunCancelled {
 export interface RunWrite {
   author: Actor;
   base_ref?: string;
+  concurrency_group?: string;
   created_at: string;
   event: string;
   event_id: number;
