@@ -364,7 +364,7 @@ type CompareWorkspace struct {
 
 // CreateIssueRequest defines model for CreateIssueRequest.
 type CreateIssueRequest struct {
-	// Assignees Logins or agent names; @me is the caller.
+	// Assignees Logins or agent names; @me is the caller, @owner its login.
 	Assignees *[]string `json:"assignees,omitempty"`
 	Body      *string   `json:"body,omitempty"`
 
@@ -1494,7 +1494,7 @@ type StreamEventsParams struct {
 	// Action Glob patterns, such as push or repo.*
 	Action *[]string `form:"action,omitempty" json:"action,omitempty"`
 
-	// Assignee Only *.assigned events for that name; me is the caller.
+	// Assignee Only *.assigned events for that name, me or @owner.
 	Assignee *string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// ExcludeSelf Leave out the caller's own events.
@@ -1590,7 +1590,7 @@ type ListIssuesParams struct {
 	// Label Items carrying every one of these labels.
 	Label *[]string `form:"label,omitempty" json:"label,omitempty"`
 
-	// Assignee Items assigned to every one of these names; @me is the caller.
+	// Assignee Items assigned to every one of these names, @me or @owner.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// Limit Defaults to 100.
@@ -1614,7 +1614,7 @@ type ListPullsParams struct {
 	// Label Items carrying every one of these labels.
 	Label *[]string `form:"label,omitempty" json:"label,omitempty"`
 
-	// Assignee Items assigned to every one of these names; @me is the caller.
+	// Assignee Items assigned to every one of these names, @me or @owner.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// Limit Defaults to 100.

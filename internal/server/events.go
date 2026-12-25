@@ -51,7 +51,7 @@ type eventStreamInput struct {
 	Repo        string   `query:"repo"`
 	Item        int64    `query:"item" doc:"One issue or pull request number; needs repo."`
 	Action      []string `query:"action,explode" doc:"Glob patterns, such as push or repo.*"`
-	Assignee    string   `query:"assignee" doc:"Only *.assigned events for that name; me is the caller."`
+	Assignee    string   `query:"assignee" doc:"Only *.assigned events for that name, me or @owner."`
 	ExcludeSelf bool     `query:"exclude_self" doc:"Leave out the caller's own events."`
 	Since       string   `query:"since" doc:"An event id to start after, or mine with item: see lyra pr wait."`
 	LastEventID string   `header:"Last-Event-ID" doc:"Resume after this event."`
@@ -88,9 +88,10 @@ func parseEventFilter(r *http.Request, input *eventStreamInput) (eventFilter, er
 	if filter.item < 0 || (filter.item > 0 && filter.repo == "") {
 		return filter, badRequest("item must be an issue or pull request number, with repo")
 	}
-	if filter.assignee == "me" || filter.assignee == "@me" {
-		filter.assignee = filter.id.name()
+	if filter.assignee == "me" {
+		filter.assignee = "@me"
 	}
+	filter.assignee = filter.id.resolve([]string{filter.assignee})[0]
 	return filter, nil
 }
 

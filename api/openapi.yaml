@@ -508,7 +508,7 @@ components:
       additionalProperties: false
       properties:
         assignees:
-          description: Logins or agent names; @me is the caller.
+          description: Logins or agent names; @me is the caller, @owner its login.
           items:
             type: string
           type: array
@@ -3373,12 +3373,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Only *.assigned events for that name; me is the caller.
+        - description: Only *.assigned events for that name, me or @owner.
           explode: false
           in: query
           name: assignee
           schema:
-            description: Only *.assigned events for that name; me is the caller.
+            description: Only *.assigned events for that name, me or @owner.
             type: string
         - description: Leave out the caller's own events.
           explode: false
@@ -4359,12 +4359,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Items assigned to every one of these names; @me is the caller.
+        - description: Items assigned to every one of these names, @me or @owner.
           explode: true
           in: query
           name: assignee
           schema:
-            description: Items assigned to every one of these names; @me is the caller.
+            description: Items assigned to every one of these names, @me or @owner.
             items:
               type: string
             type: array
@@ -4750,12 +4750,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Items assigned to every one of these names; @me is the caller.
+        - description: Items assigned to every one of these names, @me or @owner.
           explode: true
           in: query
           name: assignee
           schema:
-            description: Items assigned to every one of these names; @me is the caller.
+            description: Items assigned to every one of these names, @me or @owner.
             items:
               type: string
             type: array

@@ -60,8 +60,11 @@ func (id *identity) name() string {
 func (id *identity) resolve(names []string) []string {
 	resolved := []string{}
 	for _, name := range names {
-		if name == "@me" {
+		switch name {
+		case "@me":
 			name = id.name()
+		case "@owner":
+			name = id.actor.User
 		}
 		resolved = append(resolved, name)
 	}

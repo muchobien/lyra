@@ -63,7 +63,7 @@ type createIssueRequest struct {
 	Title     string   `json:"title"`
 	Body      string   `json:"body,omitzero"`
 	Labels    []string `json:"labels,omitzero" doc:"Labels must exist."`
-	Assignees []string `json:"assignees,omitzero" doc:"Logins or agent names; @me is the caller."`
+	Assignees []string `json:"assignees,omitzero" doc:"Logins or agent names; @me is the caller, @owner its login."`
 }
 
 type editItemRequest struct {
@@ -99,7 +99,7 @@ type listItemsInput struct {
 	RepoPath
 	State    string   `query:"state" doc:"open (default), closed or all; merged too for pull requests."`
 	Label    []string `query:"label,explode" doc:"Items carrying every one of these labels."`
-	Assignee []string `query:"assignee,explode" doc:"Items assigned to every one of these names; @me is the caller."`
+	Assignee []string `query:"assignee,explode" doc:"Items assigned to every one of these names, @me or @owner."`
 	Limit    int      `query:"limit" doc:"Defaults to 100."`
 	Q        string   `query:"q" doc:"Search the title or an exact issue/pull request number."`
 	Head     string   `query:"head" doc:"Pull requests from this branch; ignored for issues."`

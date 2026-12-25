@@ -53,4 +53,5 @@ recorded with every write and push, so you can tell agents apart. Inside Claude 
 Codex, the CLI defaults the agent to `claude` or `codex` and the session to that session's
 id. They also decide who
 "someone else" is when [waiting for events](events.md), and `@me` resolves to the agent
-name when one is set.
+name when one is set. `@owner` always resolves to the login behind the request: the person
+an agent works for.
