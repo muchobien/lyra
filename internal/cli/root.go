@@ -2,6 +2,8 @@ package cli
 
 import (
 	"github.com/spf13/cobra"
+
+	"github.com/muchobien/lyra/internal/cli/lyraapi"
 )
 
 type app struct {
@@ -10,7 +12,7 @@ type app struct {
 	fields []string
 }
 
-func Root() *cobra.Command {
+func Root(build lyraapi.BuildInfo) *cobra.Command {
 	app := &app{client: newClient()}
 	root := &cobra.Command{
 		Use:   "lyra",
@@ -76,8 +78,26 @@ LYRA_REPO, then the git remote of the working directory that points at the Lyra 
 		app.secretCommand(),
 		app.variableCommand(),
 		app.adminCommand(),
+		app.versionCommand(build),
 	)
 	return root
+}
+
+func (app *app) versionCommand(build lyraapi.BuildInfo) *cobra.Command {
+	var server bool
+	version := &cobra.Command{
+		Use:   "version",
+		Short: "Show the version, commit and build date of this binary, or of the server",
+		Args:  ExactArgs(0),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if server {
+				return app.show(cmd)(app.client.api.GetVersion(cmd.Context()))
+			}
+			return app.emitIndented(cmd, build)
+		},
+	}
+	version.Flags().BoolVar(&server, "server", false, "show the version the server runs instead")
+	return version
 }
 
 func (app *app) meCommand() *cobra.Command {

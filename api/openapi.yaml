@@ -254,6 +254,23 @@ components:
         - ahead
         - behind
       type: object
+    BuildInfo:
+      additionalProperties: false
+      properties:
+        commit:
+          type: string
+        date:
+          type: string
+        go:
+          type: string
+        version:
+          type: string
+      required:
+        - commit
+        - date
+        - go
+        - version
+      type: object
     Check:
       additionalProperties: false
       properties:
@@ -6954,6 +6971,26 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Revoke a token
+      tags:
+        - Account
+  /api/version:
+    get:
+      description: "Scope: any."
+      operationId: getVersion
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildInfo"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: The server's version, commit and build date
       tags:
         - Account
   /{owner}/{repo}/archive/{archive}:

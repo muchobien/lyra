@@ -1230,6 +1230,13 @@ export interface RevokedID {
   revoked: number;
 }
 
+export interface BuildInfo {
+  commit: string;
+  date: string;
+  go: string;
+  version: string;
+}
+
 export type ListEventsParams = {
   repo?: string;
   /** 1 to 1000; defaults to 50. */

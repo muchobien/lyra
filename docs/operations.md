@@ -17,6 +17,9 @@ docker run -p 8080:8080 -v lyra-data:/data \
   ghcr.io/muchobien/lyra:main
 ```
 
+`lyra version` shows the version, commit and build date of the binary it runs from, and
+`lyra version --server` those of the server (`GET /api/version`, any scope).
+
 ## Data directory
 
 The data directory (`--data`, `/data` in the image) holds:

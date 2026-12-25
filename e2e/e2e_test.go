@@ -488,6 +488,16 @@ func TestCLI(test *testing.T) {
 	if result := startLyraWith(test, srv, token, noConfig, "version")(); result.code != 0 {
 		test.Errorf("version without a URL: %+v", result)
 	}
+	if result := startLyraWith(test, srv, token, noConfig, "version", "--server")(); result.code != 1 || !strings.Contains(result.stderr, "LYRA_URL isn't set") {
+		test.Errorf("version --server without a URL: %+v", result)
+	}
+	local, remote := runLyra(test, srv, token, "version"), runLyra(test, srv, token, "version", "--server")
+	if remote.code != 0 || compactJSON(test, []byte(remote.stdout)) != compactJSON(test, []byte(local.stdout)) {
+		test.Errorf("version --server = %+v, want %+v", remote, local)
+	}
+	if result := runLyra(test, srv, token, "version", "--server", "--jq", ".go"); !strings.HasPrefix(result.stdout, "go1.") {
+		test.Errorf("version --server --jq .go = %+v", result)
+	}
 
 	for _, repo := range []string{"acme/demo", "beta/tool"} {
 		if result := runLyra(test, srv, token, "label", "create", "-R", repo, strings.Replace(repo, "/", "-", 1)); result.code != 0 {

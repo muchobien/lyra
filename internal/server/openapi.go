@@ -93,6 +93,10 @@ func (s *Server) registerAccount(api huma.API) {
 		Summary: "The caller's identity", Description: "Scope: any.",
 	}, s.handleMe)
 	register(api, huma.Operation{
+		OperationID: "getVersion", Method: http.MethodGet, Path: "/api/version", Tags: tags,
+		Summary: "The server's version, commit and build date", Description: "Scope: any.",
+	}, s.handleVersion)
+	register(api, huma.Operation{
 		OperationID: "listTokens", Method: http.MethodGet, Path: "/api/tokens", Tags: tags,
 		Summary: "List the caller's tokens", Description: "Scope: admin, unrestricted.",
 	}, s.handleListTokens)
