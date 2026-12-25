@@ -1496,7 +1496,7 @@ type StreamEventsParams struct {
 	// Action Glob patterns, such as push or repo.*
 	Action *[]string `form:"action,omitempty" json:"action,omitempty"`
 
-	// Assignee Only *.assigned events for that name, me or @owner.
+	// Assignee Only assignments to that name, me or @owner, also when opened.
 	Assignee *string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// ExcludeSelf Leave out the caller's own events.

@@ -133,4 +133,12 @@ func TestWait(test *testing.T) {
 	if assigned := parseWaited(test, waiting()); assigned.Action != "issue.assigned" || assigned.Fields.Assignee != "e2e-agent" || assigned.Item != 2 {
 		test.Errorf("work queue wait = %+v %s", assigned.Event, assigned.Data)
 	}
+
+	waiting = startLyra(test, srv, token, "event", "wait", "--assignee", "me", "--timeout", "20s")
+	settle()
+	human(http.MethodPost, "/api/repos/acme/demo/issues", `{"title":"For someone else","assignees":["someone-else"]}`)
+	human(http.MethodPost, "/api/repos/acme/demo/issues", `{"title":"For the agent","assignees":["e2e-agent"]}`)
+	if opened := parseWaited(test, waiting()); opened.Action != "issue.opened" || opened.Item != 4 {
+		test.Errorf("work queue wait for an issue opened with its assignee = %+v %s", opened.Event, opened.Data)
+	}
 }

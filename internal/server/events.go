@@ -32,7 +32,8 @@ type eventFilter struct {
 }
 
 type assignment struct {
-	Assignee string `json:"assignee"`
+	Assignee  string   `json:"assignee"`
+	Assignees []string `json:"assignees"`
 }
 
 func sameActor(first, second store.Actor) bool {
@@ -51,7 +52,7 @@ type eventStreamInput struct {
 	Repo        string   `query:"repo"`
 	Item        int64    `query:"item" doc:"One issue or pull request number; needs repo."`
 	Action      []string `query:"action,explode" doc:"Glob patterns, such as push or repo.*"`
-	Assignee    string   `query:"assignee" doc:"Only *.assigned events for that name, me or @owner."`
+	Assignee    string   `query:"assignee" doc:"Only assignments to that name, me or @owner, also when opened."`
 	ExcludeSelf bool     `query:"exclude_self" doc:"Leave out the caller's own events."`
 	Since       string   `query:"since" doc:"An event id to start after, or mine with item: see lyra pr wait."`
 	LastEventID string   `header:"Last-Event-ID" doc:"Resume after this event."`
@@ -97,9 +98,13 @@ func parseEventFilter(r *http.Request, input *eventStreamInput) (eventFilter, er
 
 func (filter eventFilter) assigns(event store.Event) bool {
 	var data assignment
-	return strings.HasSuffix(event.Action, ".assigned") &&
-		json.Unmarshal(event.Data, &data) == nil &&
-		data.Assignee == filter.assignee
+	if json.Unmarshal(event.Data, &data) != nil {
+		return false
+	}
+	if strings.HasSuffix(event.Action, ".opened") {
+		return slices.Contains(data.Assignees, filter.assignee)
+	}
+	return strings.HasSuffix(event.Action, ".assigned") && data.Assignee == filter.assignee
 }
 
 func (filter eventFilter) matches(event store.Event) bool {

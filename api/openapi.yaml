@@ -3377,12 +3377,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Only *.assigned events for that name, me or @owner.
+        - description: Only assignments to that name, me or @owner, also when opened.
           explode: false
           in: query
           name: assignee
           schema:
-            description: Only *.assigned events for that name, me or @owner.
+            description: Only assignments to that name, me or @owner, also when opened.
             type: string
         - description: Leave out the caller's own events.
           explode: false
