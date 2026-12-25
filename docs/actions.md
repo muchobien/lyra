@@ -43,6 +43,11 @@ nothing queues runs and `lyra workflow run` is refused, like in an
   runner gets the oldest waiting job whose `runs-on` labels it all has.
 - **Needs:** a job waits for the jobs it needs and gets their outputs and results. If one
   didn't succeed, the job is skipped without reaching a runner, unless it has an `if:`.
+- **Concurrency:** a workflow's `concurrency` puts its runs in a group, within the repository;
+  names ignore case and can use the `github`, `inputs` and `vars` contexts. One run of a group
+  runs at a time and one waits: a new run, or a rerun, cancels the one waiting, and with
+  `cancel-in-progress: true` the one running too, then starts once its runner has stopped.
+  `concurrency_group` in `lyra run view` is the group. `concurrency` on a job is ignored.
 - **Job token:** `github.token` (also `secrets.GITHUB_TOKEN`) works while the job runs, with
   `write` access to its own repository only: for Git over HTTPS, the API and the `lyra` CLI.
   Writes are recorded as `job:<repo>#<run>`.

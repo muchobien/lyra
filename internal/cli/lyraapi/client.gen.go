@@ -1108,24 +1108,25 @@ type RuleWrite struct {
 
 // Run defines model for Run.
 type Run struct {
-	Author    Actor      `json:"author"`
-	BaseRef   *string    `json:"base_ref,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
-	Event     string     `json:"event"`
-	HeadRef   *string    `json:"head_ref,omitempty"`
-	Id        int64      `json:"id"`
-	Jobs      *[]Job     `json:"jobs,omitempty"`
-	Name      string     `json:"name"`
-	Number    int64      `json:"number"`
-	Pull      *int64     `json:"pull,omitempty"`
-	Ref       string     `json:"ref"`
-	Repo      string     `json:"repo"`
-	Sha       string     `json:"sha"`
-	StartedAt *time.Time `json:"started_at"`
-	Status    string     `json:"status"`
-	StoppedAt *time.Time `json:"stopped_at"`
-	Title     string     `json:"title"`
-	Workflow  string     `json:"workflow"`
+	Author           Actor      `json:"author"`
+	BaseRef          *string    `json:"base_ref,omitempty"`
+	ConcurrencyGroup *string    `json:"concurrency_group,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	Event            string     `json:"event"`
+	HeadRef          *string    `json:"head_ref,omitempty"`
+	Id               int64      `json:"id"`
+	Jobs             *[]Job     `json:"jobs,omitempty"`
+	Name             string     `json:"name"`
+	Number           int64      `json:"number"`
+	Pull             *int64     `json:"pull,omitempty"`
+	Ref              string     `json:"ref"`
+	Repo             string     `json:"repo"`
+	Sha              string     `json:"sha"`
+	StartedAt        *time.Time `json:"started_at"`
+	Status           string     `json:"status"`
+	StoppedAt        *time.Time `json:"stopped_at"`
+	Title            string     `json:"title"`
+	Workflow         string     `json:"workflow"`
 }
 
 // RunCancelled defines model for RunCancelled.
@@ -1136,25 +1137,26 @@ type RunCancelled struct {
 
 // RunWrite defines model for RunWrite.
 type RunWrite struct {
-	Author    Actor      `json:"author"`
-	BaseRef   *string    `json:"base_ref,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
-	Event     string     `json:"event"`
-	EventId   int64      `json:"event_id"`
-	HeadRef   *string    `json:"head_ref,omitempty"`
-	Id        int64      `json:"id"`
-	Jobs      *[]Job     `json:"jobs,omitempty"`
-	Name      string     `json:"name"`
-	Number    int64      `json:"number"`
-	Pull      *int64     `json:"pull,omitempty"`
-	Ref       string     `json:"ref"`
-	Repo      string     `json:"repo"`
-	Sha       string     `json:"sha"`
-	StartedAt *time.Time `json:"started_at"`
-	Status    string     `json:"status"`
-	StoppedAt *time.Time `json:"stopped_at"`
-	Title     string     `json:"title"`
-	Workflow  string     `json:"workflow"`
+	Author           Actor      `json:"author"`
+	BaseRef          *string    `json:"base_ref,omitempty"`
+	ConcurrencyGroup *string    `json:"concurrency_group,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	Event            string     `json:"event"`
+	EventId          int64      `json:"event_id"`
+	HeadRef          *string    `json:"head_ref,omitempty"`
+	Id               int64      `json:"id"`
+	Jobs             *[]Job     `json:"jobs,omitempty"`
+	Name             string     `json:"name"`
+	Number           int64      `json:"number"`
+	Pull             *int64     `json:"pull,omitempty"`
+	Ref              string     `json:"ref"`
+	Repo             string     `json:"repo"`
+	Sha              string     `json:"sha"`
+	StartedAt        *time.Time `json:"started_at"`
+	Status           string     `json:"status"`
+	StoppedAt        *time.Time `json:"stopped_at"`
+	Title            string     `json:"title"`
+	Workflow         string     `json:"workflow"`
 }
 
 // RunnerCreated defines model for RunnerCreated.

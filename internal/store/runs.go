@@ -32,6 +32,12 @@ type Run struct {
 	StoppedAt *time.Time `json:"stopped_at"`
 	Jobs      []Job      `json:"jobs,omitempty"`
 	Payload   string     `json:"-"`
+	Concurrency
+}
+
+type Concurrency struct {
+	Group            string `json:"concurrency_group,omitempty"`
+	CancelInProgress bool   `json:"-"`
 }
 
 type Job struct {
@@ -150,6 +156,10 @@ func runFromRow(row queries.Run) Run {
 		Pull:      row.Pull,
 		HeadRef:   row.HeadRef,
 		BaseRef:   row.BaseRef,
+		Concurrency: Concurrency{
+			Group:            row.ConcurrencyGroup,
+			CancelInProgress: row.CancelInProgress,
+		},
 	}
 }
 
@@ -255,7 +265,35 @@ func createJob(ctx context.Context, q *queries.Queries, runID int64, job Job) er
 	return err
 }
 
-func (s *Store) CreateRun(ctx context.Context, actor Actor, run Run, jobs []Job) (Run, int64, error) {
+func joinGroup(ctx context.Context, q *queries.Queries, run Run, actor Actor) error {
+	if run.Group == "" {
+		return nil
+	}
+	rows, err := q.ListActiveRunsInGroup(ctx, queries.ListActiveRunsInGroupParams{
+		Repo:             run.Repo,
+		ConcurrencyGroup: run.Group,
+	})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row.ID == run.ID || (row.Status == "running" && !run.CancelInProgress) {
+			continue
+		}
+		if _, err := cancelRun(ctx, q, runFromRow(row), actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) CreateRun(
+	ctx context.Context,
+	actor Actor,
+	run Run,
+	jobs []Job,
+	concurrency func(Run) (Concurrency, error),
+) (Run, int64, error) {
 	var created Run
 	var eventID int64
 	err := s.inTx(ctx, func(q *queries.Queries) error {
@@ -281,6 +319,17 @@ func (s *Store) CreateRun(ctx context.Context, actor Actor, run Run, jobs []Job)
 			return err
 		}
 		created = runFromRow(row)
+		if created.Concurrency, err = concurrency(created); err != nil {
+			return err
+		}
+		err = q.SetRunConcurrency(ctx, queries.SetRunConcurrencyParams{
+			ConcurrencyGroup: created.Group,
+			CancelInProgress: created.CancelInProgress,
+			ID:               created.ID,
+		})
+		if err != nil {
+			return err
+		}
 		for _, job := range jobs {
 			if err := createJob(ctx, q, created.ID, job); err != nil {
 				return err
@@ -296,7 +345,10 @@ func (s *Store) CreateRun(ctx context.Context, actor Actor, run Run, jobs []Job)
 			SHA:      created.SHA,
 			Workflow: created.Workflow,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return joinGroup(ctx, q, created, actor)
 	})
 	return created, eventID, err
 }
@@ -760,6 +812,31 @@ func (s *Store) ArchiveLog(ctx context.Context, taskID, length int64, object str
 	})
 }
 
+func cancelRun(ctx context.Context, q *queries.Queries, run Run, actor Actor) (int64, error) {
+	jobs, err := loadJobs(ctx, q, run.ID)
+	if err != nil {
+		return 0, err
+	}
+	for _, job := range jobs {
+		if slices.Contains(terminal, job.Status) {
+			continue
+		}
+		if job.Status != "running" {
+			stopped := now()
+			job.StoppedAt = &stopped
+		}
+		job.Status = "cancelled"
+		if err := saveJob(ctx, q, job); err != nil {
+			return 0, err
+		}
+	}
+	eventID, err := addEvent(ctx, q, "run.cancelled", run.Repo, 0, actor, numberEvent{Number: run.Number})
+	if err != nil {
+		return 0, err
+	}
+	return eventID, settleRun(ctx, q, run, actor)
+}
+
 func (s *Store) CancelRun(ctx context.Context, actor Actor, repo string, number int64) (int64, error) {
 	var eventID int64
 	err := s.inTx(ctx, func(q *queries.Queries) error {
@@ -771,28 +848,8 @@ func (s *Store) CancelRun(ctx context.Context, actor Actor, repo string, number 
 		if slices.Contains(terminal, run.Status) {
 			return InvalidError("run is already " + run.Status)
 		}
-		jobs, err := loadJobs(ctx, q, run.ID)
-		if err != nil {
-			return err
-		}
-		for _, job := range jobs {
-			if slices.Contains(terminal, job.Status) {
-				continue
-			}
-			if job.Status != "running" {
-				stopped := now()
-				job.StoppedAt = &stopped
-			}
-			job.Status = "cancelled"
-			if err := saveJob(ctx, q, job); err != nil {
-				return err
-			}
-		}
-		eventID, err = addEvent(ctx, q, "run.cancelled", repo, 0, actor, numberEvent{Number: number})
-		if err != nil {
-			return err
-		}
-		return settleRun(ctx, q, run, actor)
+		eventID, err = cancelRun(ctx, q, run, actor)
+		return err
 	})
 	return eventID, err
 }
@@ -861,7 +918,10 @@ func (s *Store) RerunRun(
 			Rerun:      true,
 			Workflow:   run.Workflow,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return joinGroup(ctx, q, run, actor)
 	})
 	return eventID, err
 }

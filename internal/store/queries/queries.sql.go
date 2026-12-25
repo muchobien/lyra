@@ -768,7 +768,7 @@ VALUES (
 	?9, ?10, ?11, ?12, ?13,
 	?14, ?15, ?16
 )
-RETURNING id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref
+RETURNING id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress
 `
 
 type CreateRunParams struct {
@@ -832,6 +832,8 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.Pull,
 		&i.HeadRef,
 		&i.BaseRef,
+		&i.ConcurrencyGroup,
+		&i.CancelInProgress,
 	)
 	return i, err
 }
@@ -1644,7 +1646,7 @@ func (q *Queries) GetRepo(ctx context.Context, name string) (Repo, error) {
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref FROM runs WHERE repo = ? AND number = ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress FROM runs WHERE repo = ? AND number = ?
 `
 
 type GetRunParams struct {
@@ -1677,12 +1679,14 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (Run, error) {
 		&i.Pull,
 		&i.HeadRef,
 		&i.BaseRef,
+		&i.ConcurrencyGroup,
+		&i.CancelInProgress,
 	)
 	return i, err
 }
 
 const getRunByID = `-- name: GetRunByID :one
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref FROM runs WHERE id = ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress FROM runs WHERE id = ?
 `
 
 func (q *Queries) GetRunByID(ctx context.Context, id int64) (Run, error) {
@@ -1710,6 +1714,8 @@ func (q *Queries) GetRunByID(ctx context.Context, id int64) (Run, error) {
 		&i.Pull,
 		&i.HeadRef,
 		&i.BaseRef,
+		&i.ConcurrencyGroup,
+		&i.CancelInProgress,
 	)
 	return i, err
 }
@@ -1904,6 +1910,62 @@ func (q *Queries) LatestRelease(ctx context.Context, repo string) (Release, erro
 		&i.PublishedAt,
 	)
 	return i, err
+}
+
+const listActiveRunsInGroup = `-- name: ListActiveRunsInGroup :many
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress FROM runs WHERE repo = ? AND concurrency_group = ? AND status IN ('waiting', 'running') ORDER BY id
+`
+
+type ListActiveRunsInGroupParams struct {
+	Repo             string `json:"repo"`
+	ConcurrencyGroup string `json:"concurrency_group"`
+}
+
+func (q *Queries) ListActiveRunsInGroup(ctx context.Context, arg ListActiveRunsInGroupParams) ([]Run, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveRunsInGroup, arg.Repo, arg.ConcurrencyGroup)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Run
+	for rows.Next() {
+		var i Run
+		if err := rows.Scan(
+			&i.ID,
+			&i.Repo,
+			&i.Number,
+			&i.Workflow,
+			&i.Name,
+			&i.Title,
+			&i.Event,
+			&i.Ref,
+			&i.Sha,
+			&i.Payload,
+			&i.Status,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.StoppedAt,
+			&i.Pull,
+			&i.HeadRef,
+			&i.BaseRef,
+			&i.ConcurrencyGroup,
+			&i.CancelInProgress,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAllArtifacts = `-- name: ListAllArtifacts :many
@@ -3295,7 +3357,7 @@ func (q *Queries) ListRunners(ctx context.Context) ([]Runner, error) {
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref FROM runs WHERE repo = ? ORDER BY number DESC LIMIT ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress FROM runs WHERE repo = ? ORDER BY number DESC LIMIT ?
 `
 
 type ListRunsParams struct {
@@ -3334,6 +3396,8 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]Run, erro
 			&i.Pull,
 			&i.HeadRef,
 			&i.BaseRef,
+			&i.ConcurrencyGroup,
+			&i.CancelInProgress,
 		); err != nil {
 			return nil, err
 		}
@@ -3349,7 +3413,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]Run, erro
 }
 
 const listRunsForSHA = `-- name: ListRunsForSHA :many
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref FROM runs WHERE repo = ? AND sha = ? ORDER BY number
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress FROM runs WHERE repo = ? AND sha = ? ORDER BY number
 `
 
 type ListRunsForSHAParams struct {
@@ -3388,6 +3452,8 @@ func (q *Queries) ListRunsForSHA(ctx context.Context, arg ListRunsForSHAParams) 
 			&i.Pull,
 			&i.HeadRef,
 			&i.BaseRef,
+			&i.ConcurrencyGroup,
+			&i.CancelInProgress,
 		); err != nil {
 			return nil, err
 		}
@@ -3646,7 +3712,16 @@ func (q *Queries) ListWaitCursors(ctx context.Context, arg ListWaitCursorsParams
 }
 
 const listWaitingJobs = `-- name: ListWaitingJobs :many
-SELECT id, run_id, job_key, name, needs, runs_on, conditional, payload, status, attempt, outputs, started_at, stopped_at FROM jobs WHERE status = 'waiting' ORDER BY id
+SELECT jobs.id, jobs.run_id, jobs.job_key, jobs.name, jobs.needs, jobs.runs_on, jobs.conditional, jobs.payload, jobs.status, jobs.attempt, jobs.outputs, jobs.started_at, jobs.stopped_at FROM jobs JOIN runs ON runs.id = jobs.run_id
+WHERE jobs.status = 'waiting' AND (runs.status = 'running' OR runs.concurrency_group = '' OR NOT EXISTS (
+	SELECT 1 FROM runs AS other
+	WHERE other.repo = runs.repo AND other.concurrency_group = runs.concurrency_group AND other.id != runs.id
+	AND (other.status = 'running' OR EXISTS (
+		SELECT 1 FROM tasks JOIN jobs AS held ON held.id = tasks.job_id
+		WHERE held.run_id = other.id AND tasks.status = 'running'
+	))
+))
+ORDER BY jobs.id
 `
 
 func (q *Queries) ListWaitingJobs(ctx context.Context) ([]Job, error) {
@@ -3916,6 +3991,21 @@ func (q *Queries) SetRule(ctx context.Context, arg SetRuleParams) (BranchRule, e
 		&i.AllowDeletion,
 	)
 	return i, err
+}
+
+const setRunConcurrency = `-- name: SetRunConcurrency :exec
+UPDATE runs SET concurrency_group = ?, cancel_in_progress = ? WHERE id = ?
+`
+
+type SetRunConcurrencyParams struct {
+	ConcurrencyGroup string `json:"concurrency_group"`
+	CancelInProgress bool   `json:"cancel_in_progress"`
+	ID               int64  `json:"id"`
+}
+
+func (q *Queries) SetRunConcurrency(ctx context.Context, arg SetRunConcurrencyParams) error {
+	_, err := q.db.ExecContext(ctx, setRunConcurrency, arg.ConcurrencyGroup, arg.CancelInProgress, arg.ID)
+	return err
 }
 
 const setSecret = `-- name: SetSecret :exec

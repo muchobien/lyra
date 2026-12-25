@@ -2297,6 +2297,8 @@ components:
           $ref: "#/components/schemas/Actor"
         base_ref:
           type: string
+        concurrency_group:
+          type: string
         created_at:
           format: date-time
           type: string
@@ -2376,6 +2378,8 @@ components:
         author:
           $ref: "#/components/schemas/Actor"
         base_ref:
+          type: string
+        concurrency_group:
           type: string
         created_at:
           format: date-time

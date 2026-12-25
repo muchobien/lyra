@@ -250,28 +250,79 @@ func workflowJobs(content []byte, options []jobparser.ParseOption) ([]store.Job,
 	return jobs, nil
 }
 
-func (queue workflowQueue) parse(ctx context.Context, cause trigger, file string) (string, []store.Job, error) {
+func (queue workflowQueue) parse(
+	ctx context.Context,
+	cause trigger,
+	file string,
+) (*model.Workflow, []store.Job, error) {
 	content, err := queue.git.Blob(ctx, queue.dir, cause.sha, file)
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	workflow, err := model.ReadWorkflow(bytes.NewReader(content), false)
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	events, err := jobparser.ParseRawOn(&workflow.RawOn)
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	if !slices.ContainsFunc(events, cause.matches) {
-		return "", nil, nil
+		return nil, nil, nil
 	}
-	name := workflow.Name
-	if name == "" {
-		name = path.Base(file)
+	if workflow.Name == "" {
+		workflow.Name = path.Base(file)
 	}
 	jobs, err := workflowJobs(content, cause.options)
-	return name, jobs, err
+	return workflow, jobs, err
+}
+
+func repoVariables(ctx context.Context, db *store.Store, repo string) (map[string]string, error) {
+	stored, err := db.Variables(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	variables := map[string]string{}
+	for _, variable := range stored {
+		variables[variable.Name] = variable.Value
+	}
+	return variables, nil
+}
+
+func evaluateConcurrency(
+	raw *model.RawConcurrency,
+	run store.Run,
+	variables map[string]string,
+	inputs map[string]any,
+) (store.Concurrency, error) {
+	if raw == nil {
+		return store.Concurrency{}, nil
+	}
+	event := map[string]any{}
+	if err := json.Unmarshal([]byte(run.Payload), &event); err != nil {
+		return store.Concurrency{}, err
+	}
+	owner, _, _ := strings.Cut(run.Repo, "/")
+	refType, refName := refKind(run.Ref)
+	group, cancel, err := jobparser.EvaluateWorkflowConcurrency(raw, &model.GithubContext{
+		Event:           event,
+		Workflow:        run.Name,
+		RunAttempt:      "1",
+		RunID:           fmt.Sprint(run.ID),
+		RunNumber:       fmt.Sprint(run.Number),
+		Actor:           run.Author.User,
+		Repository:      run.Repo,
+		RepositoryOwner: owner,
+		EventName:       run.Event,
+		Sha:             run.SHA,
+		Ref:             run.Ref,
+		RefName:         refName,
+		RefType:         refType,
+		HeadRef:         run.HeadRef,
+		BaseRef:         run.BaseRef,
+		WorkflowRef:     run.Repo + "/" + run.Workflow + "@" + run.Ref,
+	}, variables, inputs)
+	return store.Concurrency{Group: strings.ToLower(group), CancelInProgress: cancel != nil && *cancel}, err
 }
 
 func (queue workflowQueue) trigger(ctx context.Context, cause trigger) ([]store.Run, []string) {
@@ -292,11 +343,15 @@ func (queue workflowQueue) trigger(ctx context.Context, cause trigger) ([]store.
 	if err != nil {
 		return runs, append(messages, "actions: "+err.Error())
 	}
+	variables, err := repoVariables(ctx, queue.db, queue.repo)
+	if err != nil {
+		return runs, append(messages, "actions: "+err.Error())
+	}
 	for _, file := range workflowFiles(ctx, queue.git, queue.dir, cause.sha) {
 		if cause.file != "" && file != cause.file {
 			continue
 		}
-		runName, jobs, err := queue.parse(ctx, cause, file)
+		workflow, jobs, err := queue.parse(ctx, cause, file)
 		if err != nil {
 			messages = append(messages, file+": "+err.Error())
 			continue
@@ -307,7 +362,7 @@ func (queue workflowQueue) trigger(ctx context.Context, cause trigger) ([]store.
 		run, _, err := queue.db.CreateRun(ctx, queue.actor, store.Run{
 			Repo:     queue.repo,
 			Workflow: file,
-			Name:     runName,
+			Name:     workflow.Name,
 			Title:    commit.Subject,
 			Event:    cause.event,
 			Ref:      cause.ref,
@@ -316,12 +371,14 @@ func (queue workflowQueue) trigger(ctx context.Context, cause trigger) ([]store.
 			Pull:     cause.pull,
 			HeadRef:  cause.headRef,
 			BaseRef:  cause.baseRef,
-		}, jobs)
+		}, jobs, func(run store.Run) (store.Concurrency, error) {
+			return evaluateConcurrency(workflow.RawConcurrency, run, variables, cause.payload.Inputs)
+		})
 		if err != nil {
 			messages = append(messages, file+": "+err.Error())
 			continue
 		}
-		messages = append(messages, fmt.Sprintf("queued run #%d (%s)", run.Number, runName))
+		messages = append(messages, fmt.Sprintf("queued run #%d (%s)", run.Number, run.Name))
 		runs = append(runs, run)
 	}
 	return runs, messages

@@ -236,27 +236,29 @@ type Review struct {
 }
 
 type Run struct {
-	ID        int64        `json:"id"`
-	Repo      string       `json:"repo"`
-	Number    int64        `json:"number"`
-	Workflow  string       `json:"workflow"`
-	Name      string       `json:"name"`
-	Title     string       `json:"title"`
-	Event     string       `json:"event"`
-	Ref       string       `json:"ref"`
-	Sha       string       `json:"sha"`
-	Payload   string       `json:"payload"`
-	Status    string       `json:"status"`
-	User      string       `json:"user"`
-	Via       string       `json:"via"`
-	Agent     string       `json:"agent"`
-	Session   string       `json:"session"`
-	CreatedAt time.Time    `json:"created_at"`
-	StartedAt sql.NullTime `json:"started_at"`
-	StoppedAt sql.NullTime `json:"stopped_at"`
-	Pull      int64        `json:"pull"`
-	HeadRef   string       `json:"head_ref"`
-	BaseRef   string       `json:"base_ref"`
+	ID               int64        `json:"id"`
+	Repo             string       `json:"repo"`
+	Number           int64        `json:"number"`
+	Workflow         string       `json:"workflow"`
+	Name             string       `json:"name"`
+	Title            string       `json:"title"`
+	Event            string       `json:"event"`
+	Ref              string       `json:"ref"`
+	Sha              string       `json:"sha"`
+	Payload          string       `json:"payload"`
+	Status           string       `json:"status"`
+	User             string       `json:"user"`
+	Via              string       `json:"via"`
+	Agent            string       `json:"agent"`
+	Session          string       `json:"session"`
+	CreatedAt        time.Time    `json:"created_at"`
+	StartedAt        sql.NullTime `json:"started_at"`
+	StoppedAt        sql.NullTime `json:"stopped_at"`
+	Pull             int64        `json:"pull"`
+	HeadRef          string       `json:"head_ref"`
+	BaseRef          string       `json:"base_ref"`
+	ConcurrencyGroup string       `json:"concurrency_group"`
+	CancelInProgress bool         `json:"cancel_in_progress"`
 }
 
 type Runner struct {
