@@ -2071,6 +2071,43 @@ components:
         - created_by
         - workflows
       type: object
+    RepoSummary:
+      additionalProperties: false
+      properties:
+        clone_url:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        created_by:
+          type: string
+        default_branch:
+          type: string
+        description:
+          type: string
+        name:
+          type: string
+        open_issues:
+          description: Open issues.
+          format: int64
+          type: integer
+        open_pulls:
+          description: Open pull requests.
+          format: int64
+          type: integer
+        workflows:
+          type: boolean
+      required:
+        - default_branch
+        - clone_url
+        - open_issues
+        - open_pulls
+        - name
+        - description
+        - created_at
+        - created_by
+        - workflows
+      type: object
     RepoView:
       additionalProperties: false
       properties:
@@ -2102,8 +2139,8 @@ components:
         workflows:
           type: boolean
       required:
-        - default_branch
         - branches
+        - default_branch
         - clone_url
         - open_issues
         - open_pulls
@@ -3582,7 +3619,7 @@ paths:
         - Owners
   /api/repos:
     get:
-      description: "Scope: read."
+      description: "Scope: read. Branches are left out; get a repository to read them."
       operationId: listRepos
       responses:
         "200":
@@ -3590,7 +3627,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: "#/components/schemas/RepoView"
+                  $ref: "#/components/schemas/RepoSummary"
                 type: array
           description: OK
         default:

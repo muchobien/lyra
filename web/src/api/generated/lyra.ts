@@ -93,6 +93,7 @@ import type {
   ReleaseNotes,
   ReleaseWrite,
   RenderedMarkdown,
+  RepoSummary,
   RepoView,
   RerunRunParams,
   ReviewRequest,
@@ -1709,12 +1710,12 @@ export const getListReposUrl = () => {
 }
 
 /**
- * Scope: read.
+ * Scope: read. Branches are left out; get a repository to read them.
  * @summary List the repositories the caller can read
  */
-export const listRepos = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<RepoView[]> => {
+export const listRepos = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<RepoSummary[]> => {
 
-  return orvalFetch<RepoView[]>(getListReposUrl(),
+  return orvalFetch<RepoSummary[]>(getListReposUrl(),
   {
     ...options,
     method: 'GET'
@@ -1757,7 +1758,7 @@ export type ListReposQueryError = ErrorType<ErrorBody>
 
 
 /**
- * Scope: read.
+ * Scope: read. Branches are left out; get a repository to read them.
  * @summary List the repositories the caller can read
  */
 export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TError = ErrorType<ErrorBody>>(
@@ -1771,7 +1772,7 @@ export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read.
+ * Scope: read. Branches are left out; get a repository to read them.
  * @summary List the repositories the caller can read
  */
 export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TError = ErrorType<ErrorBody>>(
@@ -1785,7 +1786,7 @@ export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read.
+ * Scope: read. Branches are left out; get a repository to read them.
  * @summary List the repositories the caller can read
  */
 export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TError = ErrorType<ErrorBody>>(
@@ -1793,7 +1794,7 @@ export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Scope: read.
+ * Scope: read. Branches are left out; get a repository to read them.
  * @summary List the repositories the caller can read
  */
 export function useListRepos<TData = Awaited<ReturnType<typeof listRepos>>, TError = ErrorType<ErrorBody>>(

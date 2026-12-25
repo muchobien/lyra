@@ -20,13 +20,17 @@ import (
 const repoNameProblem = "repository names are owner/name; each part is 1 to 100 letters, digits, ., _ or -, " +
 	"starting with a letter or digit, and the name can't end in .git"
 
-type repoView struct {
+type RepoSummary struct {
 	store.Repo
-	DefaultBranch string      `json:"default_branch"`
-	Branches      []repos.Ref `json:"branches"`
-	CloneURL      string      `json:"clone_url"`
-	OpenIssues    int64       `json:"open_issues" doc:"Open issues."`
-	OpenPulls     int64       `json:"open_pulls" doc:"Open pull requests."`
+	DefaultBranch string `json:"default_branch"`
+	CloneURL      string `json:"clone_url"`
+	OpenIssues    int64  `json:"open_issues" doc:"Open issues."`
+	OpenPulls     int64  `json:"open_pulls" doc:"Open pull requests."`
+}
+
+type repoView struct {
+	RepoSummary
+	Branches []repos.Ref `json:"branches"`
 }
 
 type meView struct {
@@ -55,24 +59,30 @@ func cloneURL(r *http.Request, name string) string {
 	return baseURL(r) + "/" + name + ".git"
 }
 
-func (s *Server) repoView(r *http.Request, repo store.Repo) (repoView, error) {
-	dir := s.repoDir(repo.Name)
-	branches, err := s.git.Branches(r.Context(), dir)
-	if err != nil {
-		return repoView{}, err
-	}
+func (s *Server) repoSummary(r *http.Request, repo store.Repo) (RepoSummary, error) {
 	issues, pulls, err := s.store.OpenItems(r.Context(), repo.Name)
 	if err != nil {
-		return repoView{}, err
+		return RepoSummary{}, err
 	}
-	return repoView{
+	return RepoSummary{
 		Repo:          repo,
-		DefaultBranch: s.git.DefaultBranch(r.Context(), dir),
-		Branches:      branches,
+		DefaultBranch: s.git.DefaultBranch(r.Context(), s.repoDir(repo.Name)),
 		CloneURL:      cloneURL(r, repo.Name),
 		OpenIssues:    issues,
 		OpenPulls:     pulls,
 	}, nil
+}
+
+func (s *Server) repoView(r *http.Request, repo store.Repo) (repoView, error) {
+	branches, err := s.git.Branches(r.Context(), s.repoDir(repo.Name))
+	if err != nil {
+		return repoView{}, err
+	}
+	summary, err := s.repoSummary(r, repo)
+	if err != nil {
+		return repoView{}, err
+	}
+	return repoView{RepoSummary: summary, Branches: branches}, nil
 }
 
 func routeRepo(r *http.Request) string {
@@ -92,24 +102,24 @@ func (s *Server) handleMe(r *http.Request, _ *struct{}) (*body[meView], error) {
 	return reply(meView{Actor: id.actor, Repos: id.repos, Scope: id.scope})
 }
 
-func (s *Server) handleListRepos(r *http.Request, _ *struct{}) (*body[[]repoView], error) {
+func (s *Server) handleListRepos(r *http.Request, _ *struct{}) (*body[[]RepoSummary], error) {
 	id := identityFrom(r)
 	all, err := s.store.Repos(r.Context())
 	if err != nil {
 		return nil, err
 	}
-	views := []repoView{}
+	summaries := []RepoSummary{}
 	for _, repo := range all {
 		if !id.can(scopeRead, repo.Name) {
 			continue
 		}
-		view, err := s.repoView(r, repo)
+		summary, err := s.repoSummary(r, repo)
 		if err != nil {
 			return nil, err
 		}
-		views = append(views, view)
+		summaries = append(summaries, summary)
 	}
-	return reply(views)
+	return reply(summaries)
 }
 
 func validRepoName(full string) bool {

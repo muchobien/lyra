@@ -130,13 +130,7 @@ export interface DeletedWithEvent {
   event_id: number;
 }
 
-export interface Ref {
-  name: string;
-  sha: string;
-}
-
-export interface RepoView {
-  branches: Ref[];
+export interface RepoSummary {
   clone_url: string;
   created_at: string;
   created_by: string;
@@ -166,6 +160,26 @@ export interface CreateRepoRequest {
   name: string;
   /** Mirror GitHub: set this upstream and sync. */
   upstream?: SetUpstreamRequest;
+}
+
+export interface Ref {
+  name: string;
+  sha: string;
+}
+
+export interface RepoView {
+  branches: Ref[];
+  clone_url: string;
+  created_at: string;
+  created_by: string;
+  default_branch: string;
+  description: string;
+  name: string;
+  /** Open issues. */
+  open_issues: number;
+  /** Open pull requests. */
+  open_pulls: number;
+  workflows: boolean;
 }
 
 export interface DeletedName {

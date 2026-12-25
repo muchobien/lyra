@@ -1016,6 +1016,23 @@ type Repo struct {
 	Workflows   bool      `json:"workflows"`
 }
 
+// RepoSummary defines model for RepoSummary.
+type RepoSummary struct {
+	CloneUrl      string    `json:"clone_url"`
+	CreatedAt     time.Time `json:"created_at"`
+	CreatedBy     string    `json:"created_by"`
+	DefaultBranch string    `json:"default_branch"`
+	Description   string    `json:"description"`
+	Name          string    `json:"name"`
+
+	// OpenIssues Open issues.
+	OpenIssues int64 `json:"open_issues"`
+
+	// OpenPulls Open pull requests.
+	OpenPulls int64 `json:"open_pulls"`
+	Workflows bool  `json:"workflows"`
+}
+
 // RepoView defines model for RepoView.
 type RepoView struct {
 	Branches      []Ref     `json:"branches"`
@@ -1998,7 +2015,7 @@ type ClientInterface interface {
 
 	// ListRepos List the repositories the caller can read
 	//
-	// Scope: read.
+	// Scope: read. Branches are left out; get a repository to read them.
 	//
 	// Corresponds with GET /api/repos (the `ListRepos` operationId).
 	ListRepos(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3255,7 +3272,7 @@ func (c *Client) GetOwner(ctx context.Context, owner string, reqEditors ...Reque
 
 // ListRepos List the repositories the caller can read
 //
-// Scope: read.
+// Scope: read. Branches are left out; get a repository to read them.
 //
 // Corresponds with GET /api/repos (the `ListRepos` operationId).
 func (c *Client) ListRepos(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11221,7 +11238,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListReposWithResponse List the repositories the caller can read
 	//
-	// Scope: read.
+	// Scope: read. Branches are left out; get a repository to read them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13036,13 +13053,13 @@ type ListReposResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]RepoView
+	JSON200 *[]RepoSummary
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *ErrorBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListReposResponse) GetJSON200() *[]RepoView {
+func (r ListReposResponse) GetJSON200() *[]RepoSummary {
 	return r.JSON200
 }
 
@@ -17656,7 +17673,7 @@ func (c *ClientWithResponses) GetOwnerWithResponse(ctx context.Context, owner st
 
 // ListReposWithResponse List the repositories the caller can read
 //
-// Scope: read.
+// Scope: read. Branches are left out; get a repository to read them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -19904,7 +19921,7 @@ func ParseListReposResponse(rsp *http.Response) (*ListReposResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []RepoView
+		var dest []RepoSummary
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
