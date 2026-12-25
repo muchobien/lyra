@@ -50,6 +50,7 @@ type Config struct {
 	JobStaleAfter     time.Duration
 	ActionsRetention  time.Duration
 	GitHubURL         string
+	Build             BuildInfo
 }
 
 type Server struct {

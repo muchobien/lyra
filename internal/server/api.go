@@ -39,6 +39,13 @@ type meView struct {
 	Scope string      `json:"scope"`
 }
 
+type BuildInfo struct {
+	Commit  string `json:"commit"`
+	Date    string `json:"date"`
+	Go      string `json:"go"`
+	Version string `json:"version"`
+}
+
 type createRepoRequest struct {
 	Name        string              `json:"name" doc:"owner/name"`
 	Description string              `json:"description,omitzero"`
@@ -95,6 +102,10 @@ func (s *Server) lookupRepo(r *http.Request, scope, name string) (store.Repo, er
 	}
 	repo, err := s.store.Repo(r.Context(), name)
 	return repo, missing(err, "repository not found")
+}
+
+func (s *Server) handleVersion(_ *http.Request, _ *struct{}) (*body[BuildInfo], error) {
+	return reply(s.config.Build)
 }
 
 func (s *Server) handleMe(r *http.Request, _ *struct{}) (*body[meView], error) {

@@ -21,6 +21,7 @@ import (
 
 	"github.com/muchobien/lyra/internal/backup"
 	"github.com/muchobien/lyra/internal/cli"
+	"github.com/muchobien/lyra/internal/cli/lyraapi"
 	"github.com/muchobien/lyra/internal/repos"
 	"github.com/muchobien/lyra/internal/server"
 	"github.com/muchobien/lyra/internal/store"
@@ -50,15 +51,8 @@ var (
 	date    = ""
 )
 
-type buildInfo struct {
-	Version string `json:"version"`
-	Commit  string `json:"commit"`
-	Date    string `json:"date"`
-	Go      string `json:"go"`
-}
-
-func currentBuild() buildInfo {
-	build := buildInfo{Version: version, Commit: commit, Date: date, Go: runtime.Version()}
+func currentBuild() server.BuildInfo {
+	build := server.BuildInfo{Version: version, Commit: commit, Date: date, Go: runtime.Version()}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return build
@@ -77,25 +71,9 @@ func currentBuild() buildInfo {
 	return build
 }
 
-func versionCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "version",
-		Short: "Show the version, commit and build date of this binary",
-		Args:  cli.ExactArgs(0),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			encoded, err := json.Marshal(currentBuild(), escaped, jsontext.WithIndent("  "))
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), string(encoded))
-			return err
-		},
-	}
-}
-
 func main() {
-	root := cli.Root()
-	root.AddCommand(serveCommand(), hookCommand(), restoreCommand(), versionCommand())
+	root := cli.Root(lyraapi.BuildInfo(currentBuild()))
+	root.AddCommand(serveCommand(), hookCommand(), restoreCommand())
 
 	if err := root.Execute(); err != nil {
 		encoded, _ := json.Marshal(failure{Error: err.Error()}, escaped)
@@ -350,6 +328,7 @@ func serve(ctx context.Context, options serveOptions) error {
 		return err
 	}
 	config.DataDir = absolute
+	config.Build = currentBuild()
 	if config.TrustedProxies, err = trustedProxies(options.proxies); err != nil {
 		return err
 	}
