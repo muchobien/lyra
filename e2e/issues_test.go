@@ -87,6 +87,20 @@ func TestIssues(test *testing.T) {
 	if got := numbers("--assignee", "@me"); got != "1\n" {
 		test.Errorf("issues assigned to @me %q", got)
 	}
+	if owned := issue("edit", "acme/demo", "2", "--add-assignee", "@owner"); fmt.Sprint(owned.Assignees) != "["+login+"]" {
+		test.Errorf("issue assigned to @owner = %+v", owned.Assignees)
+	}
+	if got := numbers("--assignee", "@owner"); got != "2\n" {
+		test.Errorf("issues assigned to @owner %q", got)
+	}
+	var assigned store.Event
+	lyraJSON(test, srv, token, &assigned, "event", "wait", "--assignee", "@owner", "--since", fmt.Sprint(crash.EventID), "--timeout", "5s")
+	if assigned.Item != 2 || !strings.Contains(string(assigned.Data), login) {
+		test.Errorf("event wait --assignee @owner = %+v %s", assigned, assigned.Data)
+	}
+	if disowned := issue("edit", "acme/demo", "2", "--remove-assignee", "@owner"); len(disowned.Assignees) != 0 {
+		test.Errorf("issue unassigned from @owner = %+v", disowned.Assignees)
+	}
 
 	var comment struct {
 		store.Comment

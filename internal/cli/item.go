@@ -149,7 +149,7 @@ func (app *app) itemCreateCommand(kind itemKind) *cobra.Command {
 	}
 	addTextFlags(create, "body", "body text in Markdown")
 	flags.StringArrayVarP(&labels, "label", "l", nil, "add this label, which must exist (repeatable)")
-	flags.StringArrayVarP(&assignees, "assignee", "a", nil, "assign a login or agent name, or @me (repeatable)")
+	flags.StringArrayVarP(&assignees, "assignee", "a", nil, "assign a login or agent name, @me or @owner (repeatable)")
 	flags.StringArrayVar(&attachments, "attach", nil, "attach an image or video, as <file>#<alt text> (repeatable)")
 	return create
 }
@@ -187,7 +187,7 @@ func (app *app) itemListCommand(kind itemKind) *cobra.Command {
 		"assignee",
 		"a",
 		nil,
-		"only "+kind.noun+"s assigned to this login or agent, or @me (repeatable)",
+		"only "+kind.noun+"s assigned to this login or agent, @me or @owner (repeatable)",
 	)
 	flags.Int64VarP(&limit, "limit", "L", 30, "maximum number of "+kind.noun+"s")
 	if kind.isPull() {
@@ -348,12 +348,17 @@ func (app *app) itemEditCommand(kind itemKind) *cobra.Command {
 	addTextFlags(edit, "body", "body text in Markdown")
 	flags.StringArrayVar(&addLabels, "add-label", nil, "add a label (repeatable)")
 	flags.StringArrayVar(&removeLabels, "remove-label", nil, "remove a label (repeatable)")
-	flags.StringArrayVar(&addAssignees, "add-assignee", nil, "assign a login or agent name, or @me (repeatable)")
+	flags.StringArrayVar(
+		&addAssignees,
+		"add-assignee",
+		nil,
+		"assign a login or agent name, @me or @owner (repeatable)",
+	)
 	flags.StringArrayVar(
 		&removeAssignees,
 		"remove-assignee",
 		nil,
-		"unassign a login or agent name, or @me (repeatable)",
+		"unassign a login or agent name, @me or @owner (repeatable)",
 	)
 	flags.StringArrayVar(&attachments, "attach", nil, "attach an image or video, as <file>#<alt text> (repeatable)")
 	return edit

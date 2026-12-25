@@ -1,8 +1,9 @@
 # Issues and pull requests
 
 Issues and pull requests share one number sequence per repository. Assignees are logins or
-agent names; `@me` is the `Lyra-Agent` name when one is set, otherwise the login. Labels
-must exist before they are applied. Every write returns the `event_id` it recorded.
+agent names; `@me` is the `Lyra-Agent` name when one is set, otherwise the login, and
+`@owner` is always the login, so an agent can assign its work to the person it works for.
+Labels must exist before they are applied. Every write returns the `event_id` it recorded.
 
 ## Pull requests
 

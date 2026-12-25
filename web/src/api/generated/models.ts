@@ -366,7 +366,7 @@ export interface Item {
 }
 
 export interface CreateIssueRequest {
-  /** Logins or agent names; @me is the caller. */
+  /** Logins or agent names; @me is the caller, @owner its login. */
   assignees?: string[];
   body?: string;
   /** Labels must exist. */
@@ -1300,7 +1300,7 @@ export type ListIssuesParams = {
   state?: string;
   /** Items carrying every one of these labels. */
   label?: string[];
-  /** Items assigned to every one of these names; @me is the caller. */
+  /** Items assigned to every one of these names, @me or @owner. */
   assignee?: string[];
   /** Defaults to 100. */
   limit?: number;
@@ -1317,7 +1317,7 @@ export type ListPullsParams = {
   state?: string;
   /** Items carrying every one of these labels. */
   label?: string[];
-  /** Items assigned to every one of these names; @me is the caller. */
+  /** Items assigned to every one of these names, @me or @owner. */
   assignee?: string[];
   /** Defaults to 100. */
   limit?: number;
