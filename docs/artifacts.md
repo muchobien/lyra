@@ -10,6 +10,56 @@ lyra artifact publish ./screens --pr 12 --name screens     # on a pull request
 lyra artifact publish report.html --id art0123456789ab     # a new version
 ```
 
+## Templates
+
+`--template` builds the page, so publishing needs no HTML:
+
+```sh
+lyra artifact publish ./screens --pr 12 --template compare   # before/after screenshots
+lyra artifact publish findings.json --template report        # text and figures only
+```
+
+| Template | Builds |
+| --- | --- |
+| `compare` | Before and after screenshots with a slider, side by side and difference view |
+| `gallery` | A grid of images, grouped by folder |
+| `report` | A summary, key figures and sections of text, tables and images |
+| `options` | Options for a decision, with pros, cons and a recommendation |
+| `walkthrough` | Steps in order, with who does each one |
+
+The directory holds the images and other files the page uses and a `data.json` with its text.
+`compare` and `gallery` work without one. `lyra artifact templates` prints each template's JSON
+Schema, and publishing is refused when `data.json` doesn't fit it or names a missing image.
+
+`compare` pairs images whose paths differ only in the word `before` or `after`, or `develop` or
+`pr`: `home-before.png` with `home-after.png`, or `before/home.png` with `after/home.png`.
+
+The rendered page and the template's files are part of the version, so changing a template
+doesn't change what's published.
+
+### Your own templates
+
+A repository adds templates in `.lyra/templates/<name>/`, and `lyra` finds them when it runs
+inside that repository. One with the name of a built-in template replaces it. The directory holds:
+
+- `index.html`: the page, a Go [`html/template`](https://pkg.go.dev/html/template).
+- `schema.json`: optional, the JSON Schema of `data.json`. Its `description` is the template's.
+- Any other file is published with the page.
+
+The page can link `style.css`, the built-in templates' style, unless the template has its own. It
+gets:
+
+| Value | Holds |
+| --- | --- |
+| `.Title` | The artifact's title |
+| `.Data` | The contents of `data.json` |
+| `.Images` | The directory's images: `.Path`, `.Name`, `.Group` (its folder), `.Width`, `.Height` |
+| `.Pairs` | Images paired as `compare` does: `.Name`, `.Before`, `.After`, `.Same` |
+| `.Changed` | How many pairs aren't the same |
+| `markdown` | A function that renders Markdown, without raw HTML |
+| `file` | A function that returns a path, or fails when the directory doesn't have it |
+| `fail` | A function that stops publishing with a message |
+
 ## Turning it on
 
 Artifacts need their own listener and a wildcard domain:

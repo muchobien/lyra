@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body {
+        max-width: 60rem;
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      li.step {
+        position: relative;
+        display: grid;
+        gap: 0.7rem;
+        padding: 0 0 2rem 3.2rem;
+        counter-increment: step;
+        &::before {
+          content: counter(step);
+          position: absolute;
+          left: 0;
+          display: grid;
+          place-items: center;
+          width: 2rem;
+          height: 2rem;
+          border: 1px solid var(--border);
+          border-radius: 99px;
+          background: var(--raised);
+          font-size: 0.875rem;
+          font-weight: 600;
+        }
+        &:not(:last-child)::after {
+          content: "";
+          position: absolute;
+          top: 2.4rem;
+          bottom: 0.4rem;
+          left: 1rem;
+          border-left: 1px solid var(--border);
+        }
+        & > * {
+          min-width: 0;
+        }
+      }
+      .heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.3rem 0.7rem;
+        min-height: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>{{.Title}}</h1>
+      {{with .Data.summary}}<div class="prose">{{markdown .}}</div>{{end}}
+    </header>
+
+    <ol>
+      {{range .Data.steps}}
+      <li class="step">
+        <div class="heading">
+          <h2>{{.title}}</h2>
+          {{with .who}}<span class="tag">{{.}}</span>{{end}}
+        </div>
+        {{with .body}}<div class="prose">{{markdown .}}</div>{{end}}
+        {{if .code}}
+        <div>
+          {{with .source}}<p class="meta"><code>{{.}}</code></p>{{end}}
+          <pre><code>{{.code}}</code></pre>
+        </div>
+        {{end}}
+        {{with .image}}<img class="frame" src="{{file .}}" alt="" />{{end}}
+      </li>
+      {{end}}
+    </ol>
+  </body>
+</html>

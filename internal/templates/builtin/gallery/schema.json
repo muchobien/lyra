@@ -1,0 +1,13 @@
+{
+  "description": "A grid of images, grouped by folder, that open full size.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": { "type": "string", "description": "Markdown shown under the title." },
+    "captions": {
+      "type": "object",
+      "description": "Text shown under an image, by its path in the directory.",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

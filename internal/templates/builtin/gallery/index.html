@@ -1,0 +1,96 @@
+{{- if not .Images}}{{fail "no images in the directory"}}{{end -}}
+{{- $captions := .Data.captions -}}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+        gap: 1.5rem;
+      }
+      .grid h2 {
+        grid-column: 1 / -1;
+        margin-top: 1rem;
+      }
+      .grid figure {
+        margin: 0;
+      }
+      .grid figure > button {
+        display: block;
+        width: 100%;
+        padding: 0;
+        background: var(--raised);
+        cursor: zoom-in;
+      }
+      .grid figure > button img {
+        width: 100%;
+        height: 14rem;
+        object-fit: cover;
+        object-position: top;
+      }
+      figcaption {
+        margin-top: 0.4rem;
+        font-size: 0.875rem;
+      }
+      [popover] {
+        width: 100vw;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 3.5rem 1rem 1rem;
+        border: 0;
+        background: var(--canvas);
+        color: var(--text);
+        & img {
+          margin-inline: auto;
+        }
+        & button {
+          position: fixed;
+          top: 0.75rem;
+          right: 1rem;
+          padding: 0.4rem 0.9rem;
+          border: 1px solid var(--border);
+          border-radius: var(--radius);
+          background: var(--raised);
+          color: inherit;
+          font: inherit;
+          font-size: 0.875rem;
+          cursor: pointer;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>{{.Title}}</h1>
+      {{with .Data.summary}}<div class="prose">{{markdown .}}</div>{{end}}
+      <p class="meta">{{len .Images}} images</p>
+    </header>
+
+    <main class="grid">
+      {{$group := ""}}
+      {{range $index, $image := .Images}}
+      {{if ne .Group $group}}{{$group = .Group}}<h2>{{.Group}}</h2>{{end}}
+      <figure>
+        <button class="frame" type="button" popovertarget="image-{{$index}}">
+          <img src="{{.Path}}" alt="{{.Name}}" loading="lazy" />
+        </button>
+        <figcaption>
+          {{.Name}}
+          {{with $captions}}{{with index . $image.Path}}<p class="meta">{{.}}</p>{{end}}{{end}}
+        </figcaption>
+        <div id="image-{{$index}}" popover>
+          <button type="button" popovertarget="image-{{$index}}" popovertargetaction="hide">Close</button>
+          <img src="{{.Path}}" alt="{{.Name}}" loading="lazy"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}} />
+        </div>
+      </figure>
+      {{end}}
+    </main>
+  </body>
+</html>

@@ -1,0 +1,239 @@
+{{- if not .Pairs}}{{fail "no screenshots with before or after (or develop or pr) in their path"}}{{end -}}
+{{- $before := or .Data.before "Before"}}{{$after := or .Data.after "After"}}{{$notes := .Data.notes -}}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .modes {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        margin: 0 0 1.5rem;
+        padding: 0.6rem 0;
+        border: 0;
+        background: var(--canvas);
+      }
+      .modes label {
+        padding: 0.45rem clamp(0.4rem, 2.5vw, 0.9rem);
+        border: 1px solid var(--border);
+        font-size: 0.875rem;
+        white-space: nowrap;
+        cursor: pointer;
+        &:first-of-type {
+          border-radius: var(--radius) 0 0 var(--radius);
+        }
+        &:last-of-type {
+          border-radius: 0 var(--radius) var(--radius) 0;
+        }
+        & + label {
+          margin-inline-start: -1px;
+        }
+        &:has(:checked) {
+          background: var(--raised);
+          font-weight: 600;
+          box-shadow: inset 0 -2px var(--accent);
+        }
+        &:has(:focus-visible) {
+          outline: 2px solid var(--accent);
+        }
+      }
+      .modes input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .pair {
+        margin-bottom: 2.5rem;
+      }
+      .pair summary {
+        margin-bottom: 0.8rem;
+        cursor: pointer;
+      }
+      .pair h2,
+      .pair .meta {
+        display: inline;
+      }
+      .pair .prose {
+        margin-bottom: 0.8rem;
+      }
+      .stage {
+        --split: 50%;
+        position: relative;
+        display: grid;
+        width: fit-content;
+        max-width: 100%;
+        cursor: ew-resize;
+        touch-action: pan-y;
+        user-select: none;
+      }
+      .stage figure {
+        grid-area: 1 / 1;
+        margin: 0;
+        min-width: 0;
+      }
+      .stage img {
+        pointer-events: none;
+      }
+      .stage figure:nth-of-type(2) {
+        clip-path: inset(0 0 0 var(--split));
+        background: var(--canvas);
+      }
+      .stage figcaption {
+        height: 2rem;
+        padding: 0 0.8rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--raised);
+        font-size: 0.8rem;
+        font-weight: 600;
+        line-height: 2rem;
+        white-space: nowrap;
+      }
+      .stage figure:nth-of-type(2) figcaption {
+        text-align: end;
+      }
+      .stage input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .divider {
+        position: absolute;
+        inset: 0 auto 0 var(--split);
+        width: 2px;
+        margin-left: -1px;
+        background: var(--accent);
+        pointer-events: none;
+        &::after {
+          content: "↔";
+          position: sticky;
+          top: calc(50vh - 1rem);
+          display: grid;
+          place-items: center;
+          width: 2rem;
+          height: 2rem;
+          margin-left: calc(1px - 1rem);
+          border-radius: 99px;
+          background: var(--accent);
+          color: #ffffff;
+        }
+      }
+      .stage:has(input:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      body:has([value="side"]:checked) .stage.both {
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        align-items: start;
+        width: auto;
+        border: 0;
+        cursor: auto;
+        & figure {
+          grid-area: auto;
+          border: 1px solid var(--border);
+        }
+        & figure:nth-of-type(2) {
+          clip-path: none;
+        }
+        & figure:nth-of-type(2) figcaption {
+          text-align: start;
+        }
+        & .divider {
+          display: none;
+        }
+      }
+      body:has([value="difference"]:checked) .stage.both {
+        isolation: isolate;
+        cursor: auto;
+        & figure:nth-of-type(2) {
+          clip-path: none;
+          background: none;
+          mix-blend-mode: difference;
+        }
+        & .divider,
+        & figcaption {
+          display: none;
+        }
+      }
+      .hint {
+        display: none;
+      }
+      body:has([value="difference"]:checked) .hint {
+        display: block;
+        margin-bottom: 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>{{.Title}}</h1>
+      {{with .Data.summary}}<div class="prose">{{markdown .}}</div>{{end}}
+      <p class="meta">{{.Changed}} of {{len .Pairs}} screenshots changed</p>
+    </header>
+
+    <fieldset class="modes" aria-label="View">
+      <label><input type="radio" name="mode" value="slider" checked />Slider</label>
+      <label><input type="radio" name="mode" value="side" />Side by side</label>
+      <label><input type="radio" name="mode" value="difference" />Difference</label>
+    </fieldset>
+    <p class="meta hint">Black is unchanged.</p>
+
+    {{range .Pairs}}
+    <details class="pair"{{if not .Same}} open{{end}}>
+      <summary>
+        <h2>{{.Name}}</h2>
+        <p class="meta">
+          {{if .Same}}· no change{{end}}
+          {{if not .Before}}· only {{$after}}{{end}}
+          {{if not .After}}· only {{$before}}{{end}}
+          {{if and .Before .After}}{{if or (ne .Before.Width .After.Width) (ne .Before.Height .After.Height)}}
+          · {{.Before.Width}}×{{.Before.Height}} → {{.After.Width}}×{{.After.Height}}
+          {{end}}{{end}}
+        </p>
+      </summary>
+      {{$name := .Name}}{{with $notes}}{{with index . $name}}<div class="prose">{{markdown .}}</div>{{end}}{{end}}
+      <div class="stage frame{{if and .Before .After}} both{{end}}">
+        {{with .Before}}
+        <figure>
+          <figcaption>{{$before}}</figcaption>
+          <img src="{{.Path}}" alt="{{$before}}: {{.Name}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}} />
+        </figure>
+        {{end}}
+        {{with .After}}
+        <figure>
+          <figcaption>{{$after}}</figcaption>
+          <img src="{{.Path}}" alt="{{$after}}: {{.Name}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}} />
+        </figure>
+        {{end}}
+        {{if and .Before .After}}
+        <div class="divider"></div>
+        <input type="range" min="0" max="100" value="50" aria-label="Divider of {{.Name}}" />
+        {{end}}
+      </div>
+    </details>
+    {{end}}
+
+    <script>
+      for (const stage of document.querySelectorAll(".stage.both")) {
+        const range = stage.querySelector("input");
+        const move = (event) => {
+          if (event.type === "pointermove" && event.pointerType !== "mouse" && !event.buttons) return;
+          const box = stage.getBoundingClientRect();
+          range.value = ((event.clientX - box.left) / box.width) * 100;
+          stage.style.setProperty("--split", `${range.value}%`);
+        };
+        stage.addEventListener("click", (event) => {
+          move(event);
+          range.focus({ preventScroll: true });
+        });
+        stage.addEventListener("pointermove", move);
+        range.addEventListener("input", () => stage.style.setProperty("--split", `${range.value}%`));
+      }
+    </script>
+  </body>
+</html>
