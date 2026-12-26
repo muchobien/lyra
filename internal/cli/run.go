@@ -369,7 +369,7 @@ func (app *app) runArtifactsCommand() *cobra.Command {
 				return err
 			}
 			owner, repo := splitRepo(args[0])
-			return app.show(cmd)(app.client.api.ListArtifacts(cmd.Context(), owner, repo, number))
+			return app.show(cmd)(app.client.api.ListRunArtifacts(cmd.Context(), owner, repo, number))
 		},
 	}
 }
@@ -381,29 +381,30 @@ func (app *app) runDownloadCommand() *cobra.Command {
 		Short: "Download an artifact as <name>.zip and check its sha256",
 		Args:  ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return app.downloadArtifact(cmd, args, dir)
+			return app.downloadRunArtifact(cmd, args, dir)
 		},
 	}
 	download.Flags().StringVarP(&dir, "dir", "D", ".", "directory to write the zip to")
 	return download
 }
 
-func (app *app) downloadArtifact(cmd *cobra.Command, args []string, dir string) error {
+func (app *app) downloadRunArtifact(cmd *cobra.Command, args []string, dir string) error {
 	number, err := parseNumber(args[1])
 	if err != nil {
 		return err
 	}
 	owner, repo := splitRepo(args[0])
-	artifacts, _, err := decode[[]lyraapi.Artifact](app.client.api.ListArtifacts(cmd.Context(), owner, repo, number))
+	response, err := app.client.api.ListRunArtifacts(cmd.Context(), owner, repo, number)
+	artifacts, _, err := decode[[]lyraapi.RunArtifact](response, err)
 	if err != nil {
 		return err
 	}
-	index := slices.IndexFunc(artifacts, func(artifact lyraapi.Artifact) bool { return artifact.Name == args[2] })
+	index := slices.IndexFunc(artifacts, func(artifact lyraapi.RunArtifact) bool { return artifact.Name == args[2] })
 	if index < 0 {
 		return fmt.Errorf("run #%d has no artifact %s", number, args[2])
 	}
 	artifact := artifacts[index]
-	response, err := app.client.streaming.DownloadArtifact(cmd.Context(), owner, repo, number, artifact.Name)
+	response, err = app.client.streaming.DownloadRunArtifact(cmd.Context(), owner, repo, number, artifact.Name)
 	if err != nil {
 		return err
 	}

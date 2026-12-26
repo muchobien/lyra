@@ -174,17 +174,6 @@ type Actor struct {
 	Via     string  `json:"via"`
 }
 
-// Artifact defines model for Artifact.
-type Artifact struct {
-	CreatedAt time.Time  `json:"created_at"`
-	ExpiresAt *time.Time `json:"expires_at"`
-	Id        int64      `json:"id"`
-	JobId     int64      `json:"job_id"`
-	Name      string     `json:"name"`
-	Sha256    string     `json:"sha256"`
-	Size      int64      `json:"size"`
-}
-
 // Asset defines model for Asset.
 type Asset struct {
 	ContentType string    `json:"content_type"`
@@ -1233,6 +1222,17 @@ type Run struct {
 	StoppedAt        *time.Time `json:"stopped_at"`
 	Title            string     `json:"title"`
 	Workflow         string     `json:"workflow"`
+}
+
+// RunArtifact defines model for RunArtifact.
+type RunArtifact struct {
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	Id        int64      `json:"id"`
+	JobId     int64      `json:"job_id"`
+	Name      string     `json:"name"`
+	Sha256    string     `json:"sha256"`
+	Size      int64      `json:"size"`
 }
 
 // RunCancelled defines model for RunCancelled.
@@ -2740,19 +2740,19 @@ type ClientInterface interface {
 	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number} (the `GetRun` operationId).
 	GetRun(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListArtifacts List a run's artifacts
+	// ListRunArtifacts List a run's artifacts
 	//
 	// Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
 	//
-	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListArtifacts` operationId).
-	ListArtifacts(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListRunArtifacts` operationId).
+	ListRunArtifacts(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DownloadArtifact Download an artifact as a zip
+	// DownloadRunArtifact Download an artifact as a zip
 	//
 	// Scope: read. Supports range requests.
 	//
-	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadArtifact` operationId).
-	DownloadArtifact(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadRunArtifact` operationId).
+	DownloadRunArtifact(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelRun Cancel a run
 	//
@@ -4827,13 +4827,13 @@ func (c *Client) GetRun(ctx context.Context, owner string, repo string, number i
 	return c.Client.Do(req)
 }
 
-// ListArtifacts List a run's artifacts
+// ListRunArtifacts List a run's artifacts
 //
 // Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
 //
-// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListArtifacts` operationId).
-func (c *Client) ListArtifacts(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListArtifactsRequest(c.Server, owner, repo, number)
+// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListRunArtifacts` operationId).
+func (c *Client) ListRunArtifacts(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRunArtifactsRequest(c.Server, owner, repo, number)
 	if err != nil {
 		return nil, err
 	}
@@ -4844,13 +4844,13 @@ func (c *Client) ListArtifacts(ctx context.Context, owner string, repo string, n
 	return c.Client.Do(req)
 }
 
-// DownloadArtifact Download an artifact as a zip
+// DownloadRunArtifact Download an artifact as a zip
 //
 // Scope: read. Supports range requests.
 //
-// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadArtifact` operationId).
-func (c *Client) DownloadArtifact(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDownloadArtifactRequest(c.Server, owner, repo, number, name)
+// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadRunArtifact` operationId).
+func (c *Client) DownloadRunArtifact(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadRunArtifactRequest(c.Server, owner, repo, number, name)
 	if err != nil {
 		return nil, err
 	}
@@ -9905,8 +9905,8 @@ func NewGetRunRequest(server string, owner string, repo string, number int64) (*
 	return req, nil
 }
 
-// NewListArtifactsRequest constructs an http.Request for the ListArtifacts method
-func NewListArtifactsRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
+// NewListRunArtifactsRequest constructs an http.Request for the ListRunArtifacts method
+func NewListRunArtifactsRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -9953,8 +9953,8 @@ func NewListArtifactsRequest(server string, owner string, repo string, number in
 	return req, nil
 }
 
-// NewDownloadArtifactRequest constructs an http.Request for the DownloadArtifact method
-func NewDownloadArtifactRequest(server string, owner string, repo string, number int64, name string) (*http.Request, error) {
+// NewDownloadRunArtifactRequest constructs an http.Request for the DownloadRunArtifact method
+func NewDownloadRunArtifactRequest(server string, owner string, repo string, number int64, name string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -12455,23 +12455,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number} (the `GetRun` operationId).
 	GetRunWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
 
-	// ListArtifactsWithResponse List a run's artifacts
+	// ListRunArtifactsWithResponse List a run's artifacts
 	//
 	// Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListArtifacts` operationId).
-	ListArtifactsWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*ListArtifactsResponse, error)
+	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListRunArtifacts` operationId).
+	ListRunArtifactsWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*ListRunArtifactsResponse, error)
 
-	// DownloadArtifactWithResponse Download an artifact as a zip
+	// DownloadRunArtifactWithResponse Download an artifact as a zip
 	//
 	// Scope: read. Supports range requests.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadArtifact` operationId).
-	DownloadArtifactWithResponse(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*DownloadArtifactResponse, error)
+	// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadRunArtifact` operationId).
+	DownloadRunArtifactWithResponse(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*DownloadRunArtifactResponse, error)
 
 	// CancelRunWithResponse Cancel a run
 	//
@@ -16527,32 +16527,32 @@ func (r GetRunResponse) ContentType() string {
 	return ""
 }
 
-type ListArtifactsResponse struct {
+type ListRunArtifactsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Artifact
+	JSON200 *[]RunArtifact
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *ErrorBody
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListArtifactsResponse) GetJSON200() *[]Artifact {
+func (r ListRunArtifactsResponse) GetJSON200() *[]RunArtifact {
 	return r.JSON200
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
-func (r ListArtifactsResponse) GetJSONDefault() *ErrorBody {
+func (r ListRunArtifactsResponse) GetJSONDefault() *ErrorBody {
 	return r.JSONDefault
 }
 
 // GetBody returns the raw response body bytes
-func (r ListArtifactsResponse) GetBody() []byte {
+func (r ListRunArtifactsResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ListArtifactsResponse) Status() string {
+func (r ListRunArtifactsResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -16560,7 +16560,7 @@ func (r ListArtifactsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListArtifactsResponse) StatusCode() int {
+func (r ListRunArtifactsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -16568,14 +16568,14 @@ func (r ListArtifactsResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListArtifactsResponse) ContentType() string {
+func (r ListRunArtifactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type DownloadArtifactResponse struct {
+type DownloadRunArtifactResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSONDefault the response for an HTTP default `application/json` response
@@ -16583,17 +16583,17 @@ type DownloadArtifactResponse struct {
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
-func (r DownloadArtifactResponse) GetJSONDefault() *ErrorBody {
+func (r DownloadRunArtifactResponse) GetJSONDefault() *ErrorBody {
 	return r.JSONDefault
 }
 
 // GetBody returns the raw response body bytes
-func (r DownloadArtifactResponse) GetBody() []byte {
+func (r DownloadRunArtifactResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r DownloadArtifactResponse) Status() string {
+func (r DownloadRunArtifactResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -16601,7 +16601,7 @@ func (r DownloadArtifactResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r DownloadArtifactResponse) StatusCode() int {
+func (r DownloadRunArtifactResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -16609,7 +16609,7 @@ func (r DownloadArtifactResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DownloadArtifactResponse) ContentType() string {
+func (r DownloadRunArtifactResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19604,34 +19604,34 @@ func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, owner stri
 	return ParseGetRunResponse(rsp)
 }
 
-// ListArtifactsWithResponse List a run's artifacts
+// ListRunArtifactsWithResponse List a run's artifacts
 //
 // Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListArtifacts` operationId).
-func (c *ClientWithResponses) ListArtifactsWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*ListArtifactsResponse, error) {
-	rsp, err := c.ListArtifacts(ctx, owner, repo, number, reqEditors...)
+// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts (the `ListRunArtifacts` operationId).
+func (c *ClientWithResponses) ListRunArtifactsWithResponse(ctx context.Context, owner string, repo string, number int64, reqEditors ...RequestEditorFn) (*ListRunArtifactsResponse, error) {
+	rsp, err := c.ListRunArtifacts(ctx, owner, repo, number, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListArtifactsResponse(rsp)
+	return ParseListRunArtifactsResponse(rsp)
 }
 
-// DownloadArtifactWithResponse Download an artifact as a zip
+// DownloadRunArtifactWithResponse Download an artifact as a zip
 //
 // Scope: read. Supports range requests.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadArtifact` operationId).
-func (c *ClientWithResponses) DownloadArtifactWithResponse(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*DownloadArtifactResponse, error) {
-	rsp, err := c.DownloadArtifact(ctx, owner, repo, number, name, reqEditors...)
+// Corresponds with GET /api/repos/{owner}/{repo}/runs/{number}/artifacts/{name} (the `DownloadRunArtifact` operationId).
+func (c *ClientWithResponses) DownloadRunArtifactWithResponse(ctx context.Context, owner string, repo string, number int64, name string, reqEditors ...RequestEditorFn) (*DownloadRunArtifactResponse, error) {
+	rsp, err := c.DownloadRunArtifact(ctx, owner, repo, number, name, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseDownloadArtifactResponse(rsp)
+	return ParseDownloadRunArtifactResponse(rsp)
 }
 
 // CancelRunWithResponse Cancel a run
@@ -22763,22 +22763,22 @@ func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
 	return response, nil
 }
 
-// ParseListArtifactsResponse parses an HTTP response from a ListArtifactsWithResponse call
-func ParseListArtifactsResponse(rsp *http.Response) (*ListArtifactsResponse, error) {
+// ParseListRunArtifactsResponse parses an HTTP response from a ListRunArtifactsWithResponse call
+func ParseListRunArtifactsResponse(rsp *http.Response) (*ListRunArtifactsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListArtifactsResponse{
+	response := &ListRunArtifactsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Artifact
+		var dest []RunArtifact
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -22796,15 +22796,15 @@ func ParseListArtifactsResponse(rsp *http.Response) (*ListArtifactsResponse, err
 	return response, nil
 }
 
-// ParseDownloadArtifactResponse parses an HTTP response from a DownloadArtifactWithResponse call
-func ParseDownloadArtifactResponse(rsp *http.Response) (*DownloadArtifactResponse, error) {
+// ParseDownloadRunArtifactResponse parses an HTTP response from a DownloadRunArtifactWithResponse call
+func ParseDownloadRunArtifactResponse(rsp *http.Response) (*DownloadRunArtifactResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &DownloadArtifactResponse{
+	response := &DownloadRunArtifactResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

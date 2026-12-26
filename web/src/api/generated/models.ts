@@ -1043,7 +1043,7 @@ export interface Run {
   workflow: string;
 }
 
-export interface Artifact {
+export interface RunArtifact {
   created_at: string;
   /** @nullable */
   expires_at: string | null;

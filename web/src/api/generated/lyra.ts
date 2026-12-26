@@ -18,7 +18,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  Artifact,
   AssetWrite,
   Attachment,
   BlameResponse,
@@ -106,6 +105,7 @@ import type {
   Rule,
   RuleWrite,
   Run,
+  RunArtifact,
   RunCancelled,
   RunWrite,
   RunnerCreated,
@@ -8639,7 +8639,7 @@ export function useGetRun<TData = Awaited<ReturnType<typeof getRun>>, TError = E
 
 
 
-export const getListArtifactsUrl = (owner: string,
+export const getListRunArtifactsUrl = (owner: string,
     repo: string,
     number: number,) => {
 
@@ -8653,11 +8653,11 @@ export const getListArtifactsUrl = (owner: string,
  * Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
  * @summary List a run's artifacts
  */
-export const listArtifacts = async (owner: string,
+export const listRunArtifacts = async (owner: string,
     repo: string,
-    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<Artifact[]> => {
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<RunArtifact[]> => {
 
-  return orvalFetch<Artifact[]>(getListArtifactsUrl(owner,repo,number),
+  return orvalFetch<RunArtifact[]>(getListRunArtifactsUrl(owner,repo,number),
   {
     ...options,
     method: 'GET'
@@ -8670,7 +8670,7 @@ export const listArtifacts = async (owner: string,
 
 
 
-export const getListArtifactsQueryKey = (owner: string,
+export const getListRunArtifactsQueryKey = (owner: string,
     repo: string,
     number: number,) => {
     return [
@@ -8679,42 +8679,42 @@ export const getListArtifactsQueryKey = (owner: string,
     }
 
 
-export const getListArtifactsQueryOptions = <TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(owner: string,
+export const getListRunArtifactsQueryOptions = <TData = Awaited<ReturnType<typeof listRunArtifacts>>, TError = ErrorType<ErrorBody>>(owner: string,
     repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListArtifactsQueryKey(owner,repo,number);
+  const queryKey =  queryOptions?.queryKey ?? getListRunArtifactsQueryKey(owner,repo,number);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArtifacts>>> = ({ signal }) => listArtifacts(owner,repo,number, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRunArtifacts>>> = ({ signal }) => listRunArtifacts(owner,repo,number, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type ListArtifactsQueryResult = NonNullable<Awaited<ReturnType<typeof listArtifacts>>>
-export type ListArtifactsQueryError = ErrorType<ErrorBody>
+export type ListRunArtifactsQueryResult = NonNullable<Awaited<ReturnType<typeof listRunArtifacts>>>
+export type ListRunArtifactsQueryError = ErrorType<ErrorBody>
 
 
 /**
  * Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
  * @summary List a run's artifacts
  */
-export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+export function useListRunArtifacts<TData = Awaited<ReturnType<typeof listRunArtifacts>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
-    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>> & Pick<
+    number: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listArtifacts>>,
+          Awaited<ReturnType<typeof listRunArtifacts>>,
           TError,
-          Awaited<ReturnType<typeof listArtifacts>>
+          Awaited<ReturnType<typeof listRunArtifacts>>
         > , 'initialData'
       >, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
@@ -8723,14 +8723,14 @@ export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts
  * Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
  * @summary List a run's artifacts
  */
-export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+export function useListRunArtifacts<TData = Awaited<ReturnType<typeof listRunArtifacts>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>> & Pick<
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listArtifacts>>,
+          Awaited<ReturnType<typeof listRunArtifacts>>,
           TError,
-          Awaited<ReturnType<typeof listArtifacts>>
+          Awaited<ReturnType<typeof listRunArtifacts>>
         > , 'initialData'
       >, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
@@ -8739,24 +8739,24 @@ export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts
  * Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
  * @summary List a run's artifacts
  */
-export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+export function useListRunArtifacts<TData = Awaited<ReturnType<typeof listRunArtifacts>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Scope: read. Jobs upload artifacts with upload-artifact; they're deleted with the run, or earlier when the upload set retention-days.
  * @summary List a run's artifacts
  */
-export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+export function useListRunArtifacts<TData = Awaited<ReturnType<typeof listRunArtifacts>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
-    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    number: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRunArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListArtifactsQueryOptions(owner,repo,number,options)
+  const queryOptions = getListRunArtifactsQueryOptions(owner,repo,number,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -8769,7 +8769,7 @@ export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts
 
 
 
-export const getDownloadArtifactUrl = (owner: string,
+export const getDownloadRunArtifactUrl = (owner: string,
     repo: string,
     number: number,
     name: string,) => {
@@ -8784,12 +8784,12 @@ export const getDownloadArtifactUrl = (owner: string,
  * Scope: read. Supports range requests.
  * @summary Download an artifact as a zip
  */
-export const downloadArtifact = async (owner: string,
+export const downloadRunArtifact = async (owner: string,
     repo: string,
     number: number,
     name: string, options?: Parameters<typeof orvalFetch>[1]): Promise<Blob> => {
 
-  return orvalFetch<Blob>(getDownloadArtifactUrl(owner,repo,number,name),
+  return orvalFetch<Blob>(getDownloadRunArtifactUrl(owner,repo,number,name),
   {
     ...options,
     method: 'GET'
@@ -8802,7 +8802,7 @@ export const downloadArtifact = async (owner: string,
 
 
 
-export const getDownloadArtifactQueryKey = (owner: string,
+export const getDownloadRunArtifactQueryKey = (owner: string,
     repo: string,
     number: number,
     name: string,) => {
@@ -8812,44 +8812,44 @@ export const getDownloadArtifactQueryKey = (owner: string,
     }
 
 
-export const getDownloadArtifactQueryOptions = <TData = Awaited<ReturnType<typeof downloadArtifact>>, TError = ErrorType<ErrorBody>>(owner: string,
+export const getDownloadRunArtifactQueryOptions = <TData = Awaited<ReturnType<typeof downloadRunArtifact>>, TError = ErrorType<ErrorBody>>(owner: string,
     repo: string,
     number: number,
-    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getDownloadArtifactQueryKey(owner,repo,number,name);
+  const queryKey =  queryOptions?.queryKey ?? getDownloadRunArtifactQueryKey(owner,repo,number,name);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadArtifact>>> = ({ signal }) => downloadArtifact(owner,repo,number,name, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadRunArtifact>>> = ({ signal }) => downloadRunArtifact(owner,repo,number,name, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined && name !== null && name !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: owner !== null && owner !== undefined && repo !== null && repo !== undefined && number !== null && number !== undefined && name !== null && name !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type DownloadArtifactQueryResult = NonNullable<Awaited<ReturnType<typeof downloadArtifact>>>
-export type DownloadArtifactQueryError = ErrorType<ErrorBody>
+export type DownloadRunArtifactQueryResult = NonNullable<Awaited<ReturnType<typeof downloadRunArtifact>>>
+export type DownloadRunArtifactQueryError = ErrorType<ErrorBody>
 
 
 /**
  * Scope: read. Supports range requests.
  * @summary Download an artifact as a zip
  */
-export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadArtifact>>, TError = ErrorType<ErrorBody>>(
+export function useDownloadRunArtifact<TData = Awaited<ReturnType<typeof downloadRunArtifact>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
     number: number,
-    name: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData>> & Pick<
+    name: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof downloadArtifact>>,
+          Awaited<ReturnType<typeof downloadRunArtifact>>,
           TError,
-          Awaited<ReturnType<typeof downloadArtifact>>
+          Awaited<ReturnType<typeof downloadRunArtifact>>
         > , 'initialData'
       >, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
@@ -8858,15 +8858,15 @@ export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadAr
  * Scope: read. Supports range requests.
  * @summary Download an artifact as a zip
  */
-export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadArtifact>>, TError = ErrorType<ErrorBody>>(
+export function useDownloadRunArtifact<TData = Awaited<ReturnType<typeof downloadRunArtifact>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
     number: number,
-    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData>> & Pick<
+    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof downloadArtifact>>,
+          Awaited<ReturnType<typeof downloadRunArtifact>>,
           TError,
-          Awaited<ReturnType<typeof downloadArtifact>>
+          Awaited<ReturnType<typeof downloadRunArtifact>>
         > , 'initialData'
       >, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
@@ -8875,26 +8875,26 @@ export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadAr
  * Scope: read. Supports range requests.
  * @summary Download an artifact as a zip
  */
-export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadArtifact>>, TError = ErrorType<ErrorBody>>(
+export function useDownloadRunArtifact<TData = Awaited<ReturnType<typeof downloadRunArtifact>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
     number: number,
-    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Scope: read. Supports range requests.
  * @summary Download an artifact as a zip
  */
-export function useDownloadArtifact<TData = Awaited<ReturnType<typeof downloadArtifact>>, TError = ErrorType<ErrorBody>>(
+export function useDownloadRunArtifact<TData = Awaited<ReturnType<typeof downloadRunArtifact>>, TError = ErrorType<ErrorBody>>(
  owner: string,
     repo: string,
     number: number,
-    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+    name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadRunArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getDownloadArtifactQueryOptions(owner,repo,number,name,options)
+  const queryOptions = getDownloadRunArtifactQueryOptions(owner,repo,number,name,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

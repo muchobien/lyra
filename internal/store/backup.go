@@ -89,7 +89,7 @@ func (s *Store) StoredObjects(ctx context.Context) ([]StoredObject, error) {
 			SHA256: attachment.Sha256,
 		})
 	}
-	artifacts, err := s.queries.ListAllArtifacts(ctx)
+	artifacts, err := s.queries.ListAllRunArtifacts(ctx)
 	if err != nil {
 		return nil, err
 	}

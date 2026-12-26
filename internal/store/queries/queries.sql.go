@@ -163,46 +163,6 @@ func (q *Queries) CountRunsByStatus(ctx context.Context) ([]CountRunsByStatusRow
 	return items, nil
 }
 
-const createArtifact = `-- name: CreateArtifact :one
-INSERT INTO artifacts (run_id, job_id, name, object, status, created_at, expires_at)
-VALUES (?, ?, ?, ?, 'pending', ?, ?)
-RETURNING id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at
-`
-
-type CreateArtifactParams struct {
-	RunID     int64        `json:"run_id"`
-	JobID     int64        `json:"job_id"`
-	Name      string       `json:"name"`
-	Object    string       `json:"object"`
-	CreatedAt time.Time    `json:"created_at"`
-	ExpiresAt sql.NullTime `json:"expires_at"`
-}
-
-func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) (Artifact, error) {
-	row := q.db.QueryRowContext(ctx, createArtifact,
-		arg.RunID,
-		arg.JobID,
-		arg.Name,
-		arg.Object,
-		arg.CreatedAt,
-		arg.ExpiresAt,
-	)
-	var i Artifact
-	err := row.Scan(
-		&i.ID,
-		&i.RunID,
-		&i.JobID,
-		&i.Name,
-		&i.Object,
-		&i.Size,
-		&i.Sha256,
-		&i.Status,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-	)
-	return i, err
-}
-
 const createAsset = `-- name: CreateAsset :one
 INSERT INTO release_assets (release_id, name, object, size, sha256, content_type, user, via, agent, session, machine, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -861,6 +821,46 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 	return i, err
 }
 
+const createRunArtifact = `-- name: CreateRunArtifact :one
+INSERT INTO run_artifacts (run_id, job_id, name, object, status, created_at, expires_at)
+VALUES (?, ?, ?, ?, 'pending', ?, ?)
+RETURNING id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at
+`
+
+type CreateRunArtifactParams struct {
+	RunID     int64        `json:"run_id"`
+	JobID     int64        `json:"job_id"`
+	Name      string       `json:"name"`
+	Object    string       `json:"object"`
+	CreatedAt time.Time    `json:"created_at"`
+	ExpiresAt sql.NullTime `json:"expires_at"`
+}
+
+func (q *Queries) CreateRunArtifact(ctx context.Context, arg CreateRunArtifactParams) (RunArtifact, error) {
+	row := q.db.QueryRowContext(ctx, createRunArtifact,
+		arg.RunID,
+		arg.JobID,
+		arg.Name,
+		arg.Object,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	var i RunArtifact
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.JobID,
+		&i.Name,
+		&i.Object,
+		&i.Size,
+		&i.Sha256,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const createRunner = `-- name: CreateRunner :one
 INSERT INTO runners (uuid, token_hash, name, version, ephemeral, registration_token_id, user, created_at, last_seen_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1059,18 +1059,6 @@ func (q *Queries) DeclareRunner(ctx context.Context, arg DeclareRunnerParams) (R
 	return i, err
 }
 
-const deleteArtifact = `-- name: DeleteArtifact :execrows
-DELETE FROM artifacts WHERE id = ?
-`
-
-func (q *Queries) DeleteArtifact(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteArtifact, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deleteAsset = `-- name: DeleteAsset :execrows
 DELETE FROM release_assets WHERE id = ?
 `
@@ -1261,6 +1249,18 @@ func (q *Queries) DeleteRun(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteRunArtifact = `-- name: DeleteRunArtifact :execrows
+DELETE FROM run_artifacts WHERE id = ?
+`
+
+func (q *Queries) DeleteRunArtifact(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteRunArtifact, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteRunner = `-- name: DeleteRunner :execrows
 DELETE FROM runners WHERE id = ?
 `
@@ -1346,55 +1346,6 @@ func (q *Queries) DeleteVariable(ctx context.Context, arg DeleteVariableParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const getArtifact = `-- name: GetArtifact :one
-SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM artifacts WHERE id = ?
-`
-
-func (q *Queries) GetArtifact(ctx context.Context, id int64) (Artifact, error) {
-	row := q.db.QueryRowContext(ctx, getArtifact, id)
-	var i Artifact
-	err := row.Scan(
-		&i.ID,
-		&i.RunID,
-		&i.JobID,
-		&i.Name,
-		&i.Object,
-		&i.Size,
-		&i.Sha256,
-		&i.Status,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-	)
-	return i, err
-}
-
-const getArtifactByName = `-- name: GetArtifactByName :one
-SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM artifacts WHERE run_id = ? AND name = ?
-`
-
-type GetArtifactByNameParams struct {
-	RunID int64  `json:"run_id"`
-	Name  string `json:"name"`
-}
-
-func (q *Queries) GetArtifactByName(ctx context.Context, arg GetArtifactByNameParams) (Artifact, error) {
-	row := q.db.QueryRowContext(ctx, getArtifactByName, arg.RunID, arg.Name)
-	var i Artifact
-	err := row.Scan(
-		&i.ID,
-		&i.RunID,
-		&i.JobID,
-		&i.Name,
-		&i.Object,
-		&i.Size,
-		&i.Sha256,
-		&i.Status,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-	)
-	return i, err
 }
 
 const getAsset = `-- name: GetAsset :one
@@ -1749,6 +1700,55 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (Run, error) {
 	return i, err
 }
 
+const getRunArtifact = `-- name: GetRunArtifact :one
+SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM run_artifacts WHERE id = ?
+`
+
+func (q *Queries) GetRunArtifact(ctx context.Context, id int64) (RunArtifact, error) {
+	row := q.db.QueryRowContext(ctx, getRunArtifact, id)
+	var i RunArtifact
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.JobID,
+		&i.Name,
+		&i.Object,
+		&i.Size,
+		&i.Sha256,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const getRunArtifactByName = `-- name: GetRunArtifactByName :one
+SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM run_artifacts WHERE run_id = ? AND name = ?
+`
+
+type GetRunArtifactByNameParams struct {
+	RunID int64  `json:"run_id"`
+	Name  string `json:"name"`
+}
+
+func (q *Queries) GetRunArtifactByName(ctx context.Context, arg GetRunArtifactByNameParams) (RunArtifact, error) {
+	row := q.db.QueryRowContext(ctx, getRunArtifactByName, arg.RunID, arg.Name)
+	var i RunArtifact
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.JobID,
+		&i.Name,
+		&i.Object,
+		&i.Size,
+		&i.Sha256,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const getRunByID = `-- name: GetRunByID :one
 SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE id = ?
 `
@@ -2036,52 +2036,6 @@ func (q *Queries) ListActiveRunsInGroup(ctx context.Context, arg ListActiveRunsI
 	return items, nil
 }
 
-const listAllArtifacts = `-- name: ListAllArtifacts :many
-SELECT runs.repo, runs.number, artifacts.name, artifacts.object, artifacts.size, artifacts.sha256
-FROM artifacts JOIN runs ON runs.id = artifacts.run_id
-WHERE artifacts.status = 'ready'
-ORDER BY runs.repo, runs.number, artifacts.name
-`
-
-type ListAllArtifactsRow struct {
-	Repo   string `json:"repo"`
-	Number int64  `json:"number"`
-	Name   string `json:"name"`
-	Object string `json:"object"`
-	Size   int64  `json:"size"`
-	Sha256 string `json:"sha256"`
-}
-
-func (q *Queries) ListAllArtifacts(ctx context.Context) ([]ListAllArtifactsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listAllArtifacts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAllArtifactsRow
-	for rows.Next() {
-		var i ListAllArtifactsRow
-		if err := rows.Scan(
-			&i.Repo,
-			&i.Number,
-			&i.Name,
-			&i.Object,
-			&i.Size,
-			&i.Sha256,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listAllAssets = `-- name: ListAllAssets :many
 SELECT releases.repo, releases.tag, release_assets.name, release_assets.object, release_assets.size, release_assets.sha256
 FROM release_assets JOIN releases ON releases.id = release_assets.release_id
@@ -2194,6 +2148,52 @@ func (q *Queries) ListAllImages(ctx context.Context) ([]Image, error) {
 			&i.Session,
 			&i.PushedAt,
 			&i.Machine,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllRunArtifacts = `-- name: ListAllRunArtifacts :many
+SELECT runs.repo, runs.number, run_artifacts.name, run_artifacts.object, run_artifacts.size, run_artifacts.sha256
+FROM run_artifacts JOIN runs ON runs.id = run_artifacts.run_id
+WHERE run_artifacts.status = 'ready'
+ORDER BY runs.repo, runs.number, run_artifacts.name
+`
+
+type ListAllRunArtifactsRow struct {
+	Repo   string `json:"repo"`
+	Number int64  `json:"number"`
+	Name   string `json:"name"`
+	Object string `json:"object"`
+	Size   int64  `json:"size"`
+	Sha256 string `json:"sha256"`
+}
+
+func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifactsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllRunArtifacts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllRunArtifactsRow
+	for rows.Next() {
+		var i ListAllRunArtifactsRow
+		if err := rows.Scan(
+			&i.Repo,
+			&i.Number,
+			&i.Name,
+			&i.Object,
+			&i.Size,
+			&i.Sha256,
 		); err != nil {
 			return nil, err
 		}
@@ -2374,67 +2374,6 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 	return items, nil
 }
 
-const listExpiredArtifacts = `-- name: ListExpiredArtifacts :many
-SELECT artifacts.id, artifacts.run_id, artifacts.job_id, artifacts.name, artifacts.object, artifacts.size, artifacts.sha256, artifacts.status, artifacts.created_at, artifacts.expires_at, runs.repo FROM artifacts JOIN runs ON runs.id = artifacts.run_id
-WHERE (artifacts.expires_at IS NOT NULL AND artifacts.expires_at < ?)
-	OR (artifacts.status = 'pending' AND artifacts.created_at < ?)
-ORDER BY artifacts.id
-`
-
-type ListExpiredArtifactsParams struct {
-	ExpiresAt sql.NullTime `json:"expires_at"`
-	CreatedAt time.Time    `json:"created_at"`
-}
-
-type ListExpiredArtifactsRow struct {
-	ID        int64        `json:"id"`
-	RunID     int64        `json:"run_id"`
-	JobID     int64        `json:"job_id"`
-	Name      string       `json:"name"`
-	Object    string       `json:"object"`
-	Size      int64        `json:"size"`
-	Sha256    string       `json:"sha256"`
-	Status    string       `json:"status"`
-	CreatedAt time.Time    `json:"created_at"`
-	ExpiresAt sql.NullTime `json:"expires_at"`
-	Repo      string       `json:"repo"`
-}
-
-func (q *Queries) ListExpiredArtifacts(ctx context.Context, arg ListExpiredArtifactsParams) ([]ListExpiredArtifactsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listExpiredArtifacts, arg.ExpiresAt, arg.CreatedAt)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListExpiredArtifactsRow
-	for rows.Next() {
-		var i ListExpiredArtifactsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.RunID,
-			&i.JobID,
-			&i.Name,
-			&i.Object,
-			&i.Size,
-			&i.Sha256,
-			&i.Status,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-			&i.Repo,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listExpiredClaims = `-- name: ListExpiredClaims :many
 SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, item_claims.item_id, item_claims.state, item_claims.note, item_claims.user, item_claims.via, item_claims.agent, item_claims.session, item_claims.machine, item_claims.ttl, item_claims.claimed_at, item_claims.renewed_at, item_claims.expires_at, item_claims.expired FROM item_claims
 JOIN items ON items.id = item_claims.item_id
@@ -2485,6 +2424,67 @@ func (q *Queries) ListExpiredClaims(ctx context.Context, expiresAt time.Time) ([
 			&i.ItemClaim.RenewedAt,
 			&i.ItemClaim.ExpiresAt,
 			&i.ItemClaim.Expired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredRunArtifacts = `-- name: ListExpiredRunArtifacts :many
+SELECT run_artifacts.id, run_artifacts.run_id, run_artifacts.job_id, run_artifacts.name, run_artifacts.object, run_artifacts.size, run_artifacts.sha256, run_artifacts.status, run_artifacts.created_at, run_artifacts.expires_at, runs.repo FROM run_artifacts JOIN runs ON runs.id = run_artifacts.run_id
+WHERE (run_artifacts.expires_at IS NOT NULL AND run_artifacts.expires_at < ?)
+	OR (run_artifacts.status = 'pending' AND run_artifacts.created_at < ?)
+ORDER BY run_artifacts.id
+`
+
+type ListExpiredRunArtifactsParams struct {
+	ExpiresAt sql.NullTime `json:"expires_at"`
+	CreatedAt time.Time    `json:"created_at"`
+}
+
+type ListExpiredRunArtifactsRow struct {
+	ID        int64        `json:"id"`
+	RunID     int64        `json:"run_id"`
+	JobID     int64        `json:"job_id"`
+	Name      string       `json:"name"`
+	Object    string       `json:"object"`
+	Size      int64        `json:"size"`
+	Sha256    string       `json:"sha256"`
+	Status    string       `json:"status"`
+	CreatedAt time.Time    `json:"created_at"`
+	ExpiresAt sql.NullTime `json:"expires_at"`
+	Repo      string       `json:"repo"`
+}
+
+func (q *Queries) ListExpiredRunArtifacts(ctx context.Context, arg ListExpiredRunArtifactsParams) ([]ListExpiredRunArtifactsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpiredRunArtifacts, arg.ExpiresAt, arg.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpiredRunArtifactsRow
+	for rows.Next() {
+		var i ListExpiredRunArtifactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.JobID,
+			&i.Name,
+			&i.Object,
+			&i.Size,
+			&i.Sha256,
+			&i.Status,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.Repo,
 		); err != nil {
 			return nil, err
 		}
@@ -3296,7 +3296,7 @@ func (q *Queries) ListRules(ctx context.Context, repo string) ([]BranchRule, err
 }
 
 const listRunArtifactObjects = `-- name: ListRunArtifactObjects :many
-SELECT object FROM artifacts WHERE run_id = ?
+SELECT object FROM run_artifacts WHERE run_id = ?
 `
 
 func (q *Queries) ListRunArtifactObjects(ctx context.Context, runID int64) ([]string, error) {
@@ -3323,18 +3323,18 @@ func (q *Queries) ListRunArtifactObjects(ctx context.Context, runID int64) ([]st
 }
 
 const listRunArtifacts = `-- name: ListRunArtifacts :many
-SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM artifacts WHERE run_id = ? AND status = 'ready' ORDER BY name
+SELECT id, run_id, job_id, name, object, size, sha256, status, created_at, expires_at FROM run_artifacts WHERE run_id = ? AND status = 'ready' ORDER BY name
 `
 
-func (q *Queries) ListRunArtifacts(ctx context.Context, runID int64) ([]Artifact, error) {
+func (q *Queries) ListRunArtifacts(ctx context.Context, runID int64) ([]RunArtifact, error) {
 	rows, err := q.db.QueryContext(ctx, listRunArtifacts, runID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Artifact
+	var items []RunArtifact
 	for rows.Next() {
-		var i Artifact
+		var i RunArtifact
 		if err := rows.Scan(
 			&i.ID,
 			&i.RunID,
@@ -4424,27 +4424,6 @@ func (q *Queries) TouchTask(ctx context.Context, arg TouchTaskParams) error {
 	return err
 }
 
-const updateArtifact = `-- name: UpdateArtifact :exec
-UPDATE artifacts SET size = ?, sha256 = ?, status = ? WHERE id = ?
-`
-
-type UpdateArtifactParams struct {
-	Size   int64  `json:"size"`
-	Sha256 string `json:"sha256"`
-	Status string `json:"status"`
-	ID     int64  `json:"id"`
-}
-
-func (q *Queries) UpdateArtifact(ctx context.Context, arg UpdateArtifactParams) error {
-	_, err := q.db.ExecContext(ctx, updateArtifact,
-		arg.Size,
-		arg.Sha256,
-		arg.Status,
-		arg.ID,
-	)
-	return err
-}
-
 const updateItem = `-- name: UpdateItem :one
 UPDATE items SET title = ?, body = ?, state = ?, updated_at = ?, closed_at = ?
 WHERE id = ?
@@ -4578,6 +4557,27 @@ func (q *Queries) UpdateRelease(ctx context.Context, arg UpdateReleaseParams) (R
 		&i.Machine,
 	)
 	return i, err
+}
+
+const updateRunArtifact = `-- name: UpdateRunArtifact :exec
+UPDATE run_artifacts SET size = ?, sha256 = ?, status = ? WHERE id = ?
+`
+
+type UpdateRunArtifactParams struct {
+	Size   int64  `json:"size"`
+	Sha256 string `json:"sha256"`
+	Status string `json:"status"`
+	ID     int64  `json:"id"`
+}
+
+func (q *Queries) UpdateRunArtifact(ctx context.Context, arg UpdateRunArtifactParams) error {
+	_, err := q.db.ExecContext(ctx, updateRunArtifact,
+		arg.Size,
+		arg.Sha256,
+		arg.Status,
+		arg.ID,
+	)
+	return err
 }
 
 const updateRunStatus = `-- name: UpdateRunStatus :exec
