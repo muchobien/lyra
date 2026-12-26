@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,10 +25,11 @@ const login = "tester@example.com"
 var lyraBinary string
 
 type server struct {
-	url     string
-	address string
-	data    string
-	stop    func()
+	url       string
+	address   string
+	data      string
+	directory string
+	stop      func()
 }
 
 type lockedBuffer struct {
@@ -60,6 +61,7 @@ func TestMain(suite *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	os.Setenv("GOGC", "400")
 	lyraBinary = filepath.Join(dir, "lyra")
 	build := exec.Command("go", "build", "-o", lyraBinary, "../cmd/lyra")
 	build.Stdout = os.Stderr
@@ -68,6 +70,9 @@ func TestMain(suite *testing.M) {
 		fmt.Fprintln(os.Stderr, "build lyra:", err)
 		os.Exit(1)
 	}
+	os.Setenv("AWS_ACCESS_KEY_ID", s3KeyID)
+	os.Setenv("AWS_SECRET_ACCESS_KEY", s3SecretKey)
+	flag.Set("test.parallel", "32")
 	code := suite.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -75,13 +80,7 @@ func TestMain(suite *testing.M) {
 
 func startServer(test *testing.T, trustedProxy string) server {
 	test.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		test.Fatal(err)
-	}
-	address := listener.Addr().String()
-	listener.Close()
-	return startServerAt(test, address, filepath.Join(test.TempDir(), "data"), trustedProxy)
+	return startServerAt(test, freeAddress(test), filepath.Join(test.TempDir(), "data"), trustedProxy)
 }
 
 func startServerAt(test *testing.T, address, data, trustedProxy string, extra ...string) server {
@@ -186,6 +185,7 @@ func startLyra(test *testing.T, srv server, token string, args ...string) func()
 func startLyraWith(test *testing.T, srv server, token string, env []string, args ...string) func() cliResult {
 	test.Helper()
 	cmd := exec.Command(lyraBinary, args...)
+	cmd.Dir = srv.directory
 	cmd.Env = append(append(os.Environ(), "LYRA_URL="+srv.url, "LYRA_TOKEN="+token, "LYRA_AGENT=e2e-agent", "LYRA_SESSION=session-123", "LYRA_MACHINE=e2e-machine"), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

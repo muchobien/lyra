@@ -50,6 +50,7 @@ type Config struct {
 	SecretsKeyFile    string
 	JobStaleAfter     time.Duration
 	ActionsRetention  time.Duration
+	ScheduleOffset    time.Duration
 	GitHubURL         string
 	ArtifactsURL      string
 	PushServices      []string

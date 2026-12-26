@@ -59,7 +59,9 @@ jobs:
     steps:
       - run: echo "tag sha=${{ github.sha }}"
 `,
-	"schedule.yml": `name: Nightly
+}
+
+const scheduleWorkflow = `name: Nightly
 on:
   schedule:
     - cron: '* * * * *'
@@ -68,8 +70,7 @@ jobs:
     runs-on: test
     steps:
       - run: echo "scheduled ${{ github.event.schedule }} by ${{ github.actor }}"
-`,
-}
+`
 
 func TestTriggers(test *testing.T) {
 	srv := startServer(test, "127.0.0.1")
@@ -210,20 +211,6 @@ func TestTriggers(test *testing.T) {
 		test.Fatalf("release log:\n%s", logs)
 	}
 
-	deadline := time.Now().Add(80 * time.Second)
-	for {
-		if number, _ := runOf("Nightly"); number != 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			test.Fatal("no scheduled run within 80 s")
-		}
-		time.Sleep(time.Second)
-	}
-	if logs := logsOf("Nightly"); !strings.Contains(logs, "scheduled * * * * * by lyra") {
-		test.Fatalf("scheduled run log:\n%s", logs)
-	}
-
 	status, data := call(test, http.MethodGet, srv.url+"/api/events?repo=acme/demo&limit=200", bearer(token), "")
 	if status != http.StatusOK {
 		test.Fatalf("events: HTTP %d", status)
@@ -241,6 +228,34 @@ func TestTriggers(test *testing.T) {
 	}
 	if !found["secret.set"] || !found["variable.set"] {
 		test.Fatalf("events: %v", found)
+	}
+}
+
+func TestSchedule(test *testing.T) {
+	srv := startServer(test, "127.0.0.1")
+	token := adminToken(test, srv)
+	createRepo(test, srv, token, "acme/demo")
+	src := newSource(test)
+	if err := os.MkdirAll(filepath.Join(src, ".forgejo", "workflows"), 0o755); err != nil {
+		test.Fatal(err)
+	}
+	commitFile(test, src, ".forgejo/workflows/schedule.yml", scheduleWorkflow, "Add a schedule")
+	if output := mustGit(test, src, "-c", "http.extraHeader=Authorization: Bearer "+token, "push", srv.url+"/acme/demo.git", "main"); strings.Contains(output, "queued") {
+		test.Fatalf("push queued runs: %s", output)
+	}
+	srv.stop()
+	now := time.Now()
+	offset := now.Truncate(time.Minute).Add(time.Minute).Sub(now) - 5*time.Second
+	srv = startServerAt(test, srv.address, srv.data, "127.0.0.1", "--schedule-offset", offset.String())
+	hostRunner(test, srv, token)
+	if result := runLyra(test, srv, token, "event", "wait", "--repo", "acme/demo", "--action", "run.queued", "--since", "0", "--timeout", "80s"); result.code != 0 {
+		test.Fatalf("no scheduled run within 80 s: %+v", result)
+	}
+	if result := runLyra(test, srv, token, "run", "watch", "-R", "acme/demo", "1", "--exit-status", "--timeout", "60s"); result.code != 0 {
+		test.Fatalf("scheduled run: %+v", result)
+	}
+	if logs := runLyra(test, srv, token, "run", "logs", "-R", "acme/demo", "1").stdout; !strings.Contains(logs, "scheduled * * * * * by lyra") {
+		test.Fatalf("scheduled run log:\n%s", logs)
 	}
 }
 

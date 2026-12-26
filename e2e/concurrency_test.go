@@ -9,17 +9,13 @@ import (
 )
 
 const deployWorkflow = `name: Deploy
-on:
-  workflow_dispatch:
-    inputs:
-      seconds:
-        default: "0"
+on: workflow_dispatch
 concurrency: ${{ vars.LOCK }}
 jobs:
   deploy:
     runs-on: test
     steps:
-      - run: echo started && sleep ${{ inputs.seconds }}
+      - run: echo started && until test -e "${{ vars.GATE }}"; do sleep 0.1; done
 `
 
 const branchWorkflow = `name: Branch
@@ -31,7 +27,7 @@ jobs:
   build:
     runs-on: test
     steps:
-      - run: echo started && sleep ${{ github.ref_name == 'main' && 5 || 60 }}
+      - run: echo started && until test -e "${{ vars.GATE }}"; do sleep 0.1; done
 `
 
 const uniqueWorkflow = `name: Unique
@@ -88,8 +84,17 @@ func TestConcurrency(test *testing.T) {
 		return run
 	}
 
-	if result := runLyra(test, srv, token, "variable", "set", "-R", "acme/demo", "LOCK", "--body", "Production"); result.code != 0 {
-		test.Fatalf("variable set: %+v", result)
+	gate := filepath.Join(test.TempDir(), "gate")
+	openGate := func() {
+		test.Helper()
+		if err := os.WriteFile(gate, nil, 0o644); err != nil {
+			test.Fatal(err)
+		}
+	}
+	for name, value := range map[string]string{"LOCK": "Production", "GATE": gate} {
+		if result := runLyra(test, srv, token, "variable", "set", "-R", "acme/demo", name, "--body", value); result.code != 0 {
+			test.Fatalf("variable set: %+v", result)
+		}
 	}
 	commitFile(test, src, ".forgejo/workflows/deploy.yml", deployWorkflow, "Deploy")
 	commitFile(test, src, ".forgejo/workflows/unique.yml", uniqueWorkflow, "Unique")
@@ -109,10 +114,12 @@ func TestConcurrency(test *testing.T) {
 		test.Fatalf("the running run without cancel-in-progress: %s", first.Status)
 	}
 	finish(2, "cancelled")
+	openGate()
 	first, third := finish(1, "success"), finish(3, "success")
 	if third.StartedAt.Before(*first.StoppedAt) {
 		test.Errorf("run #3 started at %s, before run #1 stopped at %s", third.StartedAt, first.StoppedAt)
 	}
+	os.Remove(gate)
 
 	push("# four\n", "feature")
 	running(4)
@@ -131,7 +138,7 @@ func TestConcurrency(test *testing.T) {
 		}
 	}
 
-	if deploy := dispatch("deploy.yml", "--ref", "main", "-f", "seconds=5"); deploy.Number != 7 || deploy.Group != "production" {
+	if deploy := dispatch("deploy.yml", "--ref", "main"); deploy.Number != 7 || deploy.Group != "production" {
 		test.Fatalf("dispatched run: %+v", deploy.Run)
 	}
 	running(7)
@@ -142,6 +149,7 @@ func TestConcurrency(test *testing.T) {
 		test.Fatalf("rerun: %+v", result)
 	}
 	finish(9, "cancelled")
+	openGate()
 	deployed, rerun := finish(7, "success"), finish(8, "success")
 	if rerun.StartedAt.Before(*deployed.StoppedAt) {
 		test.Errorf("the rerun started at %s, before run #7 stopped at %s", rerun.StartedAt, deployed.StoppedAt)

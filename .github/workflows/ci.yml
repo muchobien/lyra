@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5.2.8
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/go/pkg/mod
+          key: go-check-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-check-
       - name: jactionlint
         run: mise run lint:actions
       - name: Actions lockfile
@@ -31,4 +39,28 @@ jobs:
         run: mise run openapi:check
       - run: mise run lint
       - run: mise run build
-      - run: mise run test
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [0, 1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5.2.8
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-test-
+      - name: Run half of the tests
+        env:
+          HALF: ${{ matrix.half }}
+        shell: bash
+        run: |
+          tests=$(git grep -hoE '^func Test[A-Za-z0-9_]+' -- '*_test.go' | awk -v half="$HALF" '$2 != "TestMain" && count++ % 2 == half { print $2 }' | paste -sd '|')
+          mise run test -- -run "^($tests)\$"

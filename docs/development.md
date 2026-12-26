@@ -8,6 +8,11 @@ mise run lint
 mise run test         # end-to-end tests in e2e/
 ```
 
+The end-to-end tests run side by side, 32 at a time unless `-parallel` says otherwise. A test
+joins the others when it starts its server or takes a port from `freePort`, so it doesn't call
+`test.Parallel()` itself. It can't change the environment or the working directory of the test
+process; set `directory` on its `server` to run `lyra` somewhere else.
+
 ## Frontend
 
 The UI uses React, TanStack Router and Query, CSS Modules and Vite+, with exact frontend
