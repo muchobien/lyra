@@ -196,6 +196,43 @@ export interface OwnerWrite {
   user: string;
 }
 
+export interface Passkey {
+  created_at: string;
+  id: number;
+  name: string;
+  /** @nullable */
+  used_at: string | null;
+}
+
+export interface AddPasskeyRequest {
+  /** The credential the browser created, as JSON. */
+  credential: unknown;
+  name: string;
+}
+
+export interface ChallengePasskeyRequest {
+  /**
+     * The passkey to remove; without it, to add one.
+     * @minimum 1
+     */
+  remove?: number;
+}
+
+export interface PasskeyOptions {
+  /** In the form PublicKeyCredential.parse…OptionsFromJSON reads. */
+  public_key: unknown;
+}
+
+export interface BeginPasskeyRequest {
+  /** The signature of an existing passkey. */
+  credential?: unknown;
+}
+
+export interface SignedRequest {
+  /** The signature of a passkey, as the browser's JSON. */
+  credential: unknown;
+}
+
 export interface PushDevice {
   created_at: string;
   endpoint: string;
@@ -484,6 +521,17 @@ export interface Claim {
   state: string;
 }
 
+export interface Start {
+  created_at: string;
+  expires_at: string;
+  id: number;
+  machine: string;
+  /** Why it failed. */
+  reason: string;
+  /** waiting, expired or failed */
+  state: string;
+}
+
 export interface Item {
   assignees: string[];
   author: Actor;
@@ -497,6 +545,7 @@ export interface Item {
   labels: string[];
   number: number;
   repo: string;
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -525,6 +574,7 @@ export interface ItemWrite {
   labels: string[];
   number: number;
   repo: string;
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -544,6 +594,7 @@ export interface ItemView {
   labels: string[];
   number: number;
   repo: string;
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -614,6 +665,11 @@ export const ClaimRequestState = {
 export interface ClaimRequest {
   /** What it is doing or waiting for; at most 1 KiB. */
   note?: string;
+  /**
+     * The start request this claim answers, which it uses up.
+     * @minimum 1
+     */
+  start?: number;
   /** Defaults to running. */
   state?: ClaimRequestState;
   /**
@@ -659,6 +715,15 @@ export interface CommentWrite {
   path?: string;
   review_id?: number;
   side?: string;
+}
+
+export interface StartTerms {
+  /** The text that was read. */
+  body: string;
+  /** The machine the issue is assigned to. */
+  machine: string;
+  /** The title that was read. */
+  title: string;
 }
 
 export interface RenderedComment {
@@ -710,6 +775,7 @@ export interface Pull {
   merged_at: string | null;
   number: number;
   repo: string;
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -748,6 +814,8 @@ export interface ItemWorkspace {
   commits: number;
   /** Files the pull request changes. */
   files: number;
+  /** Whether the caller can sign a start request. */
+  has_passkey: boolean;
   html: string;
   is_author: boolean;
   item: Item;
@@ -756,6 +824,8 @@ export interface ItemWorkspace {
   pull: Pull | null;
   reviews: RenderedReview[];
   stack: StackPull[];
+  /** The one machine an issue is assigned to. */
+  start_on: string;
 }
 
 export interface Label {
@@ -819,6 +889,7 @@ export interface PullWrite {
   merged_at: string | null;
   number: number;
   repo: string;
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -865,6 +936,7 @@ export interface PullView {
   reviews: Review[];
   /** Open pull requests stacked with this one, bottom first. */
   stack: StackPull[];
+  start?: Start;
   state: string;
   title: string;
   updated_at: string;
@@ -1569,6 +1641,8 @@ export type ListIssuesParams = {
 export type ReleaseClaimParams = {
   /** Release a claim another machine holds. */
   force?: boolean;
+  /** Why the work couldn't start; at most 1 KiB. */
+  reason?: string;
 };
 
 export type ListPullsParams = {

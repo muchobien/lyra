@@ -51,6 +51,8 @@ const itemActions: Record<string, Description> = {
   claim_changed: { icon: PersonIcon, verb: "updated the claim on" },
   released: { icon: PersonIcon, verb: "released the claim on" },
   claim_expired: { icon: AlertIcon, verb: "expired the claim on" },
+  start_requested: { icon: PlayIcon, verb: "asked to start" },
+  start_failed: { icon: AlertIcon, verb: "couldn't start" },
 };
 
 const actions: Record<string, Description> = {

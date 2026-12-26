@@ -74,6 +74,7 @@ type Server struct {
 	upstreams     sync.Map
 	artifactsURL  *url.URL
 	artifactFiles sync.RWMutex
+	ceremonies    sync.Map
 }
 
 const lyraUser = "lyra"

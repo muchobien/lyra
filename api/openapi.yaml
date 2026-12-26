@@ -17,6 +17,17 @@ components:
         - user
         - via
       type: object
+    AddPasskeyRequest:
+      additionalProperties: false
+      properties:
+        credential:
+          description: The credential the browser created, as JSON.
+        name:
+          type: string
+      required:
+        - name
+        - credential
+      type: object
     Artifact:
       additionalProperties: false
       properties:
@@ -253,6 +264,12 @@ components:
         - created_at
         - url
       type: object
+    BeginPasskeyRequest:
+      additionalProperties: false
+      properties:
+        credential:
+          description: The signature of an existing passkey.
+      type: object
     BlameCommit:
       additionalProperties: false
       properties:
@@ -378,6 +395,15 @@ components:
         - go
         - version
       type: object
+    ChallengePasskeyRequest:
+      additionalProperties: false
+      properties:
+        remove:
+          description: The passkey to remove; without it, to add one.
+          format: int64
+          minimum: 1
+          type: integer
+      type: object
     Check:
       additionalProperties: false
       properties:
@@ -451,6 +477,11 @@ components:
         note:
           description: What it is doing or waiting for; at most 1 KiB.
           type: string
+        start:
+          description: The start request this claim answers, which it uses up.
+          format: int64
+          minimum: 1
+          type: integer
         state:
           description: Defaults to running.
           enum:
@@ -1132,6 +1163,8 @@ components:
           type: integer
         repo:
           type: string
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -1193,6 +1226,8 @@ components:
           type: integer
         repo:
           type: string
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -1237,6 +1272,9 @@ components:
           description: Files the pull request changes.
           format: int64
           type: integer
+        has_passkey:
+          description: Whether the caller can sign a start request.
+          type: boolean
         html:
           type: string
         is_author:
@@ -1261,6 +1299,9 @@ components:
           items:
             $ref: "#/components/schemas/StackPull"
           type: array
+        start_on:
+          description: The one machine an issue is assigned to.
+          type: string
       required:
         - item
         - pull
@@ -1275,6 +1316,8 @@ components:
         - files
         - can_write
         - is_author
+        - start_on
+        - has_passkey
       type: object
     ItemWrite:
       additionalProperties: false
@@ -1314,6 +1357,8 @@ components:
           type: integer
         repo:
           type: string
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -1659,6 +1704,36 @@ components:
         - user
         - created_at
       type: object
+    Passkey:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        name:
+          type: string
+        used_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - name
+        - created_at
+        - used_at
+      type: object
+    PasskeyOptions:
+      additionalProperties: false
+      properties:
+        public_key:
+          description: In the form PublicKeyCredential.parse…OptionsFromJSON reads.
+      required:
+        - public_key
+      type: object
     Person:
       additionalProperties: false
       properties:
@@ -1729,6 +1804,8 @@ components:
           type: integer
         repo:
           type: string
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -1845,6 +1922,8 @@ components:
           items:
             $ref: "#/components/schemas/StackPull"
           type: array
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -1940,6 +2019,8 @@ components:
           type: integer
         repo:
           type: string
+        start:
+          $ref: "#/components/schemas/Start"
         state:
           type: string
         title:
@@ -3047,6 +3128,14 @@ components:
       required:
         - status
       type: object
+    SignedRequest:
+      additionalProperties: false
+      properties:
+        credential:
+          description: The signature of a passkey, as the browser's JSON.
+      required:
+        - credential
+      type: object
     SigningKeyView:
       additionalProperties: false
       properties:
@@ -3122,6 +3211,51 @@ components:
         - checks
         - conflicts
         - blocked
+      type: object
+    Start:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        machine:
+          type: string
+        reason:
+          description: Why it failed.
+          type: string
+        state:
+          description: waiting, expired or failed
+          type: string
+      required:
+        - id
+        - machine
+        - state
+        - reason
+        - created_at
+        - expires_at
+      type: object
+    StartTerms:
+      additionalProperties: false
+      properties:
+        body:
+          description: The text that was read.
+          type: string
+        machine:
+          description: The machine the issue is assigned to.
+          type: string
+        title:
+          description: The title that was read.
+          type: string
+      required:
+        - machine
+        - title
+        - body
       type: object
     StatusView:
       additionalProperties: false
@@ -4353,6 +4487,138 @@ paths:
       summary: Get an owner with its repositories
       tags:
         - Owners
+  /api/passkeys:
+    get:
+      description: "Scope: admin, unrestricted."
+      operationId: listPasskeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Passkey"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the caller's passkeys
+      tags:
+        - Passkeys
+    post:
+      description: "Scope: admin, unrestricted. Every device of the caller is notified."
+      operationId: addPasskey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPasskeyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Passkey"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Add the passkey the browser created
+      tags:
+        - Passkeys
+  /api/passkeys/challenge:
+    post:
+      description: "Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove."
+      operationId: challengePasskey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChallengePasskeyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that adding or removing a passkey needs
+      tags:
+        - Passkeys
+  /api/passkeys/options:
+    post:
+      description: "Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one."
+      operationId: beginPasskey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BeginPasskeyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Begin adding a passkey
+      tags:
+        - Passkeys
+  /api/passkeys/{id}/remove:
+    post:
+      description: "Scope: admin, unrestricted. Needs a passkey's signature."
+      operationId: removePasskey
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedID"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Remove a passkey
+      tags:
+        - Passkeys
   /api/push/devices:
     get:
       description: "Scope: admin, unrestricted."
@@ -5381,7 +5647,7 @@ paths:
         - Issues
   /api/repos/{owner}/{repo}/issues/{number}/claim:
     delete:
-      description: "Scope: write. Another machine's claim needs force."
+      description: "Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released."
       operationId: releaseClaim
       parameters:
         - in: path
@@ -5408,6 +5674,13 @@ paths:
           schema:
             description: Release a claim another machine holds.
             type: boolean
+        - description: Why the work couldn't start; at most 1 KiB.
+          explode: false
+          in: query
+          name: reason
+          schema:
+            description: Why the work couldn't start; at most 1 KiB.
+            type: string
       responses:
         "200":
           content:
@@ -5468,7 +5741,7 @@ paths:
       tags:
         - Issues
     post:
-      description: "Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it."
+      description: "Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine."
       operationId: claimIssue
       parameters:
         - in: path
@@ -5552,6 +5825,94 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Comment on an issue
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/start:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change."
+      operationId: startIssue
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask the assigned machine to start an issue
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/start/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read."
+      operationId: challengeStart
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that starting an issue needs
       tags:
         - Issues
   /api/repos/{owner}/{repo}/issues/{number}/view:

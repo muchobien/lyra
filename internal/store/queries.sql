@@ -645,3 +645,32 @@ UPDATE push_devices SET error = ? WHERE id = ?;
 
 -- name: DeletePushDevice :execrows
 DELETE FROM push_devices WHERE user = ? AND id = ?;
+
+-- name: GetStart :one
+SELECT * FROM item_starts WHERE item_id = ?;
+
+-- name: SetStart :one
+INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: DeleteStart :exec
+DELETE FROM item_starts WHERE item_id = ?;
+
+-- name: IsMachine :one
+SELECT EXISTS (SELECT 1 FROM events WHERE machine = ? AND machine != '');
+
+-- name: ListPasskeys :many
+SELECT * FROM passkeys WHERE user = ? ORDER BY id;
+
+-- name: CountPasskeys :one
+SELECT COUNT(*) FROM passkeys WHERE user = ?;
+
+-- name: CreatePasskey :one
+INSERT INTO passkeys (user, name, credential, created_at) VALUES (?, ?, ?, ?) RETURNING *;
+
+-- name: UsePasskey :execrows
+UPDATE passkeys SET credential = ?, used_at = ? WHERE user = ? AND id = ?;
+
+-- name: DeletePasskey :execrows
+DELETE FROM passkeys WHERE user = ? AND id = ?;

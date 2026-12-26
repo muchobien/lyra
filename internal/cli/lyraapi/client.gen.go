@@ -195,6 +195,13 @@ type Actor struct {
 	Via     string  `json:"via"`
 }
 
+// AddPasskeyRequest defines model for AddPasskeyRequest.
+type AddPasskeyRequest struct {
+	// Credential The credential the browser created, as JSON.
+	Credential any    `json:"credential"`
+	Name       string `json:"name"`
+}
+
 // Artifact defines model for Artifact.
 type Artifact struct {
 	CreatedAt   time.Time `json:"created_at"`
@@ -299,6 +306,12 @@ type Attachment struct {
 	Url         string    `json:"url"`
 }
 
+// BeginPasskeyRequest defines model for BeginPasskeyRequest.
+type BeginPasskeyRequest struct {
+	// Credential The signature of an existing passkey.
+	Credential any `json:"credential,omitempty"`
+}
+
 // BlameCommit defines model for BlameCommit.
 type BlameCommit struct {
 	Author  string `json:"author"`
@@ -362,6 +375,12 @@ type BuildInfo struct {
 	Version string `json:"version"`
 }
 
+// ChallengePasskeyRequest defines model for ChallengePasskeyRequest.
+type ChallengePasskeyRequest struct {
+	// Remove The passkey to remove; without it, to add one.
+	Remove *int64 `json:"remove,omitempty"`
+}
+
 // Check defines model for Check.
 type Check struct {
 	Event    string `json:"event"`
@@ -393,6 +412,9 @@ type Claim struct {
 type ClaimRequest struct {
 	// Note What it is doing or waiting for; at most 1 KiB.
 	Note *string `json:"note,omitempty"`
+
+	// Start The start request this claim answers, which it uses up.
+	Start *int64 `json:"start,omitempty"`
 
 	// State Defaults to running.
 	State *ClaimRequestState `json:"state,omitempty"`
@@ -744,6 +766,7 @@ type Item struct {
 	Labels       []string   `json:"labels"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
+	Start        *Start     `json:"start,omitempty"`
 	State        string     `json:"state"`
 	Title        string     `json:"title"`
 	UpdatedAt    time.Time  `json:"updated_at"`
@@ -763,6 +786,7 @@ type ItemView struct {
 	Labels       []string   `json:"labels"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
+	Start        *Start     `json:"start,omitempty"`
 	State        string     `json:"state"`
 	Title        string     `json:"title"`
 	UpdatedAt    time.Time  `json:"updated_at"`
@@ -778,7 +802,10 @@ type ItemWorkspace struct {
 	Commits int64 `json:"commits"`
 
 	// Files Files the pull request changes.
-	Files      int64            `json:"files"`
+	Files int64 `json:"files"`
+
+	// HasPasskey Whether the caller can sign a start request.
+	HasPasskey bool             `json:"has_passkey"`
 	Html       string           `json:"html"`
 	IsAuthor   bool             `json:"is_author"`
 	Item       Item             `json:"item"`
@@ -787,6 +814,9 @@ type ItemWorkspace struct {
 	Pull       Pull             `json:"pull"`
 	Reviews    []RenderedReview `json:"reviews"`
 	Stack      []StackPull      `json:"stack"`
+
+	// StartOn The one machine an issue is assigned to.
+	StartOn string `json:"start_on"`
 }
 
 // ItemWrite defines model for ItemWrite.
@@ -803,6 +833,7 @@ type ItemWrite struct {
 	Labels       []string   `json:"labels"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
+	Start        *Start     `json:"start,omitempty"`
 	State        string     `json:"state"`
 	Title        string     `json:"title"`
 	UpdatedAt    time.Time  `json:"updated_at"`
@@ -946,6 +977,20 @@ type OwnerWrite struct {
 	User        string    `json:"user"`
 }
 
+// Passkey defines model for Passkey.
+type Passkey struct {
+	CreatedAt time.Time  `json:"created_at"`
+	Id        int64      `json:"id"`
+	Name      string     `json:"name"`
+	UsedAt    *time.Time `json:"used_at"`
+}
+
+// PasskeyOptions defines model for PasskeyOptions.
+type PasskeyOptions struct {
+	// PublicKey In the form PublicKeyCredential.parse…OptionsFromJSON reads.
+	PublicKey any `json:"public_key"`
+}
+
 // Person defines model for Person.
 type Person struct {
 	Date  string `json:"date"`
@@ -978,6 +1023,7 @@ type Pull struct {
 	MergedAt  *time.Time `json:"merged_at"`
 	Number    int64      `json:"number"`
 	Repo      string     `json:"repo"`
+	Start     *Start     `json:"start,omitempty"`
 	State     string     `json:"state"`
 	Title     string     `json:"title"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -1022,6 +1068,7 @@ type PullView struct {
 
 	// Stack Open pull requests stacked with this one, bottom first.
 	Stack     []StackPull `json:"stack"`
+	Start     *Start      `json:"start,omitempty"`
 	State     string      `json:"state"`
 	Title     string      `json:"title"`
 	UpdatedAt time.Time   `json:"updated_at"`
@@ -1054,6 +1101,7 @@ type PullWrite struct {
 	MergedAt  *time.Time `json:"merged_at"`
 	Number    int64      `json:"number"`
 	Repo      string     `json:"repo"`
+	Start     *Start     `json:"start,omitempty"`
 	State     string     `json:"state"`
 	Title     string     `json:"title"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -1503,6 +1551,12 @@ type Signature struct {
 	Status      string  `json:"status"`
 }
 
+// SignedRequest defines model for SignedRequest.
+type SignedRequest struct {
+	// Credential The signature of a passkey, as the browser's JSON.
+	Credential any `json:"credential"`
+}
+
 // SigningKeyView defines model for SigningKeyView.
 type SigningKeyView struct {
 	AllowedSigners string `json:"allowed_signers"`
@@ -1543,6 +1597,32 @@ type StackPull struct {
 	HeadSha   string   `json:"head_sha"`
 	Number    int64    `json:"number"`
 	Title     string   `json:"title"`
+}
+
+// Start defines model for Start.
+type Start struct {
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Id        int64     `json:"id"`
+	Machine   string    `json:"machine"`
+
+	// Reason Why it failed.
+	Reason string `json:"reason"`
+
+	// State waiting, expired or failed
+	State string `json:"state"`
+}
+
+// StartTerms defines model for StartTerms.
+type StartTerms struct {
+	// Body The text that was read.
+	Body string `json:"body"`
+
+	// Machine The machine the issue is assigned to.
+	Machine string `json:"machine"`
+
+	// Title The title that was read.
+	Title string `json:"title"`
 }
 
 // StatusView defines model for StatusView.
@@ -1895,6 +1975,9 @@ type ListIssuesParams struct {
 type ReleaseClaimParams struct {
 	// Force Release a claim another machine holds.
 	Force *bool `form:"force,omitempty" json:"force,omitempty"`
+
+	// Reason Why the work couldn't start; at most 1 KiB.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
 }
 
 // ListPullsParams defines parameters for ListPulls.
@@ -2015,6 +2098,18 @@ type RenderMarkdownJSONRequestBody = MarkdownRequest
 // CreateOwnerJSONRequestBody defines body for CreateOwner for application/json ContentType.
 type CreateOwnerJSONRequestBody = CreateOwnerRequest
 
+// AddPasskeyJSONRequestBody defines body for AddPasskey for application/json ContentType.
+type AddPasskeyJSONRequestBody = AddPasskeyRequest
+
+// ChallengePasskeyJSONRequestBody defines body for ChallengePasskey for application/json ContentType.
+type ChallengePasskeyJSONRequestBody = ChallengePasskeyRequest
+
+// BeginPasskeyJSONRequestBody defines body for BeginPasskey for application/json ContentType.
+type BeginPasskeyJSONRequestBody = BeginPasskeyRequest
+
+// RemovePasskeyJSONRequestBody defines body for RemovePasskey for application/json ContentType.
+type RemovePasskeyJSONRequestBody = SignedRequest
+
 // SavePushDeviceJSONRequestBody defines body for SavePushDevice for application/json ContentType.
 type SavePushDeviceJSONRequestBody = SavePushDeviceRequest
 
@@ -2038,6 +2133,12 @@ type ClaimIssueJSONRequestBody = ClaimRequest
 
 // CommentIssueJSONRequestBody defines body for CommentIssue for application/json ContentType.
 type CommentIssueJSONRequestBody = CommentRequest
+
+// StartIssueJSONRequestBody defines body for StartIssue for application/json ContentType.
+type StartIssueJSONRequestBody = SignedRequest
+
+// ChallengeStartJSONRequestBody defines body for ChallengeStart for application/json ContentType.
+type ChallengeStartJSONRequestBody = StartTerms
 
 // CreateLabelJSONRequestBody defines body for CreateLabel for application/json ContentType.
 type CreateLabelJSONRequestBody = CreateLabelRequest
@@ -2400,6 +2501,85 @@ type ClientInterface interface {
 	// Corresponds with GET /api/owners/{owner} (the `GetOwner` operationId).
 	GetOwner(ctx context.Context, owner string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPasskeys List the caller's passkeys
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Corresponds with GET /api/passkeys (the `ListPasskeys` operationId).
+	ListPasskeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddPasskeyWithBody Add the passkey the browser created
+	//
+	// Scope: admin, unrestricted. Every device of the caller is notified.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+	AddPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddPasskey Add the passkey the browser created
+	//
+	// Scope: admin, unrestricted. Every device of the caller is notified.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+	AddPasskey(ctx context.Context, body AddPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengePasskeyWithBody Ask for the signature that adding or removing a passkey needs
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+	ChallengePasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengePasskey Ask for the signature that adding or removing a passkey needs
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+	ChallengePasskey(ctx context.Context, body ChallengePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskeyWithBody Begin adding a passkey
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+	BeginPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginPasskey Begin adding a passkey
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+	BeginPasskey(ctx context.Context, body BeginPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemovePasskeyWithBody Remove a passkey
+	//
+	// Scope: admin, unrestricted. Needs a passkey's signature.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+	RemovePasskeyWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemovePasskey Remove a passkey
+	//
+	// Scope: admin, unrestricted. Needs a passkey's signature.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+	RemovePasskey(ctx context.Context, id int64, body RemovePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListPushDevices List the devices the caller gets notifications on
 	//
 	// Scope: admin, unrestricted.
@@ -2648,7 +2828,7 @@ type ClientInterface interface {
 
 	// ReleaseClaim Release a claim
 	//
-	// Scope: write. Another machine's claim needs force.
+	// Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
 	//
 	// Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
 	ReleaseClaim(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2673,7 +2853,7 @@ type ClientInterface interface {
 
 	// ClaimIssueWithBody Claim an open issue to work on it
 	//
-	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2682,7 +2862,7 @@ type ClientInterface interface {
 
 	// ClaimIssue Claim an open issue to work on it
 	//
-	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2706,6 +2886,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 	CommentIssue(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartIssueWithBody Ask the assigned machine to start an issue
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+	StartIssueWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartIssue Ask the assigned machine to start an issue
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+	StartIssue(ctx context.Context, owner string, repo string, number int64, body StartIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeStartWithBody Ask for the signature that starting an issue needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+	ChallengeStartWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeStart Ask for the signature that starting an issue needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+	ChallengeStart(ctx context.Context, owner string, repo string, number int64, body ChallengeStartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIssueWorkspace Read an issue with rendered discussion and permissions
 	//
@@ -3916,6 +4132,175 @@ func (c *Client) GetOwner(ctx context.Context, owner string, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
+// ListPasskeys List the caller's passkeys
+//
+// Scope: admin, unrestricted.
+//
+// Corresponds with GET /api/passkeys (the `ListPasskeys` operationId).
+func (c *Client) ListPasskeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPasskeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddPasskeyWithBody Add the passkey the browser created
+//
+// Scope: admin, unrestricted. Every device of the caller is notified.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+func (c *Client) AddPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddPasskey Add the passkey the browser created
+//
+// Scope: admin, unrestricted. Every device of the caller is notified.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+func (c *Client) AddPasskey(ctx context.Context, body AddPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPasskeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengePasskeyWithBody Ask for the signature that adding or removing a passkey needs
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+func (c *Client) ChallengePasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengePasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengePasskey Ask for the signature that adding or removing a passkey needs
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+func (c *Client) ChallengePasskey(ctx context.Context, body ChallengePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengePasskeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskeyWithBody Begin adding a passkey
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+func (c *Client) BeginPasskeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginPasskey Begin adding a passkey
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+func (c *Client) BeginPasskey(ctx context.Context, body BeginPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginPasskeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemovePasskeyWithBody Remove a passkey
+//
+// Scope: admin, unrestricted. Needs a passkey's signature.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+func (c *Client) RemovePasskeyWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemovePasskeyRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemovePasskey Remove a passkey
+//
+// Scope: admin, unrestricted. Needs a passkey's signature.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+func (c *Client) RemovePasskey(ctx context.Context, id int64, body RemovePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemovePasskeyRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListPushDevices List the devices the caller gets notifications on
 //
 // Scope: admin, unrestricted.
@@ -4484,7 +4869,7 @@ func (c *Client) EditIssue(ctx context.Context, owner string, repo string, numbe
 
 // ReleaseClaim Release a claim
 //
-// Scope: write. Another machine's claim needs force.
+// Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
 //
 // Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
 func (c *Client) ReleaseClaim(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4539,7 +4924,7 @@ func (c *Client) RenewClaim(ctx context.Context, owner string, repo string, numb
 
 // ClaimIssueWithBody Claim an open issue to work on it
 //
-// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4558,7 +4943,7 @@ func (c *Client) ClaimIssueWithBody(ctx context.Context, owner string, repo stri
 
 // ClaimIssue Claim an open issue to work on it
 //
-// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4603,6 +4988,82 @@ func (c *Client) CommentIssueWithBody(ctx context.Context, owner string, repo st
 // Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 func (c *Client) CommentIssue(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentIssueRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartIssueWithBody Ask the assigned machine to start an issue
+//
+// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+func (c *Client) StartIssueWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartIssueRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartIssue Ask the assigned machine to start an issue
+//
+// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+func (c *Client) StartIssue(ctx context.Context, owner string, repo string, number int64, body StartIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartIssueRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeStartWithBody Ask for the signature that starting an issue needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+func (c *Client) ChallengeStartWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeStartRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeStart Ask for the signature that starting an issue needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+func (c *Client) ChallengeStart(ctx context.Context, owner string, repo string, number int64, body ChallengeStartJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeStartRequest(c.Server, owner, repo, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7401,6 +7862,200 @@ func NewGetOwnerRequest(server string, owner string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListPasskeysRequest constructs an http.Request for the ListPasskeys method
+func NewListPasskeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/passkeys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddPasskeyRequest calls the generic AddPasskey builder with application/json body
+func NewAddPasskeyRequest(server string, body AddPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddPasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddPasskeyRequestWithBody constructs an http.Request for the AddPasskey method, with any body, and a specified content type
+func NewAddPasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/passkeys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengePasskeyRequest calls the generic ChallengePasskey builder with application/json body
+func NewChallengePasskeyRequest(server string, body ChallengePasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengePasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChallengePasskeyRequestWithBody constructs an http.Request for the ChallengePasskey method, with any body, and a specified content type
+func NewChallengePasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/passkeys/challenge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginPasskeyRequest calls the generic BeginPasskey builder with application/json body
+func NewBeginPasskeyRequest(server string, body BeginPasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginPasskeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginPasskeyRequestWithBody constructs an http.Request for the BeginPasskey method, with any body, and a specified content type
+func NewBeginPasskeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/passkeys/options"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemovePasskeyRequest calls the generic RemovePasskey builder with application/json body
+func NewRemovePasskeyRequest(server string, id int64, body RemovePasskeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRemovePasskeyRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewRemovePasskeyRequestWithBody constructs an http.Request for the RemovePasskey method, with any body, and a specified content type
+func NewRemovePasskeyRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/passkeys/" + pathParam0 + "/remove"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListPushDevicesRequest constructs an http.Request for the ListPushDevices method
 func NewListPushDevicesRequest(server string) (*http.Request, error) {
 	var err error
@@ -8998,6 +9653,18 @@ func NewReleaseClaimRequest(server string, owner string, repo string, number int
 
 		}
 
+		if params.Reason != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "reason", *params.Reason, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -9176,6 +9843,128 @@ func NewCommentIssueRequestWithBody(server string, owner string, repo string, nu
 	}
 
 	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartIssueRequest calls the generic StartIssue builder with application/json body
+func NewStartIssueRequest(server string, owner string, repo string, number int64, body StartIssueJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartIssueRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewStartIssueRequestWithBody constructs an http.Request for the StartIssue method, with any body, and a specified content type
+func NewStartIssueRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengeStartRequest calls the generic ChallengeStart builder with application/json body
+func NewChallengeStartRequest(server string, owner string, repo string, number int64, body ChallengeStartJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengeStartRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewChallengeStartRequestWithBody constructs an http.Request for the ChallengeStart method, with any body, and a specified content type
+func NewChallengeStartRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/start/challenge"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -13172,6 +13961,87 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/owners/{owner} (the `GetOwner` operationId).
 	GetOwnerWithResponse(ctx context.Context, owner string, reqEditors ...RequestEditorFn) (*GetOwnerResponse, error)
 
+	// ListPasskeysWithResponse List the caller's passkeys
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/passkeys (the `ListPasskeys` operationId).
+	ListPasskeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPasskeysResponse, error)
+
+	// AddPasskeyWithBodyWithResponse Add the passkey the browser created
+	//
+	// Scope: admin, unrestricted. Every device of the caller is notified.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+	AddPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPasskeyResponse, error)
+
+	// AddPasskeyWithResponse Add the passkey the browser created
+	//
+	// Scope: admin, unrestricted. Every device of the caller is notified.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+	AddPasskeyWithResponse(ctx context.Context, body AddPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPasskeyResponse, error)
+
+	// ChallengePasskeyWithBodyWithResponse Ask for the signature that adding or removing a passkey needs
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+	ChallengePasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengePasskeyResponse, error)
+
+	// ChallengePasskeyWithResponse Ask for the signature that adding or removing a passkey needs
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+	ChallengePasskeyWithResponse(ctx context.Context, body ChallengePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengePasskeyResponse, error)
+
+	// BeginPasskeyWithBodyWithResponse Begin adding a passkey
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+	BeginPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeyResponse, error)
+
+	// BeginPasskeyWithResponse Begin adding a passkey
+	//
+	// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+	BeginPasskeyWithResponse(ctx context.Context, body BeginPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeyResponse, error)
+
+	// RemovePasskeyWithBodyWithResponse Remove a passkey
+	//
+	// Scope: admin, unrestricted. Needs a passkey's signature.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+	RemovePasskeyWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemovePasskeyResponse, error)
+
+	// RemovePasskeyWithResponse Remove a passkey
+	//
+	// Scope: admin, unrestricted. Needs a passkey's signature.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+	RemovePasskeyWithResponse(ctx context.Context, id int64, body RemovePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RemovePasskeyResponse, error)
+
 	// ListPushDevicesWithResponse List the devices the caller gets notifications on
 	//
 	// Scope: admin, unrestricted.
@@ -13462,7 +14332,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReleaseClaimWithResponse Release a claim
 	//
-	// Scope: write. Another machine's claim needs force.
+	// Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13489,7 +14359,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClaimIssueWithBodyWithResponse Claim an open issue to work on it
 	//
-	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13498,7 +14368,7 @@ type ClientWithResponsesInterface interface {
 
 	// ClaimIssueWithResponse Claim an open issue to work on it
 	//
-	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13522,6 +14392,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 	CommentIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentIssueResponse, error)
+
+	// StartIssueWithBodyWithResponse Ask the assigned machine to start an issue
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+	StartIssueWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartIssueResponse, error)
+
+	// StartIssueWithResponse Ask the assigned machine to start an issue
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+	StartIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body StartIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*StartIssueResponse, error)
+
+	// ChallengeStartWithBodyWithResponse Ask for the signature that starting an issue needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+	ChallengeStartWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeStartResponse, error)
+
+	// ChallengeStartWithResponse Ask for the signature that starting an issue needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+	ChallengeStartWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeStartJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeStartResponse, error)
 
 	// GetIssueWorkspaceWithResponse Read an issue with rendered discussion and permissions
 	//
@@ -15477,6 +16383,246 @@ func (r GetOwnerResponse) ContentType() string {
 	return ""
 }
 
+type ListPasskeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Passkey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPasskeysResponse) GetJSON200() *[]Passkey {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPasskeysResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPasskeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPasskeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPasskeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPasskeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Passkey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddPasskeyResponse) GetJSON201() *Passkey {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddPasskeyResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengePasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengePasskeyResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengePasskeyResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengePasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengePasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengePasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengePasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BeginPasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginPasskeyResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BeginPasskeyResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginPasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginPasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginPasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginPasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemovePasskeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedID
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemovePasskeyResponse) GetJSON200() *DeletedID {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemovePasskeyResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemovePasskeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemovePasskeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemovePasskeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemovePasskeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPushDevicesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16959,6 +18105,102 @@ func (r CommentIssueResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentIssueResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartIssueResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartIssueResponse) GetJSON201() *ItemWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartIssueResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartIssueResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartIssueResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartIssueResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartIssueResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengeStartResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengeStartResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengeStartResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengeStartResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengeStartResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengeStartResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengeStartResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20666,6 +21908,141 @@ func (c *ClientWithResponses) GetOwnerWithResponse(ctx context.Context, owner st
 	return ParseGetOwnerResponse(rsp)
 }
 
+// ListPasskeysWithResponse List the caller's passkeys
+//
+// Scope: admin, unrestricted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/passkeys (the `ListPasskeys` operationId).
+func (c *ClientWithResponses) ListPasskeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPasskeysResponse, error) {
+	rsp, err := c.ListPasskeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPasskeysResponse(rsp)
+}
+
+// AddPasskeyWithBodyWithResponse Add the passkey the browser created
+//
+// Scope: admin, unrestricted. Every device of the caller is notified.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+func (c *ClientWithResponses) AddPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPasskeyResponse, error) {
+	rsp, err := c.AddPasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPasskeyResponse(rsp)
+}
+
+// AddPasskeyWithResponse Add the passkey the browser created
+//
+// Scope: admin, unrestricted. Every device of the caller is notified.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys (the `AddPasskey` operationId).
+func (c *ClientWithResponses) AddPasskeyWithResponse(ctx context.Context, body AddPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPasskeyResponse, error) {
+	rsp, err := c.AddPasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPasskeyResponse(rsp)
+}
+
+// ChallengePasskeyWithBodyWithResponse Ask for the signature that adding or removing a passkey needs
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+func (c *ClientWithResponses) ChallengePasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengePasskeyResponse, error) {
+	rsp, err := c.ChallengePasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengePasskeyResponse(rsp)
+}
+
+// ChallengePasskeyWithResponse Ask for the signature that adding or removing a passkey needs
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/challenge (the `ChallengePasskey` operationId).
+func (c *ClientWithResponses) ChallengePasskeyWithResponse(ctx context.Context, body ChallengePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengePasskeyResponse, error) {
+	rsp, err := c.ChallengePasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengePasskeyResponse(rsp)
+}
+
+// BeginPasskeyWithBodyWithResponse Begin adding a passkey
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+func (c *ClientWithResponses) BeginPasskeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginPasskeyResponse, error) {
+	rsp, err := c.BeginPasskeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeyResponse(rsp)
+}
+
+// BeginPasskeyWithResponse Begin adding a passkey
+//
+// Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/options (the `BeginPasskey` operationId).
+func (c *ClientWithResponses) BeginPasskeyWithResponse(ctx context.Context, body BeginPasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeyResponse, error) {
+	rsp, err := c.BeginPasskey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginPasskeyResponse(rsp)
+}
+
+// RemovePasskeyWithBodyWithResponse Remove a passkey
+//
+// Scope: admin, unrestricted. Needs a passkey's signature.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+func (c *ClientWithResponses) RemovePasskeyWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemovePasskeyResponse, error) {
+	rsp, err := c.RemovePasskeyWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemovePasskeyResponse(rsp)
+}
+
+// RemovePasskeyWithResponse Remove a passkey
+//
+// Scope: admin, unrestricted. Needs a passkey's signature.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/passkeys/{id}/remove (the `RemovePasskey` operationId).
+func (c *ClientWithResponses) RemovePasskeyWithResponse(ctx context.Context, id int64, body RemovePasskeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RemovePasskeyResponse, error) {
+	rsp, err := c.RemovePasskey(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemovePasskeyResponse(rsp)
+}
+
 // ListPushDevicesWithResponse List the devices the caller gets notifications on
 //
 // Scope: admin, unrestricted.
@@ -21148,7 +22525,7 @@ func (c *ClientWithResponses) EditIssueWithResponse(ctx context.Context, owner s
 
 // ReleaseClaimWithResponse Release a claim
 //
-// Scope: write. Another machine's claim needs force.
+// Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -21193,7 +22570,7 @@ func (c *ClientWithResponses) RenewClaimWithResponse(ctx context.Context, owner 
 
 // ClaimIssueWithBodyWithResponse Claim an open issue to work on it
 //
-// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21208,7 +22585,7 @@ func (c *ClientWithResponses) ClaimIssueWithBodyWithResponse(ctx context.Context
 
 // ClaimIssueWithResponse Claim an open issue to work on it
 //
-// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21249,6 +22626,66 @@ func (c *ClientWithResponses) CommentIssueWithResponse(ctx context.Context, owne
 		return nil, err
 	}
 	return ParseCommentIssueResponse(rsp)
+}
+
+// StartIssueWithBodyWithResponse Ask the assigned machine to start an issue
+//
+// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+func (c *ClientWithResponses) StartIssueWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartIssueResponse, error) {
+	rsp, err := c.StartIssueWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartIssueResponse(rsp)
+}
+
+// StartIssueWithResponse Ask the assigned machine to start an issue
+//
+// Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start (the `StartIssue` operationId).
+func (c *ClientWithResponses) StartIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body StartIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*StartIssueResponse, error) {
+	rsp, err := c.StartIssue(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartIssueResponse(rsp)
+}
+
+// ChallengeStartWithBodyWithResponse Ask for the signature that starting an issue needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+func (c *ClientWithResponses) ChallengeStartWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeStartResponse, error) {
+	rsp, err := c.ChallengeStartWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeStartResponse(rsp)
+}
+
+// ChallengeStartWithResponse Ask for the signature that starting an issue needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/start/challenge (the `ChallengeStart` operationId).
+func (c *ClientWithResponses) ChallengeStartWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeStartJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeStartResponse, error) {
+	rsp, err := c.ChallengeStart(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeStartResponse(rsp)
 }
 
 // GetIssueWorkspaceWithResponse Read an issue with rendered discussion and permissions
@@ -23345,6 +24782,171 @@ func ParseGetOwnerResponse(rsp *http.Response) (*GetOwnerResponse, error) {
 	return response, nil
 }
 
+// ParseListPasskeysResponse parses an HTTP response from a ListPasskeysWithResponse call
+func ParseListPasskeysResponse(rsp *http.Response) (*ListPasskeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPasskeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Passkey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddPasskeyResponse parses an HTTP response from a AddPasskeyWithResponse call
+func ParseAddPasskeyResponse(rsp *http.Response) (*AddPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Passkey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengePasskeyResponse parses an HTTP response from a ChallengePasskeyWithResponse call
+func ParseChallengePasskeyResponse(rsp *http.Response) (*ChallengePasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengePasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBeginPasskeyResponse parses an HTTP response from a BeginPasskeyWithResponse call
+func ParseBeginPasskeyResponse(rsp *http.Response) (*BeginPasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginPasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemovePasskeyResponse parses an HTTP response from a RemovePasskeyWithResponse call
+func ParseRemovePasskeyResponse(rsp *http.Response) (*RemovePasskeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemovePasskeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedID
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListPushDevicesResponse parses an HTTP response from a ListPushDevicesWithResponse call
 func ParseListPushDevicesResponse(rsp *http.Response) (*ListPushDevicesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24361,6 +25963,72 @@ func ParseCommentIssueResponse(rsp *http.Response) (*CommentIssueResponse, error
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartIssueResponse parses an HTTP response from a StartIssueWithResponse call
+func ParseStartIssueResponse(rsp *http.Response) (*StartIssueResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartIssueResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengeStartResponse parses an HTTP response from a ChallengeStartWithResponse call
+func ParseChallengeStartResponse(rsp *http.Response) (*ChallengeStartResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengeStartResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody

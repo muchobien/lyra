@@ -30,9 +30,10 @@ the event, with the review or comment it carries.
 
 - **Default actions:** pull requests wait for a review, comment, finished checks, merge or
   close; issues wait for anything but their opening and their
-  [claims](pull-requests.md#claims). `--for` chooses the actions, claims included: `claimed`,
-  `claim_changed`, `released` and `claim_expired`. A renewal that changes nothing records no
-  event.
+  [claims](pull-requests.md#claims) and
+  [start requests](pull-requests.md#starting-an-issue-on-a-machine). `--for` chooses the actions,
+  those included: `claimed`, `claim_changed`, `released`, `claim_expired`, `start_requested` and
+  `start_failed`. A renewal that changes nothing records no event.
 - **Who "the caller" is:** the token, or the agent and session when a session is
   set (`LYRA_SESSION`, or the Claude Code or Codex session), so another session of the
   same agent counts as someone else.

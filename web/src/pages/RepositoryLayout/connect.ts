@@ -43,6 +43,8 @@ export function useConnect() {
       "issue.claim_changed",
       "issue.released",
       "issue.claim_expired",
+      "issue.start_requested",
+      "issue.start_failed",
       "pr.opened",
       "pr.edited",
       "pr.closed",

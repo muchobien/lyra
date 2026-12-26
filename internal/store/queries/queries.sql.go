@@ -131,6 +131,17 @@ func (q *Queries) CountOpenItems(ctx context.Context, repo string) ([]CountOpenI
 	return items, nil
 }
 
+const countPasskeys = `-- name: CountPasskeys :one
+SELECT COUNT(*) FROM passkeys WHERE user = ?
+`
+
+func (q *Queries) CountPasskeys(ctx context.Context, user string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPasskeys, user)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRepos = `-- name: CountRepos :one
 SELECT COUNT(*) FROM repos
 `
@@ -671,6 +682,36 @@ func (q *Queries) CreateOwner(ctx context.Context, arg CreateOwnerParams) (Owner
 		&i.Description,
 		&i.User,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createPasskey = `-- name: CreatePasskey :one
+INSERT INTO passkeys (user, name, credential, created_at) VALUES (?, ?, ?, ?) RETURNING id, user, name, credential, created_at, used_at
+`
+
+type CreatePasskeyParams struct {
+	User       string    `json:"user"`
+	Name       string    `json:"name"`
+	Credential string    `json:"credential"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (Passkey, error) {
+	row := q.db.QueryRowContext(ctx, createPasskey,
+		arg.User,
+		arg.Name,
+		arg.Credential,
+		arg.CreatedAt,
+	)
+	var i Passkey
+	err := row.Scan(
+		&i.ID,
+		&i.User,
+		&i.Name,
+		&i.Credential,
+		&i.CreatedAt,
+		&i.UsedAt,
 	)
 	return i, err
 }
@@ -1331,6 +1372,23 @@ func (q *Queries) DeleteOwner(ctx context.Context, name string) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deletePasskey = `-- name: DeletePasskey :execrows
+DELETE FROM passkeys WHERE user = ? AND id = ?
+`
+
+type DeletePasskeyParams struct {
+	User string `json:"user"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deletePasskey, arg.User, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deletePushDevice = `-- name: DeletePushDevice :execrows
 DELETE FROM push_devices WHERE user = ? AND id = ?
 `
@@ -1449,6 +1507,15 @@ func (q *Queries) DeleteSecret(ctx context.Context, arg DeleteSecretParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteStart = `-- name: DeleteStart :exec
+DELETE FROM item_starts WHERE item_id = ?
+`
+
+func (q *Queries) DeleteStart(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteStart, itemID)
+	return err
 }
 
 const deleteToken = `-- name: DeleteToken :execrows
@@ -2137,6 +2204,24 @@ func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (Arti
 	return i, err
 }
 
+const getStart = `-- name: GetStart :one
+SELECT id, item_id, machine, reason, created_at, expires_at FROM item_starts WHERE item_id = ?
+`
+
+func (q *Queries) GetStart(ctx context.Context, itemID int64) (ItemStart, error) {
+	row := q.db.QueryRowContext(ctx, getStart, itemID)
+	var i ItemStart
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.Machine,
+		&i.Reason,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const getTask = `-- name: GetTask :one
 SELECT id, job_id, runner_id, attempt, token_hash, status, steps, log_length, log_object, started_at, stopped_at, updated_at FROM tasks WHERE id = ?
 `
@@ -2200,6 +2285,17 @@ func (q *Queries) InsertLogRow(ctx context.Context, arg InsertLogRowParams) erro
 		arg.Content,
 	)
 	return err
+}
+
+const isMachine = `-- name: IsMachine :one
+SELECT EXISTS (SELECT 1 FROM events WHERE machine = ? AND machine != '')
+`
+
+func (q *Queries) IsMachine(ctx context.Context, machine string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, isMachine, machine)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const latestEventByAction = `-- name: LatestEventByAction :one
@@ -3391,6 +3487,40 @@ func (q *Queries) ListOwners(ctx context.Context) ([]Owner, error) {
 			&i.Description,
 			&i.User,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPasskeys = `-- name: ListPasskeys :many
+SELECT id, user, name, credential, created_at, used_at FROM passkeys WHERE user = ? ORDER BY id
+`
+
+func (q *Queries) ListPasskeys(ctx context.Context, user string) ([]Passkey, error) {
+	rows, err := q.db.QueryContext(ctx, listPasskeys, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Passkey
+	for rows.Next() {
+		var i Passkey
+		if err := rows.Scan(
+			&i.ID,
+			&i.User,
+			&i.Name,
+			&i.Credential,
+			&i.CreatedAt,
+			&i.UsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -4895,6 +5025,33 @@ func (q *Queries) SetSecret(ctx context.Context, arg SetSecretParams) error {
 	return err
 }
 
+const setStart = `-- name: SetStart :one
+INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type SetStartParams struct {
+	ItemID    int64     `json:"item_id"`
+	Machine   string    `json:"machine"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) SetStart(ctx context.Context, arg SetStartParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, setStart,
+		arg.ItemID,
+		arg.Machine,
+		arg.Reason,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const setTaskLog = `-- name: SetTaskLog :exec
 UPDATE tasks SET log_length = ?, log_object = ? WHERE id = ?
 `
@@ -5282,6 +5439,30 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const usePasskey = `-- name: UsePasskey :execrows
+UPDATE passkeys SET credential = ?, used_at = ? WHERE user = ? AND id = ?
+`
+
+type UsePasskeyParams struct {
+	Credential string       `json:"credential"`
+	UsedAt     sql.NullTime `json:"used_at"`
+	User       string       `json:"user"`
+	ID         int64        `json:"id"`
+}
+
+func (q *Queries) UsePasskey(ctx context.Context, arg UsePasskeyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, usePasskey,
+		arg.Credential,
+		arg.UsedAt,
+		arg.User,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const useToken = `-- name: UseToken :one

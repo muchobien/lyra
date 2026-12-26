@@ -21,6 +21,7 @@ type claimRequest struct {
 	State string `json:"state,omitzero" enum:"running,waiting" doc:"Defaults to running."`
 	Note  string `json:"note,omitzero" doc:"What it is doing or waiting for; at most 1 KiB."`
 	TTL   int64  `json:"ttl,omitzero" minimum:"1" maximum:"86400" doc:"Seconds until it's stale; defaults to 900."`
+	Start int64  `json:"start,omitzero" minimum:"1" doc:"The start request this claim answers, which it uses up."`
 }
 
 type renewClaimRequest struct {
@@ -41,7 +42,8 @@ type renewClaimInput struct {
 
 type releaseClaimInput struct {
 	ItemPath
-	Force bool `query:"force" doc:"Release a claim another machine holds."`
+	Force  bool   `query:"force" doc:"Release a claim another machine holds."`
+	Reason string `query:"reason" doc:"Why the work couldn't start; at most 1 KiB."`
 }
 
 func claimReply(item store.Item, eventID int64, err error) (*body[itemWrite], error) {
@@ -69,7 +71,7 @@ func (s *Server) handleClaimIssue(r *http.Request, input *claimInput) (*body[ite
 	}
 	actor := identityFrom(r).actor
 	return claimReply(s.store.ClaimIssue(
-		r.Context(), repo.Name, input.Number, actor, request.State, request.Note, ttl,
+		r.Context(), repo.Name, input.Number, actor, request.State, request.Note, ttl, request.Start,
 	))
 }
 
@@ -95,8 +97,11 @@ func (s *Server) handleReleaseClaim(r *http.Request, input *releaseClaimInput) (
 	if err != nil {
 		return nil, err
 	}
+	if len(input.Reason) > maxClaimNote {
+		return nil, badRequest("reason must be at most 1 KiB")
+	}
 	return claimReply(s.store.ReleaseClaim(
-		r.Context(), repo.Name, input.Number, identityFrom(r).actor, input.Force,
+		r.Context(), repo.Name, input.Number, identityFrom(r).actor, input.Force, input.Reason,
 	))
 }
 

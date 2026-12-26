@@ -22,6 +22,7 @@ import "@/components/forms/FormDialog/styles.css";
 import "./styles.css";
 import { useConnect, type SettingsProps } from "./connect";
 import { NotificationSettings } from "./Notifications";
+import { PasskeySettings } from "./Passkeys";
 import { UpstreamSettings } from "./Upstream";
 
 export function Settings({ scope }: SettingsProps) {
@@ -614,6 +615,8 @@ export function Settings({ scope }: SettingsProps) {
     );
   } else if (area === "notifications") {
     content = <NotificationSettings />;
+  } else if (area === "passkeys") {
+    content = <PasskeySettings />;
   } else if (area === "runners") {
     content = (
       <>

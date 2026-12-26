@@ -1,0 +1,109 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { PasskeyFillIcon, PlayIcon } from "@primer/octicons-react";
+import { type Item } from "@/api/generated/models";
+import { challengeStart, startIssue } from "@/api/generated/lyra";
+import { repositoryQueries } from "@/api/repositoryQueries";
+import { FormError } from "@/components/forms/FormError";
+import { signWithPasskey } from "@/utils/passkeys";
+
+type StartPanelProps = {
+  owner: string;
+  repo: string;
+  item: Item;
+  machine: string;
+  hasPasskey: boolean;
+};
+
+export function StartPanel({ owner, repo, item, machine, hasPasskey }: StartPanelProps) {
+  const queryClient = useQueryClient();
+  const starting = useMutation({
+    mutationFn: async () => {
+      const { public_key } = await challengeStart(owner, repo, item.number, {
+        machine,
+        title: item.title,
+        body: item.body,
+      });
+      return startIssue(owner, repo, item.number, {
+        credential: await signWithPasskey(public_key),
+      });
+    },
+    onSettled: () => queryClient.invalidateQueries(repositoryQueries(owner, repo)),
+  });
+
+  function start() {
+    starting.mutate();
+  }
+
+  const { claim, start: request } = item;
+  if (claim && claim.state !== "stale") {
+    return (
+      <section className="lyra-workspace-panel" aria-label="Start">
+        <div className="lyra-workspace-panelHeading">
+          <strong>
+            {claim.state === "waiting" ? "Waiting for a person" : "Running"}
+            {claim.holder.machine && ` on ${claim.holder.machine}`}
+          </strong>
+        </div>
+      </section>
+    );
+  }
+  if (request?.state === "waiting") {
+    return (
+      <section className="lyra-workspace-panel" aria-label="Start">
+        <div className="lyra-workspace-panelHeading">
+          <strong>Waiting for {request.machine}</strong>
+        </div>
+      </section>
+    );
+  }
+  if (!machine) {
+    return null;
+  }
+  return (
+    <section className="lyra-workspace-panel" aria-label="Start">
+      <div className="lyra-workspace-panelHeading">
+        <div>
+          <strong>{claim ? "This task already ran once" : "Ready to start"}</strong>
+          {claim && (
+            <p className="lyra-workspace-meta">
+              It stopped{claim.holder.machine && ` on ${claim.holder.machine}`} without closing the
+              issue. Check its chat before starting it again.
+            </p>
+          )}
+          {request?.state === "failed" && (
+            <p className="lyra-workspace-meta">
+              Couldn't start on {request.machine}: {request.reason}
+            </p>
+          )}
+          {request?.state === "expired" && (
+            <p className="lyra-workspace-meta">
+              {request.machine} didn't start it within 10 minutes.
+            </p>
+          )}
+          <FormError error={starting.error} />
+        </div>
+        {hasPasskey ? (
+          <button
+            className="lyra-workspace-primary"
+            type="button"
+            disabled={starting.isPending}
+            onClick={start}
+          >
+            <PlayIcon size={16} />
+            Start on {machine}
+          </button>
+        ) : (
+          <Link className="lyra-controls-button" to="/settings" search={{ section: "passkeys" }}>
+            <PasskeyFillIcon size={16} />
+            Add a passkey to start it
+          </Link>
+        )}
+      </div>
+      <details className="lyra-workspace-disclosure" open={/<|^ {0,3}\[[^\]]+\]:/m.test(item.body)}>
+        <summary>Exact text {machine} gets</summary>
+        <pre>{item.body}</pre>
+      </details>
+    </section>
+  );
+}

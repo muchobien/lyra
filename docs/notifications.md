@@ -20,8 +20,11 @@ removes devices.
 | Event | Notification |
 | --- | --- |
 | New tasks | An open issue is assigned to someone, on opening or later: "New task for vega". If it's claimed within 3 seconds, "Started on mac" instead |
-| Tasks that stop | A [claim](pull-requests.md#claims) expires without the issue being closed: "Task stopped on mac" |
+| Tasks that can't start, or stop | A machine [can't start](pull-requests.md#starting-an-issue-on-a-machine) an issue: "Couldn't start on vega". A [claim](pull-requests.md#claims) expires without the issue being closed: "Task stopped on mac" |
 | Tasks an agent closes | "Task finished on vega". Issues closed without an agent name aren't notified |
+
+Every device is also told when a [passkey](authentication.md#passkeys) is added to its login,
+whatever it chose.
 
 A notification has the issue's title and opens the issue; its text isn't sent. A newer one
 about the same issue replaces the older one. Notifications are encrypted for the device, so the

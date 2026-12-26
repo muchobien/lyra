@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -31,6 +32,7 @@ type Item struct {
 	Assignees    []string   `json:"assignees"`
 	CommentCount int64      `json:"comment_count"`
 	Claim        *Claim     `json:"claim,omitzero"`
+	Start        *Start     `json:"start,omitzero"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	ClosedAt     *time.Time `json:"closed_at"`
@@ -167,6 +169,9 @@ func loadItem(ctx context.Context, q *queries.Queries, row queries.Item) (Item, 
 	item.Labels = append(item.Labels, labels...)
 	item.Assignees = append(item.Assignees, assignees...)
 	if item.Claim, err = loadClaim(ctx, q, row.ID); err != nil {
+		return item, err
+	}
+	if item.Start, err = loadStart(ctx, q, row.ID); err != nil {
 		return item, err
 	}
 	item.CommentCount, err = q.CountComments(ctx, row.ID)
@@ -490,6 +495,9 @@ func (s *Store) EditItem(
 		record := func(action string, data any) error {
 			var err error
 			lastEvent, err = addEvent(ctx, q, kind+"."+action, repo, number, actor, data)
+			if err == nil && slices.Contains([]string{"edited", "assigned", "unassigned", "closed"}, action) {
+				err = q.DeleteStart(ctx, row.ID)
+			}
 			return err
 		}
 		update := queries.UpdateItemParams{

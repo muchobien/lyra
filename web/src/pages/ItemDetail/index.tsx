@@ -32,6 +32,7 @@ import { itemDetailPaths } from "@/routing/paths";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
 import { useConnect, type DetailProps } from "./connect";
+import { StartPanel } from "./StartPanel";
 
 type TimelineEntry = {
   kind: "comment" | "review";
@@ -263,6 +264,15 @@ export function ItemDetail({ kind, number }: DetailProps) {
               <p className="lyra-workspace-empty">No description.</p>
             )}
           </article>
+          {kind === "issues" && canWrite && item.state === "open" && (
+            <StartPanel
+              owner={owner}
+              repo={repo}
+              item={item}
+              machine={workspace.data.start_on}
+              hasPasskey={workspace.data.has_passkey}
+            />
+          )}
           {entries.map((entry) => (
             <article className="lyra-workspace-panel" key={entry.id} id={entry.id}>
               {entry.comment && (

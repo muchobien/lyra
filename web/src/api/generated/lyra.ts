@@ -19,14 +19,17 @@ import type {
 
 import type {
   AddArtifactVersionParams,
+  AddPasskeyRequest,
   Artifact,
   ArtifactWrite,
   AssetWrite,
   Attachment,
+  BeginPasskeyRequest,
   BlameResponse,
   BlobResponse,
   BranchView,
   BuildInfo,
+  ChallengePasskeyRequest,
   ClaimRequest,
   CommentRequest,
   CommentWrite,
@@ -88,6 +91,8 @@ import type {
   NameRequest,
   OwnerGroup,
   OwnerWrite,
+  Passkey,
+  PasskeyOptions,
   PreviewReleaseNotesParams,
   PublishArtifactParams,
   Pull,
@@ -126,10 +131,12 @@ import type {
   SecretSet,
   SetRuleRequest,
   SetUpstreamRequest,
+  SignedRequest,
   SigningKeyView,
   StackMergeRequest,
   StackMergeResult,
   StackPull,
+  StartTerms,
   StatusView,
   StorageCheck,
   Tag,
@@ -2452,6 +2459,481 @@ export function useGetOwner<TData = Awaited<ReturnType<typeof getOwner>>, TError
 
 
 
+
+export const getListPasskeysUrl = () => {
+
+
+
+
+  return `/api/passkeys`
+}
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the caller's passkeys
+ */
+export const listPasskeys = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<Passkey[]> => {
+
+  return orvalFetch<Passkey[]>(getListPasskeysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPasskeysQueryKey = () => {
+    return [
+    `/api/passkeys`
+    ] as const;
+    }
+
+
+export const getListPasskeysQueryOptions = <TData = Awaited<ReturnType<typeof listPasskeys>>, TError = ErrorType<ErrorBody>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPasskeysQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPasskeys>>> = ({ signal }) => listPasskeys({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPasskeysQueryResult = NonNullable<Awaited<ReturnType<typeof listPasskeys>>>
+export type ListPasskeysQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the caller's passkeys
+ */
+export function useListPasskeys<TData = Awaited<ReturnType<typeof listPasskeys>>, TError = ErrorType<ErrorBody>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPasskeys>>,
+          TError,
+          Awaited<ReturnType<typeof listPasskeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the caller's passkeys
+ */
+export function useListPasskeys<TData = Awaited<ReturnType<typeof listPasskeys>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPasskeys>>,
+          TError,
+          Awaited<ReturnType<typeof listPasskeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the caller's passkeys
+ */
+export function useListPasskeys<TData = Awaited<ReturnType<typeof listPasskeys>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the caller's passkeys
+ */
+export function useListPasskeys<TData = Awaited<ReturnType<typeof listPasskeys>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPasskeys>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPasskeysQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddPasskeyUrl = () => {
+
+
+
+
+  return `/api/passkeys`
+}
+
+/**
+ * Scope: admin, unrestricted. Every device of the caller is notified.
+ * @summary Add the passkey the browser created
+ */
+export const addPasskey = async (addPasskeyRequest: AddPasskeyRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<Passkey> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<Passkey>(getAddPasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(addPasskeyRequest)
+  }
+);}
+
+
+
+
+
+export const getAddPasskeyMutationKey = () => ['addPasskey'] as const;
+
+export const getAddPasskeyMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPasskey>>, TError,AddPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPasskey>>, TError,AddPasskeyMutationVariables, TContext> => {
+
+const mutationKey = getAddPasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPasskey>>, AddPasskeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addPasskey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof addPasskey>>>
+    export type AddPasskeyMutationBody = AddPasskeyRequest
+    export type AddPasskeyMutationError = ErrorType<ErrorBody>
+    export type AddPasskeyMutationVariables = {data: AddPasskeyRequest}
+
+    /**
+ * Scope: admin, unrestricted. Every device of the caller is notified.
+ * @summary Add the passkey the browser created
+ */
+export const useAddPasskey = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPasskey>>, TError,AddPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addPasskey>>,
+        TError,
+        AddPasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddPasskeyMutationOptions(options), queryClient);
+    }
+
+export const getChallengePasskeyUrl = () => {
+
+
+
+
+  return `/api/passkeys/challenge`
+}
+
+/**
+ * Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+ * @summary Ask for the signature that adding or removing a passkey needs
+ */
+export const challengePasskey = async (challengePasskeyRequest: ChallengePasskeyRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengePasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(challengePasskeyRequest)
+  }
+);}
+
+
+
+
+
+export const getChallengePasskeyMutationKey = () => ['challengePasskey'] as const;
+
+export const getChallengePasskeyMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengePasskey>>, TError,ChallengePasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengePasskey>>, TError,ChallengePasskeyMutationVariables, TContext> => {
+
+const mutationKey = getChallengePasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengePasskey>>, ChallengePasskeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  challengePasskey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengePasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof challengePasskey>>>
+    export type ChallengePasskeyMutationBody = ChallengePasskeyRequest
+    export type ChallengePasskeyMutationError = ErrorType<ErrorBody>
+    export type ChallengePasskeyMutationVariables = {data: ChallengePasskeyRequest}
+
+    /**
+ * Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.
+ * @summary Ask for the signature that adding or removing a passkey needs
+ */
+export const useChallengePasskey = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengePasskey>>, TError,ChallengePasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengePasskey>>,
+        TError,
+        ChallengePasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengePasskeyMutationOptions(options), queryClient);
+    }
+
+export const getBeginPasskeyUrl = () => {
+
+
+
+
+  return `/api/passkeys/options`
+}
+
+/**
+ * Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+ * @summary Begin adding a passkey
+ */
+export const beginPasskey = async (beginPasskeyRequest: BeginPasskeyRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getBeginPasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(beginPasskeyRequest)
+  }
+);}
+
+
+
+
+
+export const getBeginPasskeyMutationKey = () => ['beginPasskey'] as const;
+
+export const getBeginPasskeyMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginPasskey>>, TError,BeginPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof beginPasskey>>, TError,BeginPasskeyMutationVariables, TContext> => {
+
+const mutationKey = getBeginPasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof beginPasskey>>, BeginPasskeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  beginPasskey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BeginPasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof beginPasskey>>>
+    export type BeginPasskeyMutationBody = BeginPasskeyRequest
+    export type BeginPasskeyMutationError = ErrorType<ErrorBody>
+    export type BeginPasskeyMutationVariables = {data: BeginPasskeyRequest}
+
+    /**
+ * Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the signature of an existing passkey, except for the first one.
+ * @summary Begin adding a passkey
+ */
+export const useBeginPasskey = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof beginPasskey>>, TError,BeginPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof beginPasskey>>,
+        TError,
+        BeginPasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBeginPasskeyMutationOptions(options), queryClient);
+    }
+
+export const getRemovePasskeyUrl = (id: number,) => {
+
+
+
+
+  return `/api/passkeys/${encodeURIComponent(String(id))}/remove`
+}
+
+/**
+ * Scope: admin, unrestricted. Needs a passkey's signature.
+ * @summary Remove a passkey
+ */
+export const removePasskey = async (id: number,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedID> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<DeletedID>(getRemovePasskeyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getRemovePasskeyMutationKey = () => ['removePasskey'] as const;
+
+export const getRemovePasskeyMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,RemovePasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,RemovePasskeyMutationVariables, TContext> => {
+
+const mutationKey = getRemovePasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePasskey>>, RemovePasskeyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  removePasskey(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemovePasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof removePasskey>>>
+    export type RemovePasskeyMutationBody = SignedRequest
+    export type RemovePasskeyMutationError = ErrorType<ErrorBody>
+    export type RemovePasskeyMutationVariables = {id: number;data: SignedRequest}
+
+    /**
+ * Scope: admin, unrestricted. Needs a passkey's signature.
+ * @summary Remove a passkey
+ */
+export const useRemovePasskey = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,RemovePasskeyMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removePasskey>>,
+        TError,
+        RemovePasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemovePasskeyMutationOptions(options), queryClient);
+    }
 
 export const getListPushDevicesUrl = () => {
 
@@ -5554,7 +6036,7 @@ export const getReleaseClaimUrl = (owner: string,
 }
 
 /**
- * Scope: write. Another machine's claim needs force.
+ * Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
  * @summary Release a claim
  */
 export const releaseClaim = async (owner: string,
@@ -5610,7 +6092,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ReleaseClaimMutationVariables = {owner: string;repo: string;number: number;params?: ReleaseClaimParams}
 
     /**
- * Scope: write. Another machine's claim needs force.
+ * Scope: write. Another machine's claim needs force. With a reason, the issue shows that the work couldn't start, and issue.start_failed is recorded instead of issue.released.
  * @summary Release a claim
  */
 export const useReleaseClaim = <TError = ErrorType<ErrorBody>,
@@ -5730,7 +6212,7 @@ export const getClaimIssueUrl = (owner: string,
 }
 
 /**
- * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+ * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
  * @summary Claim an open issue to work on it
  */
 export const claimIssue = async (owner: string,
@@ -5800,7 +6282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ClaimIssueMutationVariables = {owner: string;repo: string;number: number;data: ClaimRequest}
 
     /**
- * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+ * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, also returns 409 unless that start request is waiting and is for the caller's machine.
  * @summary Claim an open issue to work on it
  */
 export const useClaimIssue = <TError = ErrorType<ErrorBody>,
@@ -5907,6 +6389,196 @@ export const useCommentIssue = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getCommentIssueMutationOptions(options), queryClient);
+    }
+
+export const getStartIssueUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/start`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+ * @summary Ask the assigned machine to start an issue
+ */
+export const startIssue = async (owner: string,
+    repo: string,
+    number: number,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getStartIssueUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getStartIssueMutationKey = () => ['startIssue'] as const;
+
+export const getStartIssueMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startIssue>>, TError,StartIssueMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startIssue>>, TError,StartIssueMutationVariables, TContext> => {
+
+const mutationKey = getStartIssueMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startIssue>>, StartIssueMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  startIssue(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartIssueMutationResult = NonNullable<Awaited<ReturnType<typeof startIssue>>>
+    export type StartIssueMutationBody = SignedRequest
+    export type StartIssueMutationError = ErrorType<ErrorBody>
+    export type StartIssueMutationVariables = {owner: string;repo: string;number: number;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 minutes, and is cancelled when the issue is closed or its title, text or assignees change.
+ * @summary Ask the assigned machine to start an issue
+ */
+export const useStartIssue = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startIssue>>, TError,StartIssueMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startIssue>>,
+        TError,
+        StartIssueMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartIssueMutationOptions(options), queryClient);
+    }
+
+export const getChallengeStartUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/start/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+ * @summary Ask for the signature that starting an issue needs
+ */
+export const challengeStart = async (owner: string,
+    repo: string,
+    number: number,
+    startTerms: StartTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeStartUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(startTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeStartMutationKey = () => ['challengeStart'] as const;
+
+export const getChallengeStartMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeStart>>, TError,ChallengeStartMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeStart>>, TError,ChallengeStartMutationVariables, TContext> => {
+
+const mutationKey = getChallengeStartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeStart>>, ChallengeStartMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  challengeStart(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeStartMutationResult = NonNullable<Awaited<ReturnType<typeof challengeStart>>>
+    export type ChallengeStartMutationBody = StartTerms
+    export type ChallengeStartMutationError = ErrorType<ErrorBody>
+    export type ChallengeStartMutationVariables = {owner: string;repo: string;number: number;data: StartTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.
+ * @summary Ask for the signature that starting an issue needs
+ */
+export const useChallengeStart = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeStart>>, TError,ChallengeStartMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeStart>>,
+        TError,
+        ChallengeStartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeStartMutationOptions(options), queryClient);
     }
 
 export const getGetIssueWorkspaceUrl = (owner: string,

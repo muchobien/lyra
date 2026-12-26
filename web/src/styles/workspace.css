@@ -284,6 +284,10 @@
   & ul {
     padding-inline-start: 1rem;
   }
+  & pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .lyra-workspace-live {
