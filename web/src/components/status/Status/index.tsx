@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import {
+  AlertIcon,
   CheckCircleIcon,
   CheckIcon,
   ClockIcon,
@@ -30,6 +31,7 @@ export function Status({ value, issue, children }: StatusProps) {
     running: ClockIcon,
     pending: ClockIcon,
     skipped: SkipIcon,
+    stale: AlertIcon,
   };
   const Icon =
     (issue && value === "open" ? IssueOpenedIcon : icons[value as keyof typeof icons]) ||

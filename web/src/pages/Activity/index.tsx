@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+  AlertIcon,
   CheckCircleIcon,
   ChecklistIcon,
   CommentIcon,
@@ -12,6 +13,7 @@ import {
   LockIcon,
   PackageIcon,
   PencilIcon,
+  PersonIcon,
   PlayIcon,
   PulseIcon,
   RepoIcon,
@@ -44,6 +46,10 @@ const itemActions: Record<string, Description> = {
   review: { icon: EyeIcon, verb: "reviewed" },
   synchronized: { icon: GitPullRequestIcon, verb: "updated" },
   checks: { icon: ChecklistIcon, verb: "finished checks on" },
+  claimed: { icon: PersonIcon, verb: "claimed" },
+  claim_changed: { icon: PersonIcon, verb: "updated the claim on" },
+  released: { icon: PersonIcon, verb: "released the claim on" },
+  claim_expired: { icon: AlertIcon, verb: "expired the claim on" },
 };
 
 const actions: Record<string, Description> = {
