@@ -1,0 +1,20 @@
+.lyra-artifact-list {
+  max-width: 1000px;
+  margin: auto;
+}
+
+.lyra-artifact-list-item {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  padding-block: 0.75rem;
+}
+
+.lyra-artifact-list-icon {
+  display: inline-flex;
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
+.lyra-artifact-list-origin {
+  color: var(--accent);
+}

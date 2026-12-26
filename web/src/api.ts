@@ -3,6 +3,7 @@ import type { MeView } from "./api/generated/models";
 export { APIError, request } from "./api/transport";
 export type {
   Actor,
+  Artifact,
   MeView as Identity,
   RepoView as Repository,
   OwnerGroup as Owner,

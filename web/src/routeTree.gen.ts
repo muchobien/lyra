@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from "./routes/index"
 import { Route as SettingsRouteImport } from "./routes/settings"
 import { Route as OwnerIndexRouteImport } from "./routes/$owner/index"
 import { Route as OwnerRepoRouteRouteImport } from "./routes/$owner/$repo/route"
+import { Route as ArtifactsIndexRouteImport } from "./routes/artifacts/index"
+import { Route as ArtifactsIdRouteImport } from "./routes/artifacts/$id"
 import { Route as OwnerRepoIndexRouteImport } from "./routes/$owner/$repo/index"
 import { Route as OwnerRepoActivityRouteImport } from "./routes/$owner/$repo/activity"
 import { Route as OwnerRepoBranchesRouteImport } from "./routes/$owner/$repo/branches"
@@ -54,6 +56,16 @@ const OwnerIndexRoute = OwnerIndexRouteImport.update({
 const OwnerRepoRouteRoute = OwnerRepoRouteRouteImport.update({
   id: "/$owner/$repo",
   path: "/$owner/$repo",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtifactsIndexRoute = ArtifactsIndexRouteImport.update({
+  id: "/artifacts/",
+  path: "/artifacts/",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtifactsIdRoute = ArtifactsIdRouteImport.update({
+  id: "/artifacts/$id",
+  path: "/artifacts/$id",
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnerRepoIndexRoute = OwnerRepoIndexRouteImport.update({
@@ -172,7 +184,9 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/settings": typeof SettingsRoute
   "/$owner/$repo": typeof OwnerRepoRouteRouteWithChildren
+  "/artifacts/$id": typeof ArtifactsIdRoute
   "/$owner/": typeof OwnerIndexRoute
+  "/artifacts/": typeof ArtifactsIndexRoute
   "/$owner/$repo/activity": typeof OwnerRepoActivityRoute
   "/$owner/$repo/branches": typeof OwnerRepoBranchesRoute
   "/$owner/$repo/images": typeof OwnerRepoImagesRoute
@@ -199,7 +213,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/settings": typeof SettingsRoute
+  "/artifacts/$id": typeof ArtifactsIdRoute
   "/$owner": typeof OwnerIndexRoute
+  "/artifacts": typeof ArtifactsIndexRoute
   "/$owner/$repo/activity": typeof OwnerRepoActivityRoute
   "/$owner/$repo/branches": typeof OwnerRepoBranchesRoute
   "/$owner/$repo/images": typeof OwnerRepoImagesRoute
@@ -228,7 +244,9 @@ export interface FileRoutesById {
   "/": typeof IndexRoute
   "/settings": typeof SettingsRoute
   "/$owner/$repo": typeof OwnerRepoRouteRouteWithChildren
+  "/artifacts/$id": typeof ArtifactsIdRoute
   "/$owner/": typeof OwnerIndexRoute
+  "/artifacts/": typeof ArtifactsIndexRoute
   "/$owner/$repo/activity": typeof OwnerRepoActivityRoute
   "/$owner/$repo/branches": typeof OwnerRepoBranchesRoute
   "/$owner/$repo/images": typeof OwnerRepoImagesRoute
@@ -258,7 +276,9 @@ export interface FileRouteTypes {
     | "/"
     | "/settings"
     | "/$owner/$repo"
+    | "/artifacts/$id"
     | "/$owner/"
+    | "/artifacts/"
     | "/$owner/$repo/activity"
     | "/$owner/$repo/branches"
     | "/$owner/$repo/images"
@@ -285,7 +305,9 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/settings"
+    | "/artifacts/$id"
     | "/$owner"
+    | "/artifacts"
     | "/$owner/$repo/activity"
     | "/$owner/$repo/branches"
     | "/$owner/$repo/images"
@@ -313,7 +335,9 @@ export interface FileRouteTypes {
     | "/"
     | "/settings"
     | "/$owner/$repo"
+    | "/artifacts/$id"
     | "/$owner/"
+    | "/artifacts/"
     | "/$owner/$repo/activity"
     | "/$owner/$repo/branches"
     | "/$owner/$repo/images"
@@ -342,7 +366,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SettingsRoute: typeof SettingsRoute
   OwnerRepoRouteRoute: typeof OwnerRepoRouteRouteWithChildren
+  ArtifactsIdRoute: typeof ArtifactsIdRoute
   OwnerIndexRoute: typeof OwnerIndexRoute
+  ArtifactsIndexRoute: typeof ArtifactsIndexRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -373,6 +399,20 @@ declare module "@tanstack/react-router" {
       path: "/$owner/$repo"
       fullPath: "/$owner/$repo"
       preLoaderRoute: typeof OwnerRepoRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/artifacts/": {
+      id: "/artifacts/"
+      path: "/artifacts"
+      fullPath: "/artifacts/"
+      preLoaderRoute: typeof ArtifactsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/artifacts/$id": {
+      id: "/artifacts/$id"
+      path: "/artifacts/$id"
+      fullPath: "/artifacts/$id"
+      preLoaderRoute: typeof ArtifactsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/$owner/$repo/": {
@@ -590,7 +630,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SettingsRoute: SettingsRoute,
   OwnerRepoRouteRoute: OwnerRepoRouteRouteWithChildren,
+  ArtifactsIdRoute: ArtifactsIdRoute,
   OwnerIndexRoute: OwnerIndexRoute,
+  ArtifactsIndexRoute: ArtifactsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

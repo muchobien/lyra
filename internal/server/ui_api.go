@@ -126,6 +126,10 @@ func (s *Server) uiApplication(w http.ResponseWriter, r *http.Request) error {
 		if len(groups) == 0 {
 			return notFound("owner " + owner + " not found")
 		}
+	} else if id := r.PathValue("artifact"); id != "" {
+		if _, err := s.lookupArtifact(r, scopeRead, id); err != nil {
+			return err
+		}
 	}
 	webui.Serve(w, r, http.StatusOK, "")
 	return nil
