@@ -64,7 +64,10 @@ func (s *Server) Handler() http.Handler {
 	router.Handle("/api/*", api(func(http.ResponseWriter, *http.Request) error {
 		return notFound("no such API endpoint")
 	}))
-	router.Handle("/static/assets/*", http.StripPrefix("/static/", webui.Assets()))
+	assets := http.StripPrefix("/static/", webui.Assets())
+	router.Handle("/static/assets/*", assets)
+	router.Handle("/static/icons/*", assets)
+	router.Handle("/static/manifest.webmanifest", assets)
 	router.Get("/", s.page(s.uiApplication))
 	router.Get("/settings", s.page(s.uiApplication))
 	router.Get("/artifacts", s.page(s.uiApplication))
