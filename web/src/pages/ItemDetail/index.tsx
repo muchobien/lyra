@@ -336,6 +336,18 @@ export function ItemDetail({ kind, number }: DetailProps) {
             <h2>Assignees</h2>
             <p className="lyra-workspace-muted">{item.assignees.join(", ") || "Unassigned"}</p>
           </section>
+          {item.claim && (
+            <section>
+              <h2>Claim</h2>
+              <p className="lyra-workspace-meta">
+                <Status value={item.claim.state} /> · <ActorName actor={item.claim.holder} />
+              </p>
+              {item.claim.note && <p>{item.claim.note}</p>}
+              <p className="lyra-workspace-muted">
+                Renewed <DateTime value={item.claim.renewed_at} timeStyle="short" />
+              </p>
+            </section>
+          )}
           <section>
             <h2>Labels</h2>
             <div className="lyra-workspace-labels">

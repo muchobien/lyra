@@ -15,6 +15,7 @@ import {
 import { ErrorNotice } from "@/components/controls/ErrorNotice";
 import { ActorName } from "@/components/metadata/ActorName";
 import { DateTime } from "@/components/metadata/DateTime";
+import { Status } from "@/components/status/Status";
 import { MarkdownEditor } from "@/components/markdown/MarkdownEditor";
 import { itemListPaths, itemDetailPaths } from "@/routing/paths";
 import "@/styles/controls.css";
@@ -224,6 +225,12 @@ export function ItemList({ kind }: ItemListProps) {
                     )}
                   </p>
                 </div>
+                {item.claim && (
+                  <span className="lyra-item-list-side" title={item.claim.note || undefined}>
+                    <Status value={item.claim.state} /> on{" "}
+                    {item.claim.holder.machine || item.claim.holder.user}
+                  </span>
+                )}
                 {item.assignees.length > 0 && (
                   <span className="lyra-item-list-side" title="Assignees">
                     <PersonIcon size={16} />
