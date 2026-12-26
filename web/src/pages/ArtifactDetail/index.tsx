@@ -1,0 +1,141 @@
+import { Link } from "@tanstack/react-router";
+import { PencilIcon, PinIcon, PinSlashIcon, TrashIcon } from "@primer/octicons-react";
+import { ArtifactPanel } from "@/components/code/ArtifactPanel";
+import { CopyButton } from "@/components/controls/CopyButton";
+import { ErrorNotice } from "@/components/controls/ErrorNotice";
+import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
+import { Field } from "@/components/forms/Field";
+import { FormDialog } from "@/components/forms/FormDialog";
+import { FormError } from "@/components/forms/FormError";
+import "@/styles/controls.css";
+import "@/styles/workspace.css";
+import { useConnect, type ArtifactDetailProps } from "./connect";
+
+export function ArtifactDetail({ id }: ArtifactDetailProps) {
+  const { artifact, canWrite, editing, removing, retry, togglePinned, submitEdit, remove } =
+    useConnect({ id });
+
+  if (artifact.error) {
+    return <ErrorNotice error={artifact.error} retry={retry} />;
+  }
+  if (!artifact.data) {
+    return <output className="lyra-workspace-empty">Loading artifact…</output>;
+  }
+
+  const { title, description, pinned, pull, url } = artifact.data;
+  const [owner, repo] = artifact.data.repo.split("/");
+  return (
+    <>
+      <title>{`${title} · Artifacts · Lyra`}</title>
+
+      <div className="lyra-workspace-heading">
+        <div className="lyra-workspace-grow">
+          <h1 className="lyra-workspace-title">{title}</h1>
+          {description && <p className="lyra-workspace-muted">{description}</p>}
+          <p className="lyra-workspace-meta">
+            <Link className="lyra-workspace-link" to="/artifacts" search={{}}>
+              Artifacts
+            </Link>
+            {repo && " · "}
+            {repo && pull !== 0 && (
+              <Link
+                className="lyra-workspace-link"
+                to="/$owner/$repo/pulls/$number"
+                params={{ owner, repo, number: pull }}
+                search={{ tab: "artifacts" }}
+              >
+                {owner}/{repo}#{pull}
+              </Link>
+            )}
+            {repo && pull === 0 && (
+              <Link
+                className="lyra-workspace-link"
+                to="/$owner/$repo"
+                params={{ owner, repo }}
+                search={{}}
+              >
+                {owner}/{repo}
+              </Link>
+            )}
+          </p>
+        </div>
+        <div className="lyra-workspace-headingActions">
+          {url && <CopyButton value={url} label="Copy link" compact />}
+          {canWrite && (
+            <>
+              <button
+                className="lyra-controls-button"
+                type="button"
+                aria-pressed={pinned}
+                aria-label="Pin"
+                title={pinned ? "Unpin" : "Pin"}
+                onClick={togglePinned}
+                disabled={editing.isPending}
+              >
+                {pinned ? <PinSlashIcon size={16} /> : <PinIcon size={16} />}
+              </button>
+              <button
+                className="lyra-controls-button"
+                type="button"
+                commandfor="edit-artifact"
+                command="show-modal"
+              >
+                <PencilIcon size={16} />
+                Edit
+              </button>
+              <button
+                className="lyra-controls-button"
+                type="button"
+                aria-label="Delete"
+                title="Delete"
+                commandfor="delete-artifact"
+                command="show-modal"
+              >
+                <TrashIcon size={16} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      <FormError error={editing.error} />
+
+      <ArtifactPanel artifact={artifact.data} canDelete={canWrite} />
+
+      {canWrite && (
+        <>
+          <FormDialog
+            id="edit-artifact"
+            title="Edit artifact"
+            formKey={artifact.data.updated_at}
+            onSubmit={submitEdit}
+            pending={editing.isPending}
+            error={editing.error}
+            submitLabel={editing.isPending ? "Saving…" : "Save"}
+          >
+            <Field label="Title">
+              <input name="title" required maxLength={256} defaultValue={title} />
+            </Field>
+            <Field label="Description">
+              <textarea name="description" rows={3} defaultValue={description} />
+            </Field>
+          </FormDialog>
+          <ConfirmDialog
+            id="delete-artifact"
+            title={`Delete ${title}?`}
+            confirm="Delete artifact"
+            onConfirm={remove}
+            pending={removing.isPending}
+            error={removing.error}
+            danger
+          >
+            <p>
+              {artifact.data.versions.length === 1
+                ? "Its page will be removed, and its address will stop working."
+                : `All ${artifact.data.versions.length} versions will be removed, and their addresses will stop working.`}
+            </p>
+          </ConfirmDialog>
+        </>
+      )}
+    </>
+  );
+}

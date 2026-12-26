@@ -5,6 +5,7 @@ import { numberParams } from "@/routing/paths";
 import {
   getGetPullPatchQueryOptions,
   getGetPullWorkspaceQueryOptions,
+  getListArtifactsQueryOptions,
   getListPullCommitsQueryOptions,
 } from "@/api/generated/lyra";
 import { loadQuery } from "@/routing/load";
@@ -17,6 +18,9 @@ export const Route = createFileRoute("/$owner/$repo/pulls/$number")({
   loaderDeps: ({ search }) => ({ tab: search.tab || "overview" }),
   loader: async ({ context: { queryClient }, params: { owner, repo, number }, deps }) => {
     const workspace = loadQuery(queryClient, getGetPullWorkspaceQueryOptions(owner, repo, number));
+    void queryClient
+      .query(getListArtifactsQueryOptions({ repo: `${owner}/${repo}`, pull: number }))
+      .catch(() => {});
     if (deps.tab === "commits") {
       void queryClient.query(getListPullCommitsQueryOptions(owner, repo, number)).catch(() => {});
     } else if (deps.tab === "files") {

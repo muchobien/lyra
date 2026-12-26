@@ -19,6 +19,7 @@ import {
   useReviewPull,
   useMergePull,
   useCommentPull,
+  useListArtifacts,
   useListLabels,
 } from "@/api/generated/lyra";
 import { formValue } from "@/utils/forms";
@@ -51,6 +52,10 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
   const patch = useGetPullPatch(owner, repo, number, {
     query: { enabled: kind === "pulls" && tab === "files" },
   });
+  const artifacts = useListArtifacts(
+    { repo: name, pull: number },
+    { query: { enabled: kind === "pulls" } },
+  );
 
   const draftKey = `${identity?.actor.user}/${name}/${kind}/${number}`;
   const comment = useDraft(`${draftKey}/comment`);
@@ -145,6 +150,10 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
 
   function retryPatch() {
     void patch.refetch();
+  }
+
+  function retryArtifacts() {
+    void artifacts.refetch();
   }
 
   function submitComment(event: SubmitEvent<HTMLFormElement>) {
@@ -277,6 +286,7 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
     tab,
     commits,
     patch,
+    artifacts,
     comment,
     editTitle,
     editBody,
@@ -297,6 +307,7 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
     retry,
     retryCommits,
     retryPatch,
+    retryArtifacts,
     submitComment,
     changeState,
     titleChanged,

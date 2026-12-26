@@ -160,6 +160,22 @@ func TestArtifacts(test *testing.T) {
 		}
 	}
 
+	root := strings.Replace(first.URL, first.ID+".", "", 1)
+	if response, _ := fetch(http.MethodGet, root+"a/"+first.ID, nil); response.StatusCode != 302 ||
+		response.Header.Get("Location") != first.URL {
+		test.Errorf("gallery link = %d %v", response.StatusCode, response.Header)
+	}
+	if response, _ := fetch(http.MethodGet, root+"a/art000000000000", nil); response.StatusCode != 404 {
+		test.Errorf("gallery link to nothing = %d, want 404", response.StatusCode)
+	}
+	for path, want := range map[string]int{
+		"/artifacts": 200, "/artifacts/" + first.ID: 200, "/artifacts/art000000000000": 404,
+	} {
+		if status, _ := call(test, http.MethodGet, srv.url+path, tailnet(), ""); status != want {
+			test.Errorf("GET %s = %d, want %d", path, status, want)
+		}
+	}
+
 	page := filepath.Join(test.TempDir(), "two.html")
 	writeFiles(test, filepath.Dir(page), map[string]string{"two.html": "<h1>two</h1>"})
 	var second artifactJSON

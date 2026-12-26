@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   AlertIcon,
+  BrowserIcon,
   CheckCircleIcon,
   ChecklistIcon,
   CommentIcon,
@@ -73,6 +74,9 @@ const actions: Record<string, Description> = {
   "variable.delete": { icon: SlidersIcon, verb: "deleted variable" },
   "secret.set": { icon: LockIcon, verb: "set secret" },
   "secret.delete": { icon: LockIcon, verb: "deleted secret" },
+  "artifact.published": { icon: BrowserIcon, verb: "published artifact" },
+  "artifact.edited": { icon: BrowserIcon, verb: "edited artifact" },
+  "artifact.deleted": { icon: BrowserIcon, verb: "deleted artifact" },
 };
 
 type Description = { icon: Icon; verb: string };
@@ -121,6 +125,7 @@ export function Activity() {
           <option value="rule.">Branch rules</option>
           <option value="variable.">Variables</option>
           <option value="secret.">Secrets</option>
+          <option value="artifact.">Artifacts</option>
         </select>
         <span className="lyra-workspace-live" data-connected={connection === "live"}>
           {connection}
@@ -246,7 +251,16 @@ export function Activity() {
                           {refs.length > 3 && ` and ${refs.length - 3} more`}
                         </code>
                       )}
-                      {title && title !== tag && (
+                      {kind === "artifact" && typeof data.artifact === "string" && (
+                        <Link
+                          className="lyra-workspace-link"
+                          to="/artifacts/$id"
+                          params={{ id: data.artifact }}
+                        >
+                          {title}
+                        </Link>
+                      )}
+                      {kind !== "artifact" && title && title !== tag && (
                         <span className="lyra-workspace-muted"> · {title}</span>
                       )}
                     </p>

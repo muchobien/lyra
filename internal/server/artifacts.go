@@ -477,12 +477,21 @@ func (s *Server) artifactLabel(r *http.Request) string {
 
 func (s *Server) serveArtifactPage(w http.ResponseWriter, r *http.Request) error {
 	label := s.artifactLabel(r)
+	id, linked := strings.CutPrefix(r.URL.Path, "/a/")
+	linked = linked && label == ""
+	if linked {
+		label = id
+	}
 	if label == "" {
 		return store.ErrNotFound
 	}
 	version, err := s.store.ServedArtifactVersion(r.Context(), label)
 	if err != nil {
 		return err
+	}
+	if linked {
+		http.Redirect(w, r, s.artifactHostURL(label), http.StatusFound)
+		return nil
 	}
 	cache := "no-cache"
 	if version.ID == label {

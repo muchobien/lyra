@@ -3,6 +3,7 @@ import { FormDialog } from "@/components/forms/FormDialog";
 import { type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  BrowserIcon,
   ChecklistIcon,
   CommentIcon,
   FileDiffIcon,
@@ -22,6 +23,7 @@ import { Markdown } from "@/components/markdown/Markdown";
 import { MarkdownEditor } from "@/components/markdown/MarkdownEditor";
 import { RichText } from "@/components/markdown/RichText";
 import { FormError } from "@/components/forms/FormError";
+import { ArtifactPanel } from "@/components/code/ArtifactPanel";
 import { ChecksPanel } from "@/components/code/ChecksPanel";
 import { CommitRows } from "@/components/code/CommitRows";
 import { DiffViewer } from "@/components/code/DiffViewer";
@@ -49,6 +51,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
     tab,
     commits,
     patch,
+    artifacts,
     comment,
     editTitle,
     editBody,
@@ -69,6 +72,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
     retry,
     retryCommits,
     retryPatch,
+    retryArtifacts,
     submitComment,
     changeState,
     titleChanged,
@@ -169,6 +173,20 @@ export function ItemDetail({ kind, number }: DetailProps) {
     }
   } else if (pull && tab === "checks" && checks) {
     detailContent = <ChecksPanel checks={checks} owner={owner} repo={repo} />;
+  } else if (pull && tab === "artifacts") {
+    if (artifacts.error) {
+      detailContent = <ErrorNotice error={artifacts.error} retry={retryArtifacts} />;
+    } else if (artifacts.data?.length) {
+      detailContent = artifacts.data.map((artifact) => (
+        <ArtifactPanel key={artifact.id} artifact={artifact} head={pull.head_sha} />
+      ));
+    } else {
+      detailContent = (
+        <output className="lyra-workspace-empty">
+          {artifacts.data ? "No artifacts on this pull request." : "Loading artifacts…"}
+        </output>
+      );
+    }
   } else {
     detailContent = (
       <div className="lyra-workspace-columns">
@@ -515,6 +533,20 @@ export function ItemDetail({ kind, number }: DetailProps) {
               <span className="lyra-workspace-count">{workspace.data.files}</span>
             )}
           </Link>
+          {(!!artifacts.data?.length || tab === "artifacts") && (
+            <Link
+              to={itemDetailPaths[kind]}
+              params={{ owner, repo, number: number }}
+              search={{ tab: "artifacts" }}
+              aria-current={tab === "artifacts" ? "page" : undefined}
+            >
+              <BrowserIcon size={16} />
+              Artifacts{" "}
+              {!!artifacts.data?.length && (
+                <span className="lyra-workspace-count">{artifacts.data.length}</span>
+              )}
+            </Link>
+          )}
         </ScrollNavigation>
       )}
 

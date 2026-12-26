@@ -368,7 +368,7 @@ func TestCLI(test *testing.T) {
 	if result := runLyra(test, srv, token, "owner", "create", "acme"); result.code != 1 || !strings.Contains(result.stderr, "already exists") {
 		test.Errorf("duplicate owner: %+v", result)
 	}
-	for _, reserved := range []string{"v2", "api", "_x", "a/b"} {
+	for _, reserved := range []string{"v2", "api", "artifacts", "_x", "a/b"} {
 		if result := runLyra(test, srv, token, "owner", "create", reserved); result.code != 1 || !strings.Contains(result.stderr, "owner names are") {
 			test.Errorf("owner %q: %+v", reserved, result)
 		}

@@ -1,6 +1,7 @@
 import { HeadContent, Link } from "@tanstack/react-router";
 import { type ReactElement, type ReactNode } from "react";
 import {
+  BrowserIcon,
   CheckIcon,
   CodeIcon,
   GearIcon,
@@ -218,6 +219,10 @@ export function App({ children }: { children: ReactNode }): ReactElement {
             );
           })}
         </fieldset>
+        <Link to="/artifacts" search={{}} onClick={closeAccount}>
+          <BrowserIcon size={16} />
+          Artifacts
+        </Link>
         {instanceAdmin && (
           <Link to="/settings" search={{}} onClick={closeAccount}>
             <GearIcon size={16} />

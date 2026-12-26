@@ -18,7 +18,7 @@ Artifacts need their own listener and a wildcard domain:
 lyra serve --artifacts-listen :8081 --artifacts-url https://artifacts.example.com
 ```
 
-Point `*.artifacts.example.com` at the second listener. Without these flags publishing is
+Point `artifacts.example.com` and `*.artifacts.example.com` at the second listener. Without these flags publishing is
 refused, and the rest of Lyra works as before.
 
 ## Addresses
@@ -29,6 +29,8 @@ Every artifact and every version is its own origin:
   each visit.
 - `https://<version-id>.artifacts.example.com/` always serves that version, and browsers can
   keep it.
+
+`https://artifacts.example.com/a/<artifact-id>` redirects to the artifact.
 
 A directory serves its `index.html`, a path without an extension tries `<path>.html`, and a
 missing path serves `404.html` when the artifact has one.

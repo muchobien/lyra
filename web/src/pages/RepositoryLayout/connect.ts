@@ -75,6 +75,9 @@ export function useConnect() {
       "secret.delete",
       "variable.set",
       "variable.delete",
+      "artifact.published",
+      "artifact.edited",
+      "artifact.deleted",
     ]) {
       stream.addEventListener(action, refresh);
     }
