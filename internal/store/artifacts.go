@@ -131,8 +131,11 @@ func createArtifact(ctx context.Context, q *queries.Queries, artifact Artifact) 
 	if artifact.Title == "" {
 		artifact.Title = artifact.Name
 	}
-	artifact.ID = artifactID()
-	created := now()
+	if artifact.ID == "" {
+		artifact.ID = artifactID()
+		artifact.CreatedAt = now()
+		artifact.UpdatedAt = artifact.CreatedAt
+	}
 	return artifact, q.CreateArtifact(ctx, queries.CreateArtifactParams{
 		ID:          artifact.ID,
 		Repo:        sql.NullString{String: artifact.Repo, Valid: artifact.Repo != ""},
@@ -140,8 +143,8 @@ func createArtifact(ctx context.Context, q *queries.Queries, artifact Artifact) 
 		Name:        artifact.Name,
 		Title:       artifact.Title,
 		Description: artifact.Description,
-		CreatedAt:   created,
-		UpdatedAt:   created,
+		CreatedAt:   artifact.CreatedAt,
+		UpdatedAt:   artifact.UpdatedAt,
 	})
 }
 
@@ -170,6 +173,7 @@ func publishedArtifact(ctx context.Context, q *queries.Queries, wanted Artifact)
 	if wanted.Description != "" {
 		existing.Description = wanted.Description
 	}
+	existing.UpdatedAt = now()
 	return existing, updateArtifact(ctx, q, existing)
 }
 
@@ -178,7 +182,7 @@ func updateArtifact(ctx context.Context, q *queries.Queries, artifact Artifact) 
 		Title:       artifact.Title,
 		Description: artifact.Description,
 		Pinned:      artifact.Pinned,
-		UpdatedAt:   now(),
+		UpdatedAt:   artifact.UpdatedAt,
 		ID:          artifact.ID,
 	})
 }
@@ -191,7 +195,10 @@ func createArtifactVersion(
 	version ArtifactVersion,
 	files []ArtifactFile,
 ) error {
-	version.ID = artifactID()
+	if version.ID == "" {
+		version.ID = artifactID()
+		version.CreatedAt = now()
+	}
 	for _, file := range files {
 		version.Size += file.Size
 	}
@@ -208,7 +215,7 @@ func createArtifactVersion(
 		Agent:      actor.Agent,
 		Session:    actor.Session,
 		Machine:    actor.Machine,
-		CreatedAt:  now(),
+		CreatedAt:  version.CreatedAt,
 	})
 	if err != nil {
 		return err
@@ -263,9 +270,42 @@ func (s *Store) PublishArtifact(
 	return published, eventID, err
 }
 
+func (s *Store) ImportArtifactVersion(
+	ctx context.Context,
+	actor Actor,
+	artifact Artifact,
+	version ArtifactVersion,
+	files []ArtifactFile,
+) (Artifact, error) {
+	var imported Artifact
+	err := s.inTx(ctx, func(q *queries.Queries) error {
+		_, err := getArtifact(ctx, q, artifact.ID)
+		if errors.Is(err, ErrNotFound) {
+			_, err = createArtifact(ctx, q, artifact)
+		}
+		if err != nil {
+			return err
+		}
+		if err := updateArtifact(ctx, q, artifact); err != nil {
+			return err
+		}
+		err = createArtifactVersion(ctx, q, actor, artifact.ID, version, files)
+		if IsUniqueViolation(err) {
+			return ErrExists
+		}
+		if err != nil {
+			return err
+		}
+		imported, err = getArtifact(ctx, q, artifact.ID)
+		return err
+	})
+	return imported, err
+}
+
 func (s *Store) EditArtifact(ctx context.Context, actor Actor, artifact Artifact) (Artifact, int64, error) {
 	var edited Artifact
 	var eventID int64
+	artifact.UpdatedAt = now()
 	err := s.inTx(ctx, func(q *queries.Queries) error {
 		if err := updateArtifact(ctx, q, artifact); err != nil {
 			return err

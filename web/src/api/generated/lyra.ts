@@ -66,6 +66,7 @@ import type {
   GetRepositoryRawFileParams,
   GetRepositoryTreeParams,
   Image,
+  ImportArtifactVersionParams,
   Item,
   ItemView,
   ItemWorkspace,
@@ -1208,6 +1209,94 @@ export const useDeleteArtifactVersion = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getDeleteArtifactVersionMutationOptions(options), queryClient);
+    }
+
+export const getImportArtifactVersionUrl = (id: string,
+    number: number,
+    params: ImportArtifactVersionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts/${encodeURIComponent(String(id))}/versions/${encodeURIComponent(String(number))}?${stringifiedParams}` : `/api/artifacts/${encodeURIComponent(String(id))}/versions/${encodeURIComponent(String(number))}`
+}
+
+/**
+ * Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+ * @summary Import a version of an artifact with its IDs and dates
+ */
+export const importArtifactVersion = async (id: string,
+    number: number,
+    importArtifactVersionBody: Blob | string,
+    params: ImportArtifactVersionParams, options?: Parameters<typeof orvalFetch>[1]): Promise<Artifact> => {
+
+  return orvalFetch<Artifact>(getImportArtifactVersionUrl(id,number,params),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: importArtifactVersionBody
+  }
+);}
+
+
+
+
+
+export const getImportArtifactVersionMutationKey = () => ['importArtifactVersion'] as const;
+
+export const getImportArtifactVersionMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importArtifactVersion>>, TError,ImportArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importArtifactVersion>>, TError,ImportArtifactVersionMutationVariables, TContext> => {
+
+const mutationKey = getImportArtifactVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importArtifactVersion>>, ImportArtifactVersionMutationVariables> = (props) => {
+          const {id,number,data,params} = props ?? {};
+
+          return  importArtifactVersion(id,number,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportArtifactVersionMutationResult = NonNullable<Awaited<ReturnType<typeof importArtifactVersion>>>
+    export type ImportArtifactVersionMutationBody = Blob | string
+    export type ImportArtifactVersionMutationError = ErrorType<ErrorBody>
+    export type ImportArtifactVersionMutationVariables = {id: string;number: number;data: Blob | string;params: ImportArtifactVersionParams}
+
+    /**
+ * Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+ * @summary Import a version of an artifact with its IDs and dates
+ */
+export const useImportArtifactVersion = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importArtifactVersion>>, TError,ImportArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importArtifactVersion>>,
+        TError,
+        ImportArtifactVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportArtifactVersionMutationOptions(options), queryClient);
     }
 
 export const getGetCodeStylesUrl = () => {

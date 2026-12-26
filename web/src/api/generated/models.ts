@@ -1423,6 +1423,18 @@ export type AddArtifactVersionParams = {
   commit?: string;
 };
 
+export type ImportArtifactVersionParams = {
+  title: string;
+  description?: string;
+  pinned?: boolean;
+  created: string;
+  updated: string;
+  /** @pattern ^art[0-9a-z]{12}$ */
+  version_id: string;
+  version_created: string;
+  note?: string;
+};
+
 export type ListEventsParams = {
   repo?: string;
   /** 1 to 1000; defaults to 50. */

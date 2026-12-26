@@ -3830,6 +3830,99 @@ paths:
       summary: Delete a version of an artifact
       tags:
         - Artifacts
+    put:
+      description: "Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact."
+      operationId: importArtifactVersion
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^art[0-9a-z]{12}$
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: title
+          required: true
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: description
+          schema:
+            type: string
+        - explode: false
+          in: query
+          name: pinned
+          schema:
+            type: boolean
+        - explode: false
+          in: query
+          name: created
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - explode: false
+          in: query
+          name: updated
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - explode: false
+          in: query
+          name: version_id
+          required: true
+          schema:
+            pattern: ^art[0-9a-z]{12}$
+            type: string
+        - explode: false
+          in: query
+          name: version_created
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - explode: false
+          in: query
+          name: note
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/gzip:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+          text/html:
+            schema:
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Import a version of an artifact with its IDs and dates
+      tags:
+        - Artifacts
   /api/code.css:
     get:
       description: "Scope: any."

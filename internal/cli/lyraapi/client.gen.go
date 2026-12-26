@@ -1683,6 +1683,18 @@ type AddArtifactVersionParams struct {
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty"`
 }
 
+// ImportArtifactVersionParams defines parameters for ImportArtifactVersion.
+type ImportArtifactVersionParams struct {
+	Title          string    `form:"title" json:"title"`
+	Description    *string   `form:"description,omitempty" json:"description,omitempty"`
+	Pinned         *bool     `form:"pinned,omitempty" json:"pinned,omitempty"`
+	Created        time.Time `form:"created" json:"created"`
+	Updated        time.Time `form:"updated" json:"updated"`
+	VersionId      string    `form:"version_id" json:"version_id"`
+	VersionCreated time.Time `form:"version_created" json:"version_created"`
+	Note           *string   `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // ListEventsParams defines parameters for ListEvents.
 type ListEventsParams struct {
 	Repo *string `form:"repo,omitempty" json:"repo,omitempty"`
@@ -2195,6 +2207,15 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/artifacts/{id}/versions/{number} (the `DeleteArtifactVersion` operationId).
 	DeleteArtifactVersion(ctx context.Context, id string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportArtifactVersionWithBody Import a version of an artifact with its IDs and dates
+	//
+	// Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/artifacts/{id}/versions/{number} (the `ImportArtifactVersion` operationId).
+	ImportArtifactVersionWithBody(ctx context.Context, id string, number int64, params *ImportArtifactVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCodeStyles Read syntax highlighting styles for light and dark appearance
 	//
@@ -3487,6 +3508,25 @@ func (c *Client) AddArtifactVersionWithBody(ctx context.Context, id string, para
 // Corresponds with DELETE /api/artifacts/{id}/versions/{number} (the `DeleteArtifactVersion` operationId).
 func (c *Client) DeleteArtifactVersion(ctx context.Context, id string, number int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteArtifactVersionRequest(c.Server, id, number)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportArtifactVersionWithBody Import a version of an artifact with its IDs and dates
+//
+// Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/artifacts/{id}/versions/{number} (the `ImportArtifactVersion` operationId).
+func (c *Client) ImportArtifactVersionWithBody(ctx context.Context, id string, number int64, params *ImportArtifactVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportArtifactVersionRequestWithBody(c.Server, id, number, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6480,6 +6520,140 @@ func NewDeleteArtifactVersionRequest(server string, id string, number int64) (*h
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewImportArtifactVersionRequestWithBody constructs an http.Request for the ImportArtifactVersion method, with any body, and a specified content type
+func NewImportArtifactVersionRequestWithBody(server string, id string, number int64, params *ImportArtifactVersionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/versions/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "title", params.Title, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Pinned != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "pinned", *params.Pinned, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "created", params.Created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "updated", params.Updated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "version_id", params.VersionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "version_created", params.VersionCreated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Note != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "note", *params.Note, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -12474,6 +12648,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/artifacts/{id}/versions/{number} (the `DeleteArtifactVersion` operationId).
 	DeleteArtifactVersionWithResponse(ctx context.Context, id string, number int64, reqEditors ...RequestEditorFn) (*DeleteArtifactVersionResponse, error)
 
+	// ImportArtifactVersionWithBodyWithResponse Import a version of an artifact with its IDs and dates
+	//
+	// Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{id}/versions/{number} (the `ImportArtifactVersion` operationId).
+	ImportArtifactVersionWithBodyWithResponse(ctx context.Context, id string, number int64, params *ImportArtifactVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportArtifactVersionResponse, error)
+
 	// GetCodeStylesWithResponse Read syntax highlighting styles for light and dark appearance
 	//
 	// Scope: any.
@@ -14244,6 +14427,54 @@ func (r DeleteArtifactVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteArtifactVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ImportArtifactVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Artifact
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ImportArtifactVersionResponse) GetJSON201() *Artifact {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ImportArtifactVersionResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportArtifactVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportArtifactVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportArtifactVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportArtifactVersionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19521,6 +19752,21 @@ func (c *ClientWithResponses) DeleteArtifactVersionWithResponse(ctx context.Cont
 	return ParseDeleteArtifactVersionResponse(rsp)
 }
 
+// ImportArtifactVersionWithBodyWithResponse Import a version of an artifact with its IDs and dates
+//
+// Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't exist. Records no event. Takes the same request body as publishing an artifact.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{id}/versions/{number} (the `ImportArtifactVersion` operationId).
+func (c *ClientWithResponses) ImportArtifactVersionWithBodyWithResponse(ctx context.Context, id string, number int64, params *ImportArtifactVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportArtifactVersionResponse, error) {
+	rsp, err := c.ImportArtifactVersionWithBody(ctx, id, number, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportArtifactVersionResponse(rsp)
+}
+
 // GetCodeStylesWithResponse Read syntax highlighting styles for light and dark appearance
 //
 // Scope: any.
@@ -21907,6 +22153,39 @@ func ParseDeleteArtifactVersionResponse(rsp *http.Response) (*DeleteArtifactVers
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImportArtifactVersionResponse parses an HTTP response from a ImportArtifactVersionWithResponse call
+func ParseImportArtifactVersionResponse(rsp *http.Response) (*ImportArtifactVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportArtifactVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Artifact
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody

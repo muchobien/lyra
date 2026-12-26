@@ -366,3 +366,107 @@ func TestArtifactUploads(test *testing.T) {
 		test.Errorf("publish without --artifacts-url: exit %d %s", result.code, result.stderr)
 	}
 }
+
+func TestImportArtifacts(test *testing.T) {
+	srv, fetch := startArtifactsServer(test)
+	admin := adminToken(test, srv)
+	put := func(token, version, content string, changes map[string]string) (int, string) {
+		test.Helper()
+		query := url.Values{
+			"title": {"Old page"}, "description": {"Moved"}, "pinned": {"true"},
+			"created": {"2026-01-02T03:04:05Z"}, "updated": {"2026-02-03T04:05:06Z"},
+			"version_id": {"artv0000000000" + version}, "version_created": {"2026-01-02T03:04:0" + version + "Z"},
+			"note": {"note " + version},
+		}
+		for name, value := range changes {
+			query.Set(name, value)
+		}
+		target := "http://" + srv.address + "/api/artifacts/art0123456789ab/versions/" + version + "?" + query.Encode()
+		request, err := http.NewRequest(http.MethodPut, target, strings.NewReader(content))
+		if err != nil {
+			test.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("Content-Type", "text/html")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			test.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			test.Fatal(err)
+		}
+		return response.StatusCode, string(body)
+	}
+
+	var before, after []struct{ ID int64 }
+	lyraJSON(test, srv, admin, &before, "event", "list")
+	for _, version := range []string{"2", "1"} {
+		if status, body := put(admin, version, "page "+version, nil); status != http.StatusCreated {
+			test.Fatalf("import version %s = %d %s", version, status, body)
+		}
+	}
+	lyraJSON(test, srv, admin, &after, "event", "list")
+	if len(before) != len(after) {
+		test.Errorf("importing recorded %d events", len(after)-len(before))
+	}
+
+	var imported struct {
+		artifactJSON
+		CreatedAt string `json:"created_at"`
+		UpdatedAt string `json:"updated_at"`
+	}
+	lyraJSON(test, srv, admin, &imported, "artifact", "view", "art0123456789ab")
+	if imported.Title != "Old page" || !imported.Pinned || imported.CreatedAt != "2026-01-02T03:04:05Z" ||
+		imported.UpdatedAt != "2026-02-03T04:05:06Z" || len(imported.Versions) != 2 ||
+		imported.Versions[0].Number != 2 || imported.Versions[1].ID != "artv00000000001" {
+		test.Errorf("imported = %+v", imported)
+	}
+	if _, content := fetch(http.MethodGet, imported.URL, nil); content != "page 2" {
+		test.Errorf("latest = %q", content)
+	}
+	if _, content := fetch(http.MethodGet, imported.Versions[1].URL, nil); content != "page 1" {
+		test.Errorf("version 1 = %q", content)
+	}
+
+	stored := storedArtifactFiles(test, srv)
+	write := createToken(test, srv, `{"name":"writer","scope":"write"}`)
+	for _, check := range []struct {
+		status         int
+		token, message string
+		changes        map[string]string
+	}{
+		{http.StatusConflict, admin, "already exists", nil},
+		{http.StatusConflict, admin, "already exists", map[string]string{"version_id": "artv00000000009"}},
+		{http.StatusForbidden, write, "admin", nil},
+	} {
+		status, body := put(check.token, "1", "other", check.changes)
+		if status != check.status || !strings.Contains(body, check.message) {
+			test.Errorf("import = %d %s, want %d with %q", status, body, check.status, check.message)
+		}
+	}
+	if status, _ := put(admin, "3", "other", map[string]string{"version_id": "../x"}); status/100 != 4 {
+		test.Errorf("import with a bad ID = %d", status)
+	}
+	if left := storedArtifactFiles(test, srv); left != stored {
+		test.Errorf("refused imports left %d files, want %d", left, stored)
+	}
+
+	var edited struct {
+		UpdatedAt string `json:"updated_at"`
+	}
+	lyraJSON(test, srv, admin, &edited, "artifact", "edit", "art0123456789ab", "--title", "New title")
+	if edited.UpdatedAt <= imported.UpdatedAt {
+		test.Errorf("editing left updated_at at %s", edited.UpdatedAt)
+	}
+	var published artifactJSON
+	page := filepath.Join(test.TempDir(), "next.html")
+	if err := os.WriteFile(page, []byte("page 3"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	lyraJSON(test, srv, admin, &published, "artifact", "publish", page, "--id", "art0123456789ab")
+	if len(published.Versions) != 3 || published.Versions[0].Number != 3 {
+		test.Errorf("published after the import = %+v", published)
+	}
+}
