@@ -134,7 +134,7 @@ func TestRepositoryTemplates(test *testing.T) {
 	})
 	inside := filepath.Join(source, "sub")
 	writeFiles(test, inside, map[string]string{"note.json": `{"text":"*hi*"}`, "pictures/a.png": "x"})
-	test.Chdir(inside)
+	srv.directory = inside
 
 	var listed []struct{ Name, Description, Source string }
 	lyraJSON(test, srv, token, &listed, "artifact", "templates")

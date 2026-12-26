@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"net"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os/exec"
@@ -43,14 +42,8 @@ func startServerWithGitHub(test *testing.T, root string) (server, string) {
 		},
 	})
 	test.Cleanup(hub.Close)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		test.Fatal(err)
-	}
-	address := listener.Addr().String()
-	listener.Close()
 	data := filepath.Join(test.TempDir(), "data")
-	return startServerAt(test, address, data, "127.0.0.1", "--github-url", hub.URL), hub.URL
+	return startServerAt(test, freeAddress(test), data, "127.0.0.1", "--github-url", hub.URL), hub.URL
 }
 
 func TestUpstreamMirror(test *testing.T) {

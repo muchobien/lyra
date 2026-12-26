@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
+	mathrand "math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,15 +26,29 @@ import (
 
 const garageImage = "dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5"
 
+var (
+	parallelTests sync.Map
+	firstPort     = 10_000 + mathrand.IntN(20_000)
+	portsHanded   atomic.Int32
+	s3KeyID       = fmt.Sprintf("GK%024x", mathrand.Uint64())
+	s3SecretKey   = fmt.Sprintf("%064x", mathrand.Uint64())
+)
+
 func freePort(test *testing.T) string {
 	test.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		test.Fatal(err)
+	if _, started := parallelTests.LoadOrStore(test.Name(), true); !started {
+		test.Cleanup(func() { parallelTests.Delete(test.Name()) })
+		test.Parallel()
 	}
-	defer listener.Close()
-	_, port, _ := net.SplitHostPort(listener.Addr().String())
-	return port
+	for range 100 {
+		port := strconv.Itoa(firstPort + int(portsHanded.Add(1)))
+		if listener, err := net.Listen("tcp", "127.0.0.1:"+port); err == nil {
+			listener.Close()
+			return port
+		}
+	}
+	test.Fatalf("no free port from %d", firstPort)
+	return ""
 }
 
 func TestS3Storage(test *testing.T) {
@@ -83,12 +100,7 @@ api_bind_addr = "[::]:3900"
 	garage("layout", "assign", "-z", "local", "-c", "1G", node)
 	garage("layout", "apply", "--version", "1")
 	garage("bucket", "create", "lyra")
-	key := garage("key", "create", "lyra-e2e")
-	keyID := regexp.MustCompile(`Key ID:\s+(\S+)`).FindStringSubmatch(key)
-	secretKey := regexp.MustCompile(`Secret key:\s+(\S+)`).FindStringSubmatch(key)
-	if keyID == nil || secretKey == nil {
-		test.Fatalf("garage key create output: %s", key)
-	}
+	garage("key", "import", "--yes", "-n", "lyra-e2e", s3KeyID, s3SecretKey)
 	garage("bucket", "allow", "--read", "--write", "lyra", "--key", "lyra-e2e")
 	objects := func() int {
 		test.Helper()
@@ -96,8 +108,6 @@ api_bind_addr = "[::]:3900"
 		return count
 	}
 
-	test.Setenv("AWS_ACCESS_KEY_ID", keyID[1])
-	test.Setenv("AWS_SECRET_ACCESS_KEY", secretKey[1])
 	pages := freeAddress(test)
 	srv := startServerAt(test, "127.0.0.1:"+freePort(test), filepath.Join(dir, "data"), "127.0.0.1",
 		"--storage", "s3", "--s3-endpoint", "http://127.0.0.1:"+s3Port, "--s3-bucket", "lyra",

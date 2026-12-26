@@ -322,7 +322,7 @@ func hostRunner(test *testing.T, srv server, token string) runnerProcess {
 	lyraJSON(test, srv, token, &created, "runner", "create", "--name", "host")
 	runner := newRunner(test, "host")
 	work := filepath.Join(filepath.Dir(runner.config), "work")
-	config := "log:\n  level: debug\nrunner:\n  fetch_interval: 1s\n  capacity: 1\nhost:\n  workdir_parent: " + work + "\nserver:\n  connections:\n    lyra:\n      url: " + created.URL + "\n      uuid: " + created.UUID + "\n      token: " + created.Token + "\n      labels: ['test:host']\n"
+	config := "log:\n  level: debug\nrunner:\n  fetch_interval: 100ms\n  report_interval: 100ms\n  capacity: 1\nhost:\n  workdir_parent: " + work + "\nserver:\n  connections:\n    lyra:\n      url: " + created.URL + "\n      uuid: " + created.UUID + "\n      token: " + created.Token + "\n      labels: ['test:host']\n"
 	if err := os.WriteFile(runner.config, []byte(config), 0o644); err != nil {
 		test.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func hostRunner(test *testing.T, srv server, token string) runnerProcess {
 }
 
 func TestJobMaintenance(test *testing.T) {
-	srv := startServerAt(test, "127.0.0.1:"+freePort(test), filepath.Join(test.TempDir(), "data"), "127.0.0.1", "--job-stale-after", "3s", "--actions-retention", "10s")
+	srv := startServerAt(test, "127.0.0.1:"+freePort(test), filepath.Join(test.TempDir(), "data"), "127.0.0.1", "--job-stale-after", "3s", "--actions-retention", "5s")
 	token := adminToken(test, srv)
 	createRepo(test, srv, token, "acme/demo")
 	src := newSource(test)
@@ -339,7 +339,7 @@ func TestJobMaintenance(test *testing.T) {
 		test.Fatal(err)
 	}
 	commitFile(test, src, ".forgejo/workflows/quick.yml", "on: workflow_dispatch\njobs:\n  quick:\n    runs-on: test\n    steps:\n      - run: echo \"retention=${{ github.retention_days }}\"\n", "Quick")
-	commitFile(test, src, ".forgejo/workflows/steady.yml", "on: workflow_dispatch\njobs:\n  steady:\n    runs-on: test\n    steps:\n      - run: sleep 7 && echo done\n", "Steady")
+	commitFile(test, src, ".forgejo/workflows/steady.yml", "on: workflow_dispatch\njobs:\n  steady:\n    runs-on: test\n    steps:\n      - run: sleep 5 && echo done\n", "Steady")
 	commitFile(test, src, ".forgejo/workflows/slow.yml", "on: workflow_dispatch\njobs:\n  slow:\n    runs-on: test\n    steps:\n      - run: echo started && sleep 60\n", "Slow")
 	mustGit(test, src, "-c", "http.extraHeader=Authorization: Bearer "+token, "push", "-q", srv.url+"/acme/demo.git", "main")
 	runner := hostRunner(test, srv, token)

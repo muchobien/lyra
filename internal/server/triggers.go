@@ -188,11 +188,12 @@ func (s *Server) queueRelease(r *http.Request, release store.Release) []string {
 
 func (s *Server) schedule(ctx context.Context) {
 	for {
-		next := time.Now().UTC().Truncate(time.Minute).Add(time.Minute)
+		now := time.Now().UTC().Add(s.config.ScheduleOffset)
+		next := now.Truncate(time.Minute).Add(time.Minute)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(time.Until(next)):
+		case <-time.After(next.Sub(now)):
 		}
 		s.queueScheduled(ctx, next)
 	}

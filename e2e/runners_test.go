@@ -54,7 +54,7 @@ func newRunner(test *testing.T, name string) runnerProcess {
 		test.Fatal(err)
 	}
 	config := filepath.Join(dir, "config.yaml")
-	content := "log:\n  level: debug\nrunner:\n  file: " + filepath.Join(dir, "registration.json") + "\n  fetch_interval: 1s\n  fetch_timeout: 5s\n"
+	content := "log:\n  level: debug\nrunner:\n  file: " + filepath.Join(dir, "registration.json") + "\n  fetch_interval: 100ms\n  fetch_timeout: 5s\n"
 	if err := os.WriteFile(config, []byte(content), 0o644); err != nil {
 		test.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestRunners(test *testing.T) {
 	}
 	lyraJSON(test, srv, token, &created, "runner", "create", "--name", "e2e-configured")
 	configured := newRunner(test, "configured")
-	connection := "log:\n  level: debug\nrunner:\n  fetch_interval: 1s\nserver:\n  connections:\n    lyra:\n      url: " + created.URL + "\n      uuid: " + created.UUID + "\n      token: " + created.Token + "\n      labels: ['other:host']\n"
+	connection := "log:\n  level: debug\nrunner:\n  fetch_interval: 100ms\nserver:\n  connections:\n    lyra:\n      url: " + created.URL + "\n      uuid: " + created.UUID + "\n      token: " + created.Token + "\n      labels: ['other:host']\n"
 	if err := os.WriteFile(configured.config, []byte(connection), 0o644); err != nil {
 		test.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestEphemeralRunner(test *testing.T) {
 	lyraJSON(test, srv, token, &registration, "runner", "token", "create", "--name", "e2e")
 	runner := newRunner(test, "ephemeral")
 	dir := filepath.Dir(runner.config)
-	config := "log:\n  level: debug\nrunner:\n  file: " + filepath.Join(dir, "registration.json") + "\n  fetch_interval: 1s\n  capacity: 1\nhost:\n  workdir_parent: " + filepath.Join(dir, "work") + "\n"
+	config := "log:\n  level: debug\nrunner:\n  file: " + filepath.Join(dir, "registration.json") + "\n  fetch_interval: 100ms\n  report_interval: 100ms\n  capacity: 1\nhost:\n  workdir_parent: " + filepath.Join(dir, "work") + "\n"
 	if err := os.WriteFile(runner.config, []byte(config), 0o644); err != nil {
 		test.Fatal(err)
 	}

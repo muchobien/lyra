@@ -260,6 +260,8 @@ func addActionsFlags(command *cobra.Command, config *server.Config) {
 		envDuration("LYRA_ACTIONS_RETENTION", 90*24*time.Hour),
 		"delete finished runs and their logs after this long; 0 keeps them (LYRA_ACTIONS_RETENTION)",
 	)
+	flags.DurationVar(&config.ScheduleOffset, "schedule-offset", 0, "run schedules this far ahead of the clock")
+	flags.Lookup("schedule-offset").Hidden = true
 }
 
 func hookCommand() *cobra.Command {

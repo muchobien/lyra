@@ -38,12 +38,7 @@ type artifactJSON struct {
 
 func freeAddress(test *testing.T) string {
 	test.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		test.Fatal(err)
-	}
-	defer listener.Close()
-	return listener.Addr().String()
+	return "127.0.0.1:" + freePort(test)
 }
 
 func startArtifactsServer(test *testing.T) (server, func(method, target string, headers map[string]string) (*http.Response, string)) {

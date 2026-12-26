@@ -40,7 +40,7 @@ run = "go build ./..."
 [tasks.test]
 depends = ["ui:build"]
 description = "Run the test suite, including the end-to-end tests"
-run = "go test ./..."
+run = "go test -count=1 ./..."
 
 [tasks."sqlc:check"]
 description = "Fail if the generated queries are out of date"
