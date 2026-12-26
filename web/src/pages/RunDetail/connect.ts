@@ -17,9 +17,9 @@ import {
   useGetRun,
   useCancelRun,
   useRerunRun,
-  useListArtifacts,
+  useListRunArtifacts,
   getGetJobLogsUrl,
-  getDownloadArtifactUrl,
+  getDownloadRunArtifactUrl,
 } from "@/api/generated/lyra";
 import { repositoryQueries } from "@/api/repositoryQueries";
 import { classify } from "@/components/code/LogText/logic";
@@ -68,7 +68,7 @@ export function useConnect({ number }: Pick<RunDetailProps, "number">) {
     )[0];
   const active = !!run.data && ["waiting", "blocked", "running"].includes(run.data.status);
   const logsURL = selected ? getGetJobLogsUrl(owner, repo, number, selected.id) : "";
-  const artifactList = useListArtifacts(owner, repo, number, {
+  const artifactList = useListRunArtifacts(owner, repo, number, {
     query: { refetchInterval: active ? 2000 : false },
   });
   const sizeFormat = new Intl.NumberFormat(undefined, {
@@ -79,7 +79,7 @@ export function useConnect({ number }: Pick<RunDetailProps, "number">) {
   });
   const artifacts = (artifactList.data || []).map((artifact) => ({
     ...artifact,
-    url: getDownloadArtifactUrl(owner, repo, number, artifact.name),
+    url: getDownloadRunArtifactUrl(owner, repo, number, artifact.name),
     sizeLabel: sizeFormat.format(artifact.size),
     jobName: jobs.find((job) => job.id === artifact.job_id)?.name || "",
   }));

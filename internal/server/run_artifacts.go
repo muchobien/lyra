@@ -60,12 +60,12 @@ type monolithArtifact struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-func artifactsPath(repo string) string {
+func runArtifactsPath(repo string) string {
 	return "/lyra/artifacts/" + repo
 }
 
-func artifactPath(repo string, artifact store.Artifact) string {
-	return artifactsPath(repo) + "/" + artifact.Object
+func runArtifactPath(repo string, artifact store.RunArtifact) string {
+	return runArtifactsPath(repo) + "/" + artifact.Object
 }
 
 func (s *Server) artifactMAC(message string) string {
@@ -122,7 +122,7 @@ func (s *Server) artifactURL(r *http.Request, method string, artifactID, taskID 
 	return baseURL(r) + artifactService + method + "?" + query.Encode()
 }
 
-func (s *Server) signedArtifact(r *http.Request, method string) (store.Artifact, store.Run, error) {
+func (s *Server) signedArtifact(r *http.Request, method string) (store.RunArtifact, store.Run, error) {
 	query := r.URL.Query()
 	signed := url.Values{
 		"artifact": {query.Get("artifact")},
@@ -130,27 +130,27 @@ func (s *Server) signedArtifact(r *http.Request, method string) (store.Artifact,
 		"expires":  {query.Get("expires")},
 	}
 	if !hmac.Equal([]byte(query.Get("sig")), []byte(s.artifactMAC(method+"\n"+signed.Encode()))) {
-		return store.Artifact{}, store.Run{}, forbidden("invalid signature")
+		return store.RunArtifact{}, store.Run{}, forbidden("invalid signature")
 	}
 	expires, _ := strconv.ParseInt(query.Get("expires"), 10, 64)
 	if time.Now().Unix() > expires {
-		return store.Artifact{}, store.Run{}, forbidden("the URL expired")
+		return store.RunArtifact{}, store.Run{}, forbidden("the URL expired")
 	}
 	taskID, _ := strconv.ParseInt(query.Get("task"), 10, 64)
 	_, run, err := s.runningTask(r.Context(), taskID)
 	if err != nil {
-		return store.Artifact{}, run, err
+		return store.RunArtifact{}, run, err
 	}
 	artifactID, _ := strconv.ParseInt(query.Get("artifact"), 10, 64)
-	artifact, err := s.store.ArtifactByID(r.Context(), artifactID)
+	artifact, err := s.store.RunArtifactByID(r.Context(), artifactID)
 	if err != nil || artifact.RunID != run.ID {
 		return artifact, run, notFound("artifact not found")
 	}
 	return artifact, run, nil
 }
 
-func (s *Server) deleteArtifactObjects(ctx context.Context, repo string, artifact store.Artifact) {
-	path := artifactPath(repo, artifact)
+func (s *Server) deleteArtifactObjects(ctx context.Context, repo string, artifact store.RunArtifact) {
+	path := runArtifactPath(repo, artifact)
 	for _, object := range []string{path, path + ".blocks"} {
 		err := s.storage.Delete(ctx, object)
 		if _, absent := errors.AsType[driver.PathNotFoundError](err); err != nil && !absent {
@@ -207,17 +207,17 @@ func (s *Server) artifactCall(r *http.Request) (any, error) {
 	case "ListArtifacts":
 		return s.listRuntimeArtifacts(r.Context(), run, request)
 	case "GetSignedArtifactURL":
-		artifact, err := s.store.Artifact(r.Context(), run.ID, request.Name)
+		artifact, err := s.store.RunArtifact(r.Context(), run.ID, request.Name)
 		if err != nil || artifact.Status != artifactReady {
 			return nil, notFound("artifact " + request.Name + " not found")
 		}
 		return map[string]string{"signed_url": s.artifactURL(r, "DownloadArtifact", artifact.ID, task.ID)}, nil
 	case "DeleteArtifact":
-		artifact, err := s.store.Artifact(r.Context(), run.ID, request.Name)
+		artifact, err := s.store.RunArtifact(r.Context(), run.ID, request.Name)
 		if err != nil {
 			return nil, missing(err, "artifact "+request.Name+" not found")
 		}
-		if err := s.store.DeleteArtifact(r.Context(), artifact.ID); err != nil {
+		if err := s.store.DeleteRunArtifact(r.Context(), artifact.ID); err != nil {
 			return nil, err
 		}
 		s.deleteArtifactObjects(r.Context(), run.Repo, artifact)
@@ -231,7 +231,7 @@ func (s *Server) createArtifact(r *http.Request, task store.Task, run store.Run,
 		return nil, badRequest("artifact name must be 1 to 255 characters, " +
 			"with no slashes, control characters or surrounding spaces")
 	}
-	created, replaced, err := s.store.CreateArtifact(r.Context(), store.Artifact{
+	created, replaced, err := s.store.CreateRunArtifact(r.Context(), store.RunArtifact{
 		RunID:     run.ID,
 		JobID:     task.JobID,
 		Name:      request.Name,
@@ -254,7 +254,7 @@ func (s *Server) createArtifact(r *http.Request, task store.Task, run store.Run,
 }
 
 func (s *Server) finalizeArtifact(ctx context.Context, run store.Run, request artifactRequest) (any, error) {
-	artifact, err := s.store.Artifact(ctx, run.ID, request.Name)
+	artifact, err := s.store.RunArtifact(ctx, run.ID, request.Name)
 	if err != nil {
 		return nil, missing(err, "artifact "+request.Name+" not found")
 	}
@@ -268,14 +268,14 @@ func (s *Server) finalizeArtifact(ctx context.Context, run store.Run, request ar
 		return nil, badRequest("the uploaded content's sha256 is " + artifact.SHA256 + ", not " + request.Hash)
 	}
 	artifact.Status = artifactReady
-	if err := s.store.UpdateArtifact(ctx, artifact); err != nil {
+	if err := s.store.UpdateRunArtifact(ctx, artifact); err != nil {
 		return nil, err
 	}
 	return artifactWritten{OK: true, ArtifactID: artifact.ID}, nil
 }
 
 func (s *Server) listRuntimeArtifacts(ctx context.Context, run store.Run, request artifactRequest) (any, error) {
-	artifacts, err := s.store.Artifacts(ctx, run.ID)
+	artifacts, err := s.store.RunArtifacts(ctx, run.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +313,7 @@ func (s *Server) uploadArtifact(r *http.Request) error {
 	if artifact.Status != artifactPending {
 		return conflict("artifact " + artifact.Name + " is already finalized")
 	}
-	path := artifactPath(run.Repo, artifact)
+	path := runArtifactPath(run.Repo, artifact)
 	switch r.URL.Query().Get("comp") {
 	case "block":
 		block := r.URL.Query().Get("blockid")
@@ -334,7 +334,7 @@ func (s *Server) uploadArtifact(r *http.Request) error {
 	return badRequest("comp must be block or blocklist")
 }
 
-func (s *Server) assembleArtifact(ctx context.Context, path string, artifact store.Artifact, blocks []string) error {
+func (s *Server) assembleArtifact(ctx context.Context, path string, artifact store.RunArtifact, blocks []string) error {
 	writer, err := s.storage.Writer(ctx, path, false)
 	if err != nil {
 		return err
@@ -369,7 +369,7 @@ func (s *Server) assembleArtifact(ctx context.Context, path string, artifact sto
 		slog.Error("delete artifact blocks", "object", path, "error", err)
 	}
 	artifact.SHA256 = hex.EncodeToString(hash.Sum(nil))
-	return s.store.UpdateArtifact(ctx, artifact)
+	return s.store.UpdateRunArtifact(ctx, artifact)
 }
 
 func (s *Server) handleArtifactDownload(w http.ResponseWriter, r *http.Request) {
@@ -384,7 +384,7 @@ func (s *Server) handleArtifactDownload(w http.ResponseWriter, r *http.Request) 
 	s.serveArtifact(w, r, run.Repo, artifact)
 }
 
-func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, repo string, artifact store.Artifact) {
+func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, repo string, artifact store.RunArtifact) {
 	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": artifact.Name + ".zip"})
 	w.Header().Set("ETag", `"`+artifact.SHA256+`"`)
 	w.Header().Set("Content-Type", "application/zip")
@@ -393,36 +393,36 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, repo stri
 	file := &storageFile{
 		ctx:     r.Context(),
 		storage: s.storage,
-		path:    artifactPath(repo, artifact),
+		path:    runArtifactPath(repo, artifact),
 		size:    artifact.Size,
 	}
 	defer file.Close()
 	http.ServeContent(w, r, "", artifact.CreatedAt, file)
 }
 
-type artifactInput struct {
+type runArtifactInput struct {
 	RunPath
 	Name string `path:"name"`
 }
 
-func (s *Server) handleListArtifacts(r *http.Request, input *RunPath) (*body[[]store.Artifact], error) {
+func (s *Server) handleListRunArtifacts(r *http.Request, input *RunPath) (*body[[]store.RunArtifact], error) {
 	run, err := s.lookupRun(r, scopeRead, *input)
 	if err != nil {
 		return nil, err
 	}
-	artifacts, err := s.store.Artifacts(r.Context(), run.ID)
+	artifacts, err := s.store.RunArtifacts(r.Context(), run.ID)
 	if err != nil {
 		return nil, err
 	}
 	return reply(artifacts)
 }
 
-func (s *Server) handleDownloadArtifact(w http.ResponseWriter, r *http.Request, input *artifactInput) error {
+func (s *Server) handleDownloadRunArtifact(w http.ResponseWriter, r *http.Request, input *runArtifactInput) error {
 	run, err := s.lookupRun(r, scopeRead, input.RunPath)
 	if err != nil {
 		return err
 	}
-	artifact, err := s.store.Artifact(r.Context(), run.ID, input.Name)
+	artifact, err := s.store.RunArtifact(r.Context(), run.ID, input.Name)
 	if err != nil || artifact.Status != artifactReady {
 		return notFound(fmt.Sprintf("artifact %s not found in run #%d", input.Name, run.Number))
 	}
@@ -430,16 +430,16 @@ func (s *Server) handleDownloadArtifact(w http.ResponseWriter, r *http.Request, 
 	return nil
 }
 
-func (s *Server) pruneArtifacts(ctx context.Context) {
+func (s *Server) pruneRunArtifacts(ctx context.Context) {
 	now := time.Now().UTC()
-	expired, err := s.store.ExpiredArtifacts(ctx, now, now.Add(-24*time.Hour))
+	expired, err := s.store.ExpiredRunArtifacts(ctx, now, now.Add(-24*time.Hour))
 	if err != nil {
 		slog.Error("expired artifacts", "error", err)
 		return
 	}
 	for _, artifact := range expired {
 		s.deleteArtifactObjects(ctx, artifact.Repo, artifact)
-		if err := s.store.DeleteArtifact(ctx, artifact.ID); err != nil {
+		if err := s.store.DeleteRunArtifact(ctx, artifact.ID); err != nil {
 			slog.Error("delete artifact", "artifact", artifact.ID, "error", err)
 		}
 	}

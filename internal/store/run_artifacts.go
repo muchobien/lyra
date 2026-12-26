@@ -9,7 +9,7 @@ import (
 	"github.com/muchobien/lyra/internal/store/queries"
 )
 
-type Artifact struct {
+type RunArtifact struct {
 	ID        int64      `json:"id"`
 	JobID     int64      `json:"job_id"`
 	Name      string     `json:"name"`
@@ -23,8 +23,8 @@ type Artifact struct {
 	Status    string     `json:"-"`
 }
 
-func artifactFromRow(row queries.Artifact) Artifact {
-	return Artifact{
+func runArtifactFromRow(row queries.RunArtifact) RunArtifact {
+	return RunArtifact{
 		ID:        row.ID,
 		JobID:     row.JobID,
 		Name:      row.Name,
@@ -38,11 +38,11 @@ func artifactFromRow(row queries.Artifact) Artifact {
 	}
 }
 
-func (s *Store) CreateArtifact(ctx context.Context, artifact Artifact) (Artifact, *Artifact, error) {
-	var created Artifact
-	var replaced *Artifact
+func (s *Store) CreateRunArtifact(ctx context.Context, artifact RunArtifact) (RunArtifact, *RunArtifact, error) {
+	var created RunArtifact
+	var replaced *RunArtifact
 	err := s.inTx(ctx, func(q *queries.Queries) error {
-		existing, err := q.GetArtifactByName(ctx, queries.GetArtifactByNameParams{
+		existing, err := q.GetRunArtifactByName(ctx, queries.GetRunArtifactByNameParams{
 			RunID: artifact.RunID,
 			Name:  artifact.Name,
 		})
@@ -50,9 +50,9 @@ func (s *Store) CreateArtifact(ctx context.Context, artifact Artifact) (Artifact
 		case err == nil && existing.Status == "ready" && existing.JobID != artifact.JobID:
 			return ErrExists
 		case err == nil:
-			old := artifactFromRow(existing)
+			old := runArtifactFromRow(existing)
 			replaced = &old
-			if err := deleted(q.DeleteArtifact(ctx, existing.ID)); err != nil {
+			if err := deleted(q.DeleteRunArtifact(ctx, existing.ID)); err != nil {
 				return err
 			}
 		case !errors.Is(err, sql.ErrNoRows):
@@ -62,7 +62,7 @@ func (s *Store) CreateArtifact(ctx context.Context, artifact Artifact) (Artifact
 		if artifact.ExpiresAt != nil {
 			expires = sql.NullTime{Time: artifact.ExpiresAt.UTC(), Valid: true}
 		}
-		row, err := q.CreateArtifact(ctx, queries.CreateArtifactParams{
+		row, err := q.CreateRunArtifact(ctx, queries.CreateRunArtifactParams{
 			RunID:     artifact.RunID,
 			JobID:     artifact.JobID,
 			Name:      artifact.Name,
@@ -70,42 +70,42 @@ func (s *Store) CreateArtifact(ctx context.Context, artifact Artifact) (Artifact
 			CreatedAt: now(),
 			ExpiresAt: expires,
 		})
-		created = artifactFromRow(row)
+		created = runArtifactFromRow(row)
 		return err
 	})
 	return created, replaced, err
 }
 
-func (s *Store) Artifact(ctx context.Context, runID int64, name string) (Artifact, error) {
-	row, err := s.queries.GetArtifactByName(ctx, queries.GetArtifactByNameParams{RunID: runID, Name: name})
+func (s *Store) RunArtifact(ctx context.Context, runID int64, name string) (RunArtifact, error) {
+	row, err := s.queries.GetRunArtifactByName(ctx, queries.GetRunArtifactByNameParams{RunID: runID, Name: name})
 	if err != nil {
-		return Artifact{}, notFound(err)
+		return RunArtifact{}, notFound(err)
 	}
-	return artifactFromRow(row), nil
+	return runArtifactFromRow(row), nil
 }
 
-func (s *Store) ArtifactByID(ctx context.Context, id int64) (Artifact, error) {
-	row, err := s.queries.GetArtifact(ctx, id)
+func (s *Store) RunArtifactByID(ctx context.Context, id int64) (RunArtifact, error) {
+	row, err := s.queries.GetRunArtifact(ctx, id)
 	if err != nil {
-		return Artifact{}, notFound(err)
+		return RunArtifact{}, notFound(err)
 	}
-	return artifactFromRow(row), nil
+	return runArtifactFromRow(row), nil
 }
 
-func (s *Store) Artifacts(ctx context.Context, runID int64) ([]Artifact, error) {
+func (s *Store) RunArtifacts(ctx context.Context, runID int64) ([]RunArtifact, error) {
 	rows, err := s.queries.ListRunArtifacts(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	artifacts := []Artifact{}
+	artifacts := []RunArtifact{}
 	for _, row := range rows {
-		artifacts = append(artifacts, artifactFromRow(row))
+		artifacts = append(artifacts, runArtifactFromRow(row))
 	}
 	return artifacts, nil
 }
 
-func (s *Store) UpdateArtifact(ctx context.Context, artifact Artifact) error {
-	return s.queries.UpdateArtifact(ctx, queries.UpdateArtifactParams{
+func (s *Store) UpdateRunArtifact(ctx context.Context, artifact RunArtifact) error {
+	return s.queries.UpdateRunArtifact(ctx, queries.UpdateRunArtifactParams{
 		Size:   artifact.Size,
 		Sha256: artifact.SHA256,
 		Status: artifact.Status,
@@ -113,21 +113,21 @@ func (s *Store) UpdateArtifact(ctx context.Context, artifact Artifact) error {
 	})
 }
 
-func (s *Store) DeleteArtifact(ctx context.Context, id int64) error {
-	return deleted(s.queries.DeleteArtifact(ctx, id))
+func (s *Store) DeleteRunArtifact(ctx context.Context, id int64) error {
+	return deleted(s.queries.DeleteRunArtifact(ctx, id))
 }
 
-func (s *Store) ExpiredArtifacts(ctx context.Context, before, pendingBefore time.Time) ([]Artifact, error) {
-	rows, err := s.queries.ListExpiredArtifacts(ctx, queries.ListExpiredArtifactsParams{
+func (s *Store) ExpiredRunArtifacts(ctx context.Context, before, pendingBefore time.Time) ([]RunArtifact, error) {
+	rows, err := s.queries.ListExpiredRunArtifacts(ctx, queries.ListExpiredRunArtifactsParams{
 		ExpiresAt: sql.NullTime{Time: before, Valid: true},
 		CreatedAt: pendingBefore,
 	})
 	if err != nil {
 		return nil, err
 	}
-	artifacts := []Artifact{}
+	artifacts := []RunArtifact{}
 	for _, row := range rows {
-		artifact := artifactFromRow(queries.Artifact{
+		artifact := runArtifactFromRow(queries.RunArtifact{
 			ID:        row.ID,
 			RunID:     row.RunID,
 			JobID:     row.JobID,
