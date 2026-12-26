@@ -25,6 +25,7 @@ const (
 	pushAssigned = "assigned"
 	pushStale    = "stale"
 	pushFinished = "finished"
+	pushPasskey  = "passkey"
 
 	pushSettle   = 3 * time.Second
 	pushMaxAge   = time.Hour
@@ -215,10 +216,20 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 		"issue.opened":        pushAssigned,
 		"issue.assigned":      pushAssigned,
 		"issue.claim_expired": pushStale,
+		"issue.start_failed":  pushStale,
 		"issue.closed":        pushFinished,
+		passkeyAdded:          pushPasskey,
 	}[event.Action]
 	if kind == "" || time.Since(event.At) > pushMaxAge {
 		return "", notification{}, nil
+	}
+	if kind == pushPasskey {
+		return kind, notification{
+			Title: "Passkey added",
+			Body:  "If it wasn't you, remove it in Settings",
+			URL:   "/settings?section=passkeys",
+			Tag:   pushPasskey,
+		}, nil
 	}
 	if kind == pushAssigned {
 		select {
@@ -242,6 +253,9 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 		if item.Claim != nil && item.Claim.State == claimStale {
 			title = onMachine("Task stopped", item.Claim.Holder.Machine)
 		}
+		if item.Start != nil && item.Start.Reason != "" {
+			title = onMachine("Couldn't start", item.Start.Machine)
+		}
 	case pushFinished:
 		if event.Actor.Agent != "" && item.State == "closed" {
 			title = onMachine("Task finished", event.Actor.Machine)
@@ -260,10 +274,13 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 
 func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []store.PushDevice) error {
 	wanted := slices.DeleteFunc(slices.Clone(devices), func(device store.PushDevice) bool {
+		if event.Action == passkeyAdded {
+			return device.User != event.Actor.User
+		}
 		owner, _, _ := strings.Cut(event.Repo, "/")
 		return !slices.Contains(device.Repos, event.Repo) && !slices.Contains(device.Repos, owner+"/*")
 	})
-	if event.Repo == "" || len(wanted) == 0 {
+	if len(wanted) == 0 {
 		return nil
 	}
 	kind, message, err := s.notificationFor(ctx, event)
@@ -276,7 +293,7 @@ func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []s
 	}
 	var sending sync.WaitGroup
 	for _, device := range wanted {
-		if slices.Contains(device.Events, kind) {
+		if kind == pushPasskey || slices.Contains(device.Events, kind) {
 			sending.Go(func() { s.pushWithRetries(ctx, key, device, message) })
 		}
 	}

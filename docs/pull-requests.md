@@ -21,10 +21,33 @@ holder, also for the machine that holds it.
   `stale`. Lyra records that once, as `issue.claim_expired`, and never restarts anything. Anyone
   can claim a stale issue; until then its holder can bring the claim back with `--renew`.
 - **Release:** closing the issue releases it, and so does `lyra issue release <n>`. Releasing
-  another machine's claim needs `--force`.
+  another machine's claim needs `--force`. With `--reason`, the issue shows that the work
+  couldn't start and why, and `issue.start_failed` is recorded instead of `issue.released`.
 
 An issue's `claim` field holds all of it, and `lyra issue list --claim none|running|waiting|stale`
 filters by it. Pull requests have no claims.
+
+## Starting an issue on a machine
+
+An open issue assigned to exactly one machine has a **Start on …** button in the web UI. It
+asks that machine to start the work, and every press needs a
+[passkey](authentication.md#passkeys). A machine is an assignee that has already written to Lyra
+under that [machine name](authentication.md#agents-sessions-and-machines); other assignees don't
+count.
+
+- **What is signed:** one request, for that issue, machine, title and text. If any of them
+  changed after the page was read, the request is refused (HTTP 409). The page can show the
+  exact text, which includes HTML and comments that rendered Markdown leaves out; it's open when
+  the text may contain some.
+- **Answering it:** the request is recorded as `issue.start_requested`, with its id in `start`
+  and in the issue's `start` field. A program on that machine answers with
+  `lyra issue claim <n> --start <id>`, and starts the work with the title and text that command
+  returns. Only one claim can use a request, and only from the machine it's for. Lyra itself
+  doesn't start anything.
+- **Expiry:** a request that nobody claims within 10 minutes expires. Closing the issue, or
+  changing its title, text or assignees, cancels it, and a new request replaces it.
+- **Failing:** `lyra issue release <n> --reason "…"` shows the reason on the issue and
+  [notifies](notifications.md).
 
 ## Pull requests
 

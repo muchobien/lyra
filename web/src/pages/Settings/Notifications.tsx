@@ -20,7 +20,7 @@ const supported = "serviceWorker" in navigator && "PushManager" in window;
 
 const eventNames = {
   assigned: "New tasks",
-  stale: "Tasks that stop before they're closed",
+  stale: "Tasks that can't start, or stop before they're closed",
   finished: "Tasks an agent closes",
 };
 

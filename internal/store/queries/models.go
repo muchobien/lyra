@@ -163,6 +163,15 @@ type ItemLabel struct {
 	LabelID int64 `json:"label_id"`
 }
 
+type ItemStart struct {
+	ID        int64     `json:"id"`
+	ItemID    int64     `json:"item_id"`
+	Machine   string    `json:"machine"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 type Job struct {
 	ID          int64        `json:"id"`
 	RunID       int64        `json:"run_id"`
@@ -210,6 +219,15 @@ type Owner struct {
 	Description string    `json:"description"`
 	User        string    `json:"user"`
 	CreatedAt   time.Time `json:"created_at"`
+}
+
+type Passkey struct {
+	ID         int64        `json:"id"`
+	User       string       `json:"user"`
+	Name       string       `json:"name"`
+	Credential string       `json:"credential"`
+	CreatedAt  time.Time    `json:"created_at"`
+	UsedAt     sql.NullTime `json:"used_at"`
 }
 
 type Pull struct {

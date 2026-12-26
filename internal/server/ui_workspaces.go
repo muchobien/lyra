@@ -41,6 +41,8 @@ type itemWorkspace struct {
 	Files      int               `json:"files" doc:"Files the pull request changes."`
 	CanWrite   bool              `json:"can_write"`
 	IsAuthor   bool              `json:"is_author"`
+	StartOn    string            `json:"start_on" doc:"The one machine an issue is assigned to."`
+	HasPasskey bool              `json:"has_passkey" doc:"Whether the caller can sign a start request."`
 }
 
 type pullPatch struct {
@@ -118,6 +120,16 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 			Item: item, HTML: string(renderMarkdown(item.Body)),
 			Comments: []renderedComment{}, Reviews: []renderedReview{}, Stack: []stackPull{},
 			CanWrite: identityFrom(r).can(scopeWrite, repo.Name),
+		}
+		if kind == kindIssue {
+			if workspace.StartOn, err = s.store.StartMachine(r.Context(), item); err != nil {
+				return nil, err
+			}
+			passkeys, err := s.store.Passkeys(r.Context(), identityFrom(r).actor.User)
+			if err != nil {
+				return nil, err
+			}
+			workspace.HasPasskey = len(passkeys) > 0
 		}
 		if kind == kindPull {
 			pull, err := s.store.Pull(r.Context(), repo.Name, item.Number)

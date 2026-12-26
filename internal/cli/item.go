@@ -66,12 +66,14 @@ func (app *app) itemNumber(cmd *cobra.Command, kind itemKind, args []string) (in
 
 func (app *app) issueCommand() *cobra.Command {
 	parent := app.itemCommand(itemKind{
-		use:            "issue",
-		noun:           "issue",
-		target:         "<number>",
-		states:         "open, closed or all",
-		prefix:         "issue.",
-		actions:        slices.Concat(itemActions, []string{"claimed", "claim_changed", "released", "claim_expired"}),
+		use:    "issue",
+		noun:   "issue",
+		target: "<number>",
+		states: "open, closed or all",
+		prefix: "issue.",
+		actions: slices.Concat(itemActions, []string{
+			"claimed", "claim_changed", "released", "claim_expired", "start_requested", "start_failed",
+		}),
 		defaultActions: itemActions,
 	})
 	parent.AddCommand(app.repoScoped(app.issueClaimCommand(), app.issueReleaseCommand())...)

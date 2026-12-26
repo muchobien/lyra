@@ -38,7 +38,10 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
 
   const name = `${owner}/${repo}`;
   const issueWorkspace = useGetIssueWorkspace(owner, repo, number, {
-    query: { enabled: kind === "issues" },
+    query: {
+      enabled: kind === "issues",
+      refetchInterval: ({ state }) => (state.data?.item.start?.state === "waiting" ? 15000 : false),
+    },
   });
   const pullWorkspace = useGetPullWorkspace(owner, repo, number, {
     query: { enabled: kind === "pulls" },

@@ -64,6 +64,7 @@ func OpenAPI() *huma.OpenAPI {
 func (s *Server) registerAPI(api huma.API) {
 	s.registerAccount(api)
 	s.registerPushDevices(api)
+	s.registerPasskeys(api)
 	s.registerOwners(api)
 	s.registerRepos(api)
 	s.registerEvents(api)
@@ -156,6 +157,36 @@ func (s *Server) registerPushDevices(api huma.API) {
 		OperationID: "deletePushDevice", Method: http.MethodDelete, Path: devices + "/{id}", Tags: tags,
 		Summary: "Stop notifications on a device", Description: "Scope: admin, unrestricted.",
 	}, s.handleDeletePushDevice)
+}
+
+func (s *Server) registerPasskeys(api huma.API) {
+	tags := []string{"Passkeys"}
+	passkeys := "/api/passkeys"
+	register(api, huma.Operation{
+		OperationID: "listPasskeys", Method: http.MethodGet, Path: passkeys, Tags: tags,
+		Summary: "List the caller's passkeys", Description: "Scope: admin, unrestricted.",
+	}, s.handleListPasskeys)
+	register(api, huma.Operation{
+		OperationID: "challengePasskey", Method: http.MethodPost, Path: passkeys + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that adding or removing a passkey needs",
+		Description: "Scope: admin, unrestricted. Returns the options for navigator.credentials.get. The signature " +
+			"is good once, within 5 minutes, for adding a passkey, or for removing the one in remove.",
+	}, s.handleChallengePasskey)
+	register(api, huma.Operation{
+		OperationID: "beginPasskey", Method: http.MethodPost, Path: passkeys + "/options", Tags: tags,
+		Summary: "Begin adding a passkey",
+		Description: "Scope: admin, unrestricted. Returns the options for navigator.credentials.create. Needs the " +
+			"signature of an existing passkey, except for the first one.",
+	}, s.handleBeginPasskey)
+	register(api, huma.Operation{
+		OperationID: "addPasskey", Method: http.MethodPost, Path: passkeys, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Add the passkey the browser created",
+		Description: "Scope: admin, unrestricted. Every device of the caller is notified.",
+	}, s.handleAddPasskey)
+	register(api, huma.Operation{
+		OperationID: "removePasskey", Method: http.MethodPost, Path: passkeys + "/{id}/remove", Tags: tags,
+		Summary: "Remove a passkey", Description: "Scope: admin, unrestricted. Needs a passkey's signature.",
+	}, s.handleRemovePasskey)
 }
 
 func (s *Server) registerOwners(api huma.API) {
@@ -301,7 +332,8 @@ func (s *Server) registerClaims(api huma.API) {
 		OperationID: "claimIssue", Method: http.MethodPost, Path: claim, Tags: tags,
 		DefaultStatus: http.StatusCreated, Summary: "Claim an open issue to work on it",
 		Description: "Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. " +
-			"A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.",
+			"A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it. With start, " +
+			"also returns 409 unless that start request is waiting and is for the caller's machine.",
 	}, s.handleClaimIssue)
 	register(api, huma.Operation{
 		OperationID: "renewClaim", Method: http.MethodPatch, Path: claim, Tags: tags,
@@ -311,8 +343,24 @@ func (s *Server) registerClaims(api huma.API) {
 	}, s.handleRenewClaim)
 	register(api, huma.Operation{
 		OperationID: "releaseClaim", Method: http.MethodDelete, Path: claim, Tags: tags,
-		Summary: "Release a claim", Description: "Scope: write. Another machine's claim needs force.",
+		Summary: "Release a claim",
+		Description: "Scope: write. Another machine's claim needs force. With a reason, the issue shows that the " +
+			"work couldn't start, and issue.start_failed is recorded instead of issue.released.",
 	}, s.handleReleaseClaim)
+	start := "/api/repos/{owner}/{repo}/issues/{number}/start"
+	register(api, huma.Operation{
+		OperationID: "challengeStart", Method: http.MethodPost, Path: start + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that starting an issue needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this issue, machine, title and text. Returns 409 when the issue is closed, " +
+			"has a claim that isn't stale, isn't assigned to exactly one machine or changed after it was read.",
+	}, s.handleChallengeStart)
+	register(api, huma.Operation{
+		OperationID: "startIssue", Method: http.MethodPost, Path: start, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Ask the assigned machine to start an issue",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 " +
+			"minutes, and is cancelled when the issue is closed or its title, text or assignees change.",
+	}, s.handleStartIssue)
 }
 
 func (s *Server) registerPulls(api huma.API) {

@@ -31,6 +31,8 @@ type claimEvent struct {
 	Machine string `json:"machine"`
 	Note    string `json:"note"`
 	Number  int64  `json:"number"`
+	Reason  string `json:"reason,omitzero"`
+	Start   int64  `json:"start,omitzero"`
 	State   string `json:"state"`
 }
 
@@ -116,6 +118,7 @@ func (s *Store) ClaimIssue(
 	actor Actor,
 	state, note string,
 	ttl time.Duration,
+	start int64,
 ) (Item, int64, error) {
 	return s.changeClaim(ctx, repo, number, actor, func(
 		q *queries.Queries,
@@ -127,6 +130,14 @@ func (s *Store) ClaimIssue(
 		}
 		if claim != nil && claim.State != claimStale {
 			return "", claimEvent{}, heldBy(number, claim)
+		}
+		if start != 0 {
+			if err := useStart(ctx, q, row, start, actor.Machine); err != nil {
+				return "", claimEvent{}, err
+			}
+		}
+		if err := q.DeleteStart(ctx, row.ID); err != nil {
+			return "", claimEvent{}, err
 		}
 		at := now()
 		err := q.SetClaim(ctx, queries.SetClaimParams{
@@ -143,7 +154,7 @@ func (s *Store) ClaimIssue(
 			RenewedAt: at,
 			ExpiresAt: at.Add(ttl),
 		})
-		return "issue.claimed", claimEvent{Machine: actor.Machine, Note: note, State: state}, err
+		return "issue.claimed", claimEvent{Machine: actor.Machine, Note: note, Start: start, State: state}, err
 	})
 }
 
@@ -204,6 +215,7 @@ func (s *Store) ReleaseClaim(
 	number int64,
 	actor Actor,
 	force bool,
+	reason string,
 ) (Item, int64, error) {
 	return s.changeClaim(ctx, repo, number, actor, func(
 		q *queries.Queries,
@@ -217,7 +229,19 @@ func (s *Store) ReleaseClaim(
 			return "", claimEvent{}, heldBy(number, claim)
 		}
 		data := claimEvent{Machine: claim.Holder.Machine, Note: claim.Note, State: claim.State}
-		return "issue.released", data, q.DeleteClaim(ctx, row.ID)
+		if err := q.DeleteClaim(ctx, row.ID); err != nil || reason == "" {
+			return "issue.released", data, err
+		}
+		at := now()
+		data.Reason, data.State = reason, startFailed
+		_, err := q.SetStart(ctx, queries.SetStartParams{
+			ItemID:    row.ID,
+			Machine:   data.Machine,
+			Reason:    reason,
+			CreatedAt: at,
+			ExpiresAt: at,
+		})
+		return "issue.start_failed", data, err
 	})
 }
 

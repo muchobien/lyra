@@ -27,6 +27,29 @@ unrestricted admin token.
 lyra token create --name claude --scope write --repo 'krosf/*' --expires 720h
 ```
 
+## Passkeys
+
+A browser and an agent that share a login look the same to Lyra. A passkey tells them apart:
+[starting an issue on a machine](pull-requests.md#starting-an-issue-on-a-machine) needs its
+signature, made with a face, a fingerprint or the device's PIN. Nothing else asks for one.
+
+Add them in **Settings**, then **Passkeys**. They belong to the login.
+
+- The first passkey needs only the login, so add it before agents use the server. Every
+  [device with notifications](notifications.md) is told when one is added.
+- Adding another or removing one needs the signature of a passkey the login already has.
+- Each signature is for one action and works once, within 5 minutes.
+- Passkeys belong to the server's host name, and browsers require HTTPS, except on
+  `localhost`. They stop working if the host name changes.
+
+If every passkey is lost, delete them from the database on the server, then add a new one:
+
+```sh
+sqlite3 lyra.db "DELETE FROM passkeys WHERE user = '<login>'"
+```
+
+Passkeys don't protect against someone who can write to the server's data directory.
+
 ## CLI configuration
 
 The CLI needs the server URL, from `LYRA_URL` or the `url` of

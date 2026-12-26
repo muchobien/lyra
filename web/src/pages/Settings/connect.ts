@@ -8,6 +8,7 @@ import {
   LockIcon,
   MarkGithubIcon,
   PaintbrushIcon,
+  PasskeyFillIcon,
   ServerIcon,
   SlidersIcon,
 } from "@primer/octicons-react";
@@ -384,6 +385,7 @@ export function useConnect({ scope }: Pick<SettingsProps, "scope">) {
       icon: BellIcon,
       visible: instance && instanceAdmin,
     },
+    { id: "passkeys", name: "Passkeys", icon: PasskeyFillIcon, visible: instance && instanceAdmin },
   ];
   const selectedArea = areas.find((entry) => entry.id === area && entry.visible);
   const loadError = {
