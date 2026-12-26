@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/distribution/distribution/v3/registry/storage/driver"
 
@@ -56,6 +57,20 @@ type publishArtifactInput struct {
 	Repo string `query:"repo" doc:"owner/name; empty for an artifact outside any repository."`
 	Pull int64  `query:"pull" minimum:"0" doc:"Pull request number; needs repo and name."`
 	Name string `query:"name" doc:"Publishing a name again on the same pull request adds a version."`
+}
+
+type importArtifactVersionInput struct {
+	ID     string `path:"id" pattern:"^art[0-9a-z]{12}$"`
+	Number int64  `path:"number" minimum:"1"`
+
+	Title          string    `query:"title" required:"true"`
+	Description    string    `query:"description"`
+	Pinned         bool      `query:"pinned"`
+	Created        time.Time `query:"created" required:"true"`
+	Updated        time.Time `query:"updated" required:"true"`
+	VersionID      string    `query:"version_id" required:"true" pattern:"^art[0-9a-z]{12}$"`
+	VersionCreated time.Time `query:"version_created" required:"true"`
+	Note           string    `query:"note"`
 }
 
 type ArtifactPath struct {
@@ -243,22 +258,73 @@ func (s *Server) publishArtifact(
 		}
 		commit = resolved
 	}
-	stage, err := s.stageArtifact(r)
+	version := store.ArtifactVersion{Commit: commit, Note: details.Note}
+	published, eventID, err := s.receiveArtifact(r, artifact, version)
+	if err != nil {
+		return missing(err, "artifact not found")
+	}
+	return writeJSON(w, http.StatusCreated, artifactWrite{Artifact: s.artifactLinks(published), EventID: eventID})
+}
+
+func (s *Server) handleImportArtifactVersion(
+	w http.ResponseWriter,
+	r *http.Request,
+	input *importArtifactVersionInput,
+) error {
+	if !identityFrom(r).can(scopeAdmin, "") {
+		return forbidden("only unrestricted admin tokens can import artifacts")
+	}
+	if s.artifactsURL == nil {
+		return conflict("artifacts are off; start the server with --artifacts-listen and --artifacts-url")
+	}
+	for _, text := range []string{input.Description, input.Note} {
+		if err := checkText(&input.Title, &text); err != nil {
+			return err
+		}
+	}
+	artifact := store.Artifact{
+		ID:          input.ID,
+		Title:       input.Title,
+		Description: input.Description,
+		Pinned:      input.Pinned,
+		CreatedAt:   input.Created.UTC(),
+		UpdatedAt:   input.Updated.UTC(),
+	}
+	version := store.ArtifactVersion{
+		ID:        input.VersionID,
+		Number:    input.Number,
+		Note:      input.Note,
+		CreatedAt: input.VersionCreated.UTC(),
+	}
+	imported, _, err := s.receiveArtifact(r, artifact, version)
+	if errors.Is(err, store.ErrExists) {
+		return conflict(fmt.Sprintf("version %d of artifact %s already exists", input.Number, input.ID))
+	}
 	if err != nil {
 		return err
 	}
+	return writeJSON(w, http.StatusCreated, s.artifactLinks(imported))
+}
+
+func (s *Server) receiveArtifact(
+	r *http.Request,
+	artifact store.Artifact,
+	version store.ArtifactVersion,
+) (store.Artifact, int64, error) {
+	stage, err := s.stageArtifact(r)
+	if err != nil {
+		return artifact, 0, err
+	}
 	defer os.RemoveAll(stage.dir)
-	version := store.ArtifactVersion{Commit: commit, Note: details.Note}
-	published, eventID, err := s.storeArtifact(ctx, identityFrom(r).actor, artifact, version, stage)
+	stored, eventID, err := s.storeArtifact(r.Context(), identityFrom(r).actor, artifact, version, stage)
 	if err != nil {
 		hashes := []string{}
 		for _, file := range stage.files {
 			hashes = append(hashes, file.SHA256)
 		}
-		s.deleteUnusedArtifactFiles(ctx, hashes)
-		return missing(err, "artifact not found")
+		s.deleteUnusedArtifactFiles(r.Context(), hashes)
 	}
-	return writeJSON(w, http.StatusCreated, artifactWrite{Artifact: s.artifactLinks(published), EventID: eventID})
+	return stored, eventID, err
 }
 
 func (s *Server) storeArtifact(
@@ -284,6 +350,10 @@ func (s *Server) storeArtifact(
 		if err != nil {
 			return artifact, 0, err
 		}
+	}
+	if version.ID != "" {
+		imported, err := s.store.ImportArtifactVersion(ctx, actor, artifact, version, stage.files)
+		return imported, 0, err
 	}
 	return s.store.PublishArtifact(ctx, actor, artifact, version, stage.files)
 }

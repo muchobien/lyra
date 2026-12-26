@@ -564,6 +564,18 @@ func (s *Server) registerArtifacts(api huma.API) {
 		RequestBody: content, Responses: published,
 	}, stream[addArtifactVersionInput](s.handleAddArtifactVersion))
 	register(api, huma.Operation{
+		OperationID: "importArtifactVersion", Method: http.MethodPut, Path: artifact + "/versions/{number}", Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Import a version of an artifact with its IDs and dates",
+		Description: "Scope: admin, unrestricted. Creates the artifact, outside any repository, when it doesn't " +
+			"exist. Records no event. Takes the same request body as publishing an artifact.",
+		RequestBody: content, Responses: map[string]*huma.Response{"201": {
+			Description: "Created",
+			Content: map[string]*huma.MediaType{"application/json": {
+				Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[store.Artifact](), true, ""),
+			}},
+		}},
+	}, stream[importArtifactVersionInput](s.handleImportArtifactVersion))
+	register(api, huma.Operation{
 		OperationID: "deleteArtifactVersion", Method: http.MethodDelete, Path: artifact + "/versions/{number}",
 		Tags: tags, Summary: "Delete a version of an artifact",
 		Description: "Scope: write. The only version left can't be deleted.",

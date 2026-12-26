@@ -106,5 +106,14 @@ repository deletes its artifacts.
 An upload holds at most 100 MiB in 20,000 files. Each distinct file is stored once in
 [storage](operations.md#storage), however many versions contain it, and removed when none does.
 
+## Importing
+
+`PUT /api/artifacts/{id}/versions/{number}` stores a version made elsewhere with its own IDs
+and dates, so its addresses keep working. It needs an unrestricted admin token, creates the
+artifact outside any repository, and refuses a version that already exists. The API client is
+`importArtifactVersion` in the [OpenAPI document](../api/openapi.yaml).
+
+## Events
+
 Publishing, editing and deleting record `artifact.published`, `artifact.edited` and
 `artifact.deleted` in the [event log](events.md).
