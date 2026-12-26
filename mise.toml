@@ -5,7 +5,7 @@ node = "26.13.1"
 pnpm = "12.23.0"
 golangci-lint = "2.15.0"
 goreleaser = "2.20.3"
-jactionlint = "2.6.0"
+arbitre = "3.2.0"
 "go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "2.9.0"
 packslip = { version = "1.11.5", identity_prefix = "https://github.com/jdx/packslip/.github/workflows/release.yml@", issuer = "https://token.actions.githubusercontent.com", list_identity_prefix = "https://github.com/jdx/packslip/.github/workflows/packslip-releases.yml@" }
 sqlc = "1.31.1"
@@ -20,7 +20,7 @@ run = "gh-actions-lock --verify"
 
 [tasks."lint:actions"]
 description = "Lint the GitHub Actions workflows"
-run = "jactionlint"
+run = "arbitre"
 
 [tasks.fmt]
 depends = ["ui:fmt"]

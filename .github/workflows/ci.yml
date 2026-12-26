@@ -27,7 +27,7 @@ jobs:
             ~/go/pkg/mod
           key: go-check-${{ hashFiles('go.sum', 'mise.toml') }}
           restore-keys: go-check-
-      - name: jactionlint
+      - name: arbitre
         run: mise run lint:actions
       - name: Actions lockfile
         env:
