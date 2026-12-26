@@ -18,6 +18,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddArtifactVersionParams,
+  Artifact,
+  ArtifactWrite,
   AssetWrite,
   Attachment,
   BlameResponse,
@@ -48,6 +51,7 @@ import type {
   DeletedName,
   DeletedWithEvent,
   DispatchRequest,
+  EditArtifactRequest,
   EditItemRequest,
   EditReleaseRequest,
   EditRepoRequest,
@@ -69,6 +73,7 @@ import type {
   Key,
   Label,
   LabelWrite,
+  ListArtifactsParams,
   ListCommitsParams,
   ListEventsParams,
   ListIssuesParams,
@@ -83,6 +88,7 @@ import type {
   OwnerGroup,
   OwnerWrite,
   PreviewReleaseNotesParams,
+  PublishArtifactParams,
   Pull,
   PullPatch,
   PullView,
@@ -553,6 +559,656 @@ export function useCheckStorage<TData = Awaited<ReturnType<typeof checkStorage>>
 
 
 
+
+export const getListArtifactsUrl = (params?: ListArtifactsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts?${stringifiedParams}` : `/api/artifacts`
+}
+
+/**
+ * Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.
+ * @summary List artifacts, pinned ones first, then the most recently updated
+ */
+export const listArtifacts = async (params?: ListArtifactsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<Artifact[]> => {
+
+  return orvalFetch<Artifact[]>(getListArtifactsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListArtifactsQueryKey = (params?: ListArtifactsParams,) => {
+    return [
+    `/api/artifacts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListArtifactsQueryOptions = <TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(params?: ListArtifactsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListArtifactsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArtifacts>>> = ({ signal }) => listArtifacts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListArtifactsQueryResult = NonNullable<Awaited<ReturnType<typeof listArtifacts>>>
+export type ListArtifactsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.
+ * @summary List artifacts, pinned ones first, then the most recently updated
+ */
+export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+ params: undefined |  ListArtifactsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifacts>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.
+ * @summary List artifacts, pinned ones first, then the most recently updated
+ */
+export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+ params?: ListArtifactsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifacts>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.
+ * @summary List artifacts, pinned ones first, then the most recently updated
+ */
+export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+ params?: ListArtifactsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.
+ * @summary List artifacts, pinned ones first, then the most recently updated
+ */
+export function useListArtifacts<TData = Awaited<ReturnType<typeof listArtifacts>>, TError = ErrorType<ErrorBody>>(
+ params?: ListArtifactsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifacts>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListArtifactsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPublishArtifactUrl = (params?: PublishArtifactParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts?${stringifiedParams}` : `/api/artifacts`
+}
+
+/**
+ * Scope: write; unrestricted without a repository. The request body is an HTML page, or a gzipped tar with index.html at its root, of at most 100 MiB unpacked.
+ * @summary Publish an artifact
+ */
+export const publishArtifact = async (publishArtifactBody: Blob | string,
+    params?: PublishArtifactParams, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactWrite> => {
+
+  return orvalFetch<ArtifactWrite>(getPublishArtifactUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: publishArtifactBody
+  }
+);}
+
+
+
+
+
+export const getPublishArtifactMutationKey = () => ['publishArtifact'] as const;
+
+export const getPublishArtifactMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishArtifact>>, TError,PublishArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishArtifact>>, TError,PublishArtifactMutationVariables, TContext> => {
+
+const mutationKey = getPublishArtifactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishArtifact>>, PublishArtifactMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  publishArtifact(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishArtifactMutationResult = NonNullable<Awaited<ReturnType<typeof publishArtifact>>>
+    export type PublishArtifactMutationBody = Blob | string
+    export type PublishArtifactMutationError = ErrorType<ErrorBody>
+    export type PublishArtifactMutationVariables = {data: Blob | string;params?: PublishArtifactParams}
+
+    /**
+ * Scope: write; unrestricted without a repository. The request body is an HTML page, or a gzipped tar with index.html at its root, of at most 100 MiB unpacked.
+ * @summary Publish an artifact
+ */
+export const usePublishArtifact = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishArtifact>>, TError,PublishArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishArtifact>>,
+        TError,
+        PublishArtifactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishArtifactMutationOptions(options), queryClient);
+    }
+
+export const getDeleteArtifactUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * Scope: write.
+ * @summary Delete an artifact and its versions
+ */
+export const deleteArtifact = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedWithEvent> => {
+
+  return orvalFetch<DeletedWithEvent>(getDeleteArtifactUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteArtifactMutationKey = () => ['deleteArtifact'] as const;
+
+export const getDeleteArtifactMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifact>>, TError,DeleteArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteArtifact>>, TError,DeleteArtifactMutationVariables, TContext> => {
+
+const mutationKey = getDeleteArtifactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteArtifact>>, DeleteArtifactMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteArtifact(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteArtifactMutationResult = NonNullable<Awaited<ReturnType<typeof deleteArtifact>>>
+
+    export type DeleteArtifactMutationError = ErrorType<ErrorBody>
+    export type DeleteArtifactMutationVariables = {id: string}
+
+    /**
+ * Scope: write.
+ * @summary Delete an artifact and its versions
+ */
+export const useDeleteArtifact = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifact>>, TError,DeleteArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteArtifact>>,
+        TError,
+        DeleteArtifactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteArtifactMutationOptions(options), queryClient);
+    }
+
+export const getGetArtifactUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * Scope: read.
+ * @summary Get an artifact with its versions
+ */
+export const getArtifact = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<Artifact> => {
+
+  return orvalFetch<Artifact>(getGetArtifactUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetArtifactQueryKey = (id: string,) => {
+    return [
+    `/api/artifacts/${id}`
+    ] as const;
+    }
+
+
+export const getGetArtifactQueryOptions = <TData = Awaited<ReturnType<typeof getArtifact>>, TError = ErrorType<ErrorBody>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetArtifactQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getArtifact>>> = ({ signal }) => getArtifact(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetArtifactQueryResult = NonNullable<Awaited<ReturnType<typeof getArtifact>>>
+export type GetArtifactQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read.
+ * @summary Get an artifact with its versions
+ */
+export function useGetArtifact<TData = Awaited<ReturnType<typeof getArtifact>>, TError = ErrorType<ErrorBody>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArtifact>>,
+          TError,
+          Awaited<ReturnType<typeof getArtifact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get an artifact with its versions
+ */
+export function useGetArtifact<TData = Awaited<ReturnType<typeof getArtifact>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArtifact>>,
+          TError,
+          Awaited<ReturnType<typeof getArtifact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get an artifact with its versions
+ */
+export function useGetArtifact<TData = Awaited<ReturnType<typeof getArtifact>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get an artifact with its versions
+ */
+export function useGetArtifact<TData = Awaited<ReturnType<typeof getArtifact>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifact>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetArtifactQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEditArtifactUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * Scope: write.
+ * @summary Change an artifact's title or description, or pin it
+ */
+export const editArtifact = async (id: string,
+    editArtifactRequest: EditArtifactRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactWrite>(getEditArtifactUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(editArtifactRequest)
+  }
+);}
+
+
+
+
+
+export const getEditArtifactMutationKey = () => ['editArtifact'] as const;
+
+export const getEditArtifactMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editArtifact>>, TError,EditArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof editArtifact>>, TError,EditArtifactMutationVariables, TContext> => {
+
+const mutationKey = getEditArtifactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editArtifact>>, EditArtifactMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  editArtifact(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EditArtifactMutationResult = NonNullable<Awaited<ReturnType<typeof editArtifact>>>
+    export type EditArtifactMutationBody = EditArtifactRequest
+    export type EditArtifactMutationError = ErrorType<ErrorBody>
+    export type EditArtifactMutationVariables = {id: string;data: EditArtifactRequest}
+
+    /**
+ * Scope: write.
+ * @summary Change an artifact's title or description, or pin it
+ */
+export const useEditArtifact = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editArtifact>>, TError,EditArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof editArtifact>>,
+        TError,
+        EditArtifactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEditArtifactMutationOptions(options), queryClient);
+    }
+
+export const getAddArtifactVersionUrl = (id: string,
+    params?: AddArtifactVersionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts/${encodeURIComponent(String(id))}/versions?${stringifiedParams}` : `/api/artifacts/${encodeURIComponent(String(id))}/versions`
+}
+
+/**
+ * Scope: write. Takes the same request body as publishing an artifact.
+ * @summary Publish a new version of an artifact
+ */
+export const addArtifactVersion = async (id: string,
+    addArtifactVersionBody: Blob | string,
+    params?: AddArtifactVersionParams, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactWrite> => {
+
+  return orvalFetch<ArtifactWrite>(getAddArtifactVersionUrl(id,params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: addArtifactVersionBody
+  }
+);}
+
+
+
+
+
+export const getAddArtifactVersionMutationKey = () => ['addArtifactVersion'] as const;
+
+export const getAddArtifactVersionMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addArtifactVersion>>, TError,AddArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addArtifactVersion>>, TError,AddArtifactVersionMutationVariables, TContext> => {
+
+const mutationKey = getAddArtifactVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addArtifactVersion>>, AddArtifactVersionMutationVariables> = (props) => {
+          const {id,data,params} = props ?? {};
+
+          return  addArtifactVersion(id,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddArtifactVersionMutationResult = NonNullable<Awaited<ReturnType<typeof addArtifactVersion>>>
+    export type AddArtifactVersionMutationBody = Blob | string
+    export type AddArtifactVersionMutationError = ErrorType<ErrorBody>
+    export type AddArtifactVersionMutationVariables = {id: string;data: Blob | string;params?: AddArtifactVersionParams}
+
+    /**
+ * Scope: write. Takes the same request body as publishing an artifact.
+ * @summary Publish a new version of an artifact
+ */
+export const useAddArtifactVersion = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addArtifactVersion>>, TError,AddArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addArtifactVersion>>,
+        TError,
+        AddArtifactVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddArtifactVersionMutationOptions(options), queryClient);
+    }
+
+export const getDeleteArtifactVersionUrl = (id: string,
+    number: number,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/versions/${encodeURIComponent(String(number))}`
+}
+
+/**
+ * Scope: write. The only version left can't be deleted.
+ * @summary Delete a version of an artifact
+ */
+export const deleteArtifactVersion = async (id: string,
+    number: number, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedWithEvent> => {
+
+  return orvalFetch<DeletedWithEvent>(getDeleteArtifactVersionUrl(id,number),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteArtifactVersionMutationKey = () => ['deleteArtifactVersion'] as const;
+
+export const getDeleteArtifactVersionMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactVersion>>, TError,DeleteArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactVersion>>, TError,DeleteArtifactVersionMutationVariables, TContext> => {
+
+const mutationKey = getDeleteArtifactVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteArtifactVersion>>, DeleteArtifactVersionMutationVariables> = (props) => {
+          const {id,number} = props ?? {};
+
+          return  deleteArtifactVersion(id,number,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteArtifactVersionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteArtifactVersion>>>
+
+    export type DeleteArtifactVersionMutationError = ErrorType<ErrorBody>
+    export type DeleteArtifactVersionMutationVariables = {id: string;number: number}
+
+    /**
+ * Scope: write. The only version left can't be deleted.
+ * @summary Delete a version of an artifact
+ */
+export const useDeleteArtifactVersion = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactVersion>>, TError,DeleteArtifactVersionMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteArtifactVersion>>,
+        TError,
+        DeleteArtifactVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteArtifactVersionMutationOptions(options), queryClient);
+    }
 
 export const getGetCodeStylesUrl = () => {
 

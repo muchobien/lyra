@@ -72,6 +72,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerUpstreams(api)
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
+	s.registerArtifacts(api)
 	s.registerRuns(api)
 	s.registerActionsSettings(api)
 	s.registerRunners(api)
@@ -517,6 +518,56 @@ func (s *Server) registerReleaseFiles(api huma.API) {
 		Tags: []string{"Images"}, Summary: "List container image tags",
 		Description: "Scope: read. Images are pushed and pulled through the OCI distribution API at /v2/.",
 	}, s.handleListImages)
+}
+
+func (s *Server) registerArtifacts(api huma.API) {
+	tags := []string{"Artifacts"}
+	artifact := "/api/artifacts/{id}"
+	content := &huma.RequestBody{Required: true, Content: map[string]*huma.MediaType{
+		"application/gzip": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+		"text/html":        {Schema: &huma.Schema{Type: "string"}},
+	}}
+	published := map[string]*huma.Response{"201": {
+		Description: "Created",
+		Content: map[string]*huma.MediaType{"application/json": {
+			Schema: api.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[artifactWrite](), true, ""),
+		}},
+	}}
+	register(api, huma.Operation{
+		OperationID: "listArtifacts", Method: http.MethodGet, Path: "/api/artifacts", Tags: tags,
+		Summary:     "List artifacts, pinned ones first, then the most recently updated",
+		Description: "Scope: read. Artifacts outside a repository are listed only for unrestricted tokens.",
+	}, s.handleListArtifacts)
+	register(api, huma.Operation{
+		OperationID: "publishArtifact", Method: http.MethodPost, Path: "/api/artifacts", Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Publish an artifact",
+		Description: "Scope: write; unrestricted without a repository. The request body is an HTML page, or a " +
+			"gzipped tar with index.html at its root, of at most 100 MiB unpacked.",
+		RequestBody: content, Responses: published,
+	}, stream[publishArtifactInput](s.handlePublishArtifact))
+	register(api, huma.Operation{
+		OperationID: "getArtifact", Method: http.MethodGet, Path: artifact, Tags: tags,
+		Summary: "Get an artifact with its versions", Description: "Scope: read.",
+	}, s.handleGetArtifact)
+	register(api, huma.Operation{
+		OperationID: "editArtifact", Method: http.MethodPatch, Path: artifact, Tags: tags,
+		Summary: "Change an artifact's title or description, or pin it", Description: "Scope: write.",
+	}, s.handleEditArtifact)
+	register(api, huma.Operation{
+		OperationID: "deleteArtifact", Method: http.MethodDelete, Path: artifact, Tags: tags,
+		Summary: "Delete an artifact and its versions", Description: "Scope: write.",
+	}, s.handleDeleteArtifact)
+	register(api, huma.Operation{
+		OperationID: "addArtifactVersion", Method: http.MethodPost, Path: artifact + "/versions", Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Publish a new version of an artifact",
+		Description: "Scope: write. Takes the same request body as publishing an artifact.",
+		RequestBody: content, Responses: published,
+	}, stream[addArtifactVersionInput](s.handleAddArtifactVersion))
+	register(api, huma.Operation{
+		OperationID: "deleteArtifactVersion", Method: http.MethodDelete, Path: artifact + "/versions/{number}",
+		Tags: tags, Summary: "Delete a version of an artifact",
+		Description: "Scope: write. The only version left can't be deleted.",
+	}, s.handleDeleteArtifactVersion)
 }
 
 func (s *Server) registerRuns(api huma.API) {

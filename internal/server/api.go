@@ -240,9 +240,14 @@ func (s *Server) handleDeleteRepo(r *http.Request, input *RepoPath) (*body[delet
 	if err != nil {
 		return nil, err
 	}
+	artifactHashes, err := s.store.RepoArtifactHashes(ctx, repo.Name)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.store.DeleteRepo(ctx, repo.Name); err != nil {
 		return nil, err
 	}
+	s.deleteUnusedArtifactFiles(ctx, artifactHashes)
 	if err := os.RemoveAll(s.repoDir(repo.Name)); err != nil {
 		return nil, err
 	}

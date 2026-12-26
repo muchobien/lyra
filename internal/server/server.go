@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,25 +51,28 @@ type Config struct {
 	JobStaleAfter     time.Duration
 	ActionsRetention  time.Duration
 	GitHubURL         string
+	ArtifactsURL      string
 	Build             BuildInfo
 }
 
 type Server struct {
-	config     Config
-	store      *store.Store
-	git        repos.Git
-	dbPath     string
-	signer     ssh.Signer
-	storage    driver.StorageDriver
-	registry   http.Handler
-	secretsKey []byte
-	stop       context.CancelFunc
-	gate       sync.RWMutex
-	readOnly   atomic.Bool
-	metrics    *prometheus.Registry
-	requests   *prometheus.CounterVec
-	durations  *prometheus.HistogramVec
-	upstreams  sync.Map
+	config        Config
+	store         *store.Store
+	git           repos.Git
+	dbPath        string
+	signer        ssh.Signer
+	storage       driver.StorageDriver
+	registry      http.Handler
+	secretsKey    []byte
+	stop          context.CancelFunc
+	gate          sync.RWMutex
+	readOnly      atomic.Bool
+	metrics       *prometheus.Registry
+	requests      *prometheus.CounterVec
+	durations     *prometheus.HistogramVec
+	upstreams     sync.Map
+	artifactsURL  *url.URL
+	artifactFiles sync.RWMutex
 }
 
 const lyraUser = "lyra"
@@ -78,6 +82,10 @@ var hookNames = []string{"pre-receive", "post-receive"}
 func New(ctx context.Context, config Config) (*Server, error) {
 	if len(config.TrustedProxies) > 0 && len(config.AllowedLogins) == 0 {
 		return nil, errors.New("--allow-login is required when --trusted-proxy is set")
+	}
+	artifactsURL, err := parseArtifactsURL(config.ArtifactsURL)
+	if err != nil {
+		return nil, err
 	}
 	for _, name := range []string{"", "repos", "hooks", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(config.DataDir, name), 0o750); err != nil {
@@ -90,10 +98,11 @@ func New(ctx context.Context, config Config) (*Server, error) {
 		return nil, err
 	}
 	server := &Server{
-		config: config,
-		store:  db,
-		git:    repos.Git{},
-		dbPath: dbPath,
+		config:       config,
+		store:        db,
+		git:          repos.Git{},
+		dbPath:       dbPath,
+		artifactsURL: artifactsURL,
 	}
 	if err := server.start(ctx); err != nil {
 		db.Close()

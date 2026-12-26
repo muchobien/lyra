@@ -278,6 +278,66 @@ RETURNING *;
 -- name: GetAttachment :one
 SELECT * FROM attachments WHERE repo = ? AND id = ?;
 
+-- name: CreateArtifact :exec
+INSERT INTO artifacts (id, repo, pull, name, title, description, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: GetArtifact :one
+SELECT * FROM artifacts WHERE id = ?;
+
+-- name: GetPullArtifact :one
+SELECT * FROM artifacts WHERE repo = ? AND pull = ? AND name = ? AND pull != 0;
+
+-- name: ListArtifacts :many
+SELECT * FROM artifacts ORDER BY pinned DESC, updated_at DESC, id;
+
+-- name: UpdateArtifact :exec
+UPDATE artifacts SET title = ?, description = ?, pinned = ?, updated_at = ? WHERE id = ?;
+
+-- name: DeleteArtifact :execrows
+DELETE FROM artifacts WHERE id = ?;
+
+-- name: CreateArtifactVersion :exec
+INSERT INTO artifact_versions
+	(id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: GetServedArtifactVersion :one
+SELECT * FROM artifact_versions WHERE id = sqlc.arg(id) OR artifact_id = sqlc.arg(id) ORDER BY number DESC LIMIT 1;
+
+-- name: ListArtifactVersions :many
+SELECT * FROM artifact_versions WHERE artifact_id = ? ORDER BY number DESC;
+
+-- name: ListAllArtifactVersions :many
+SELECT * FROM artifact_versions ORDER BY artifact_id, number DESC;
+
+-- name: DeleteArtifactVersion :execrows
+DELETE FROM artifact_versions WHERE artifact_id = ? AND number = ?;
+
+-- name: CreateArtifactFile :exec
+INSERT INTO artifact_files (version_id, path, size, sha256) VALUES (?, ?, ?, ?);
+
+-- name: GetArtifactFile :one
+SELECT * FROM artifact_files WHERE version_id = ? AND path = ?;
+
+-- name: ListArtifactHashes :many
+SELECT DISTINCT artifact_files.sha256
+FROM artifact_files JOIN artifact_versions ON artifact_versions.id = artifact_files.version_id
+WHERE artifact_versions.artifact_id = ?;
+
+-- name: ListRepoArtifactHashes :many
+SELECT DISTINCT artifact_files.sha256
+FROM artifact_files
+JOIN artifact_versions ON artifact_versions.id = artifact_files.version_id
+JOIN artifacts ON artifacts.id = artifact_versions.artifact_id
+WHERE artifacts.repo = ?;
+
+-- name: CountArtifactFiles :one
+SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?;
+
+-- name: ListAllArtifactFiles :many
+SELECT DISTINCT sha256, size FROM artifact_files ORDER BY sha256;
+
 -- name: SetImageTag :one
 INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, machine, pushed_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

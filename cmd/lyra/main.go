@@ -28,11 +28,12 @@ import (
 )
 
 type serveOptions struct {
-	listen        string
-	metricsListen string
-	proxies       []string
-	logins        []string
-	config        server.Config
+	listen          string
+	metricsListen   string
+	artifactsListen string
+	proxies         []string
+	logins          []string
+	config          server.Config
 }
 
 type failure struct {
@@ -103,7 +104,26 @@ func serveCommand() *cobra.Command {
 	addStorageFlags(command, &options.config)
 	addActionsFlags(command, &options.config)
 	addUpstreamFlags(command, &options.config)
+	addArtifactsFlags(command, &options)
 	return command
+}
+
+func addArtifactsFlags(command *cobra.Command, options *serveOptions) {
+	flags := command.Flags()
+	flags.StringVar(
+		&options.artifactsListen,
+		"artifacts-listen",
+		os.Getenv("LYRA_ARTIFACTS_LISTEN"),
+		"address to serve artifact pages on, such as :8081, apart from the main listener; "+
+			"needs --artifacts-url (LYRA_ARTIFACTS_LISTEN; default: off)",
+	)
+	flags.StringVar(
+		&options.config.ArtifactsURL,
+		"artifacts-url",
+		os.Getenv("LYRA_ARTIFACTS_URL"),
+		"URL whose subdomains reach --artifacts-listen, such as https://artifacts.example.com; "+
+			"each artifact is served from its own subdomain (LYRA_ARTIFACTS_URL)",
+	)
 }
 
 func addUpstreamFlags(command *cobra.Command, config *server.Config) {
@@ -337,6 +357,9 @@ func serve(ctx context.Context, options serveOptions) error {
 			config.AllowedLogins = append(config.AllowedLogins, value)
 		}
 	}
+	if (options.artifactsListen == "") != (config.ArtifactsURL == "") {
+		return errors.New("--artifacts-listen and --artifacts-url need each other")
+	}
 	instance, err := server.New(ctx, config)
 	if err != nil {
 		return err
@@ -361,6 +384,19 @@ func serve(ctx context.Context, options serveOptions) error {
 			}
 		}()
 		slog.Info("serving metrics", "addr", options.metricsListen)
+	}
+	if options.artifactsListen != "" {
+		artifacts := &http.Server{
+			Addr:              options.artifactsListen,
+			Handler:           instance.ArtifactsHandler(),
+			ReadHeaderTimeout: 10 * time.Second,
+		}
+		go func() {
+			if err := artifacts.ListenAndServe(); err != nil {
+				slog.Error("artifacts listener", "error", err)
+			}
+		}()
+		slog.Info("serving artifacts", "addr", options.artifactsListen, "url", config.ArtifactsURL)
 	}
 	httpServer := &http.Server{
 		Addr:              options.listen,

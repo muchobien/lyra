@@ -31,7 +31,7 @@ jobs:
       - run: test "$(cat got/greeting.txt)" = hello
 `
 
-func TestArtifacts(test *testing.T) {
+func TestRunArtifacts(test *testing.T) {
 	srv := startServer(test, "127.0.0.1")
 	token := adminToken(test, srv)
 	createRepo(test, srv, token, "acme/demo")

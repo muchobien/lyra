@@ -98,8 +98,10 @@ api_bind_addr = "[::]:3900"
 
 	test.Setenv("AWS_ACCESS_KEY_ID", keyID[1])
 	test.Setenv("AWS_SECRET_ACCESS_KEY", secretKey[1])
+	pages := freeAddress(test)
 	srv := startServerAt(test, "127.0.0.1:"+freePort(test), filepath.Join(dir, "data"), "127.0.0.1",
-		"--storage", "s3", "--s3-endpoint", "http://127.0.0.1:"+s3Port, "--s3-bucket", "lyra")
+		"--storage", "s3", "--s3-endpoint", "http://127.0.0.1:"+s3Port, "--s3-bucket", "lyra",
+		"--artifacts-listen", pages, "--artifacts-url", "http://artifacts.test")
 	token := adminToken(test, srv)
 	createRepo(test, srv, token, "acme/demo")
 	src := newSource(test)
@@ -159,5 +161,25 @@ api_bind_addr = "[::]:3900"
 	}
 	if _, err := crane.Pull(srv.address+"/acme/demo:v1.0.0", auth...); err != nil {
 		test.Fatalf("pull after deleting the release: %v", err)
+	}
+
+	before = objects()
+	site := filepath.Join(dir, "site")
+	writeFiles(test, site, map[string]string{"index.html": "page", "copy.html": "page", "big.bin": string(asset)})
+	var artifact artifactJSON
+	lyraJSON(test, srv, token, &artifact, "artifact", "publish", site)
+	lyraJSON(test, srv, token, &artifact, "artifact", "publish", site, "--id", artifact.ID)
+	if after := objects(); after != before+2 || len(artifact.Versions) != 2 {
+		test.Errorf("%d objects before publishing an artifact twice, %d after; expected 2 more", before, after)
+	}
+	response, content := fetchArtifact(test, pages, http.MethodGet, artifact.URL+"big.bin", map[string]string{"Range": "bytes=9000000-9000099"})
+	if response.StatusCode != http.StatusPartialContent || content != string(asset[9_000_000:9_000_100]) {
+		test.Errorf("range of an artifact file from S3: HTTP %d, %d bytes", response.StatusCode, len(content))
+	}
+	if result := runLyra(test, srv, token, "artifact", "delete", artifact.ID, "--yes"); result.code != 0 {
+		test.Fatalf("artifact delete: %+v", result)
+	}
+	if after := objects(); after != before {
+		test.Errorf("%d objects after deleting the artifact, expected %d", after, before)
 	}
 }

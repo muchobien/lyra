@@ -45,6 +45,17 @@ func (q *Queries) AddItemLabel(ctx context.Context, arg AddItemLabelParams) (int
 	return result.RowsAffected()
 }
 
+const countArtifactFiles = `-- name: CountArtifactFiles :one
+SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?
+`
+
+func (q *Queries) CountArtifactFiles(ctx context.Context, sha256 string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countArtifactFiles, sha256)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countComments = `-- name: CountComments :one
 SELECT COUNT(*) FROM comments WHERE item_id = ?
 `
@@ -161,6 +172,98 @@ func (q *Queries) CountRunsByStatus(ctx context.Context) ([]CountRunsByStatusRow
 		return nil, err
 	}
 	return items, nil
+}
+
+const createArtifact = `-- name: CreateArtifact :exec
+INSERT INTO artifacts (id, repo, pull, name, title, description, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateArtifactParams struct {
+	ID          string         `json:"id"`
+	Repo        sql.NullString `json:"repo"`
+	Pull        int64          `json:"pull"`
+	Name        string         `json:"name"`
+	Title       string         `json:"title"`
+	Description string         `json:"description"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) error {
+	_, err := q.db.ExecContext(ctx, createArtifact,
+		arg.ID,
+		arg.Repo,
+		arg.Pull,
+		arg.Name,
+		arg.Title,
+		arg.Description,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const createArtifactFile = `-- name: CreateArtifactFile :exec
+INSERT INTO artifact_files (version_id, path, size, sha256) VALUES (?, ?, ?, ?)
+`
+
+type CreateArtifactFileParams struct {
+	VersionID string `json:"version_id"`
+	Path      string `json:"path"`
+	Size      int64  `json:"size"`
+	Sha256    string `json:"sha256"`
+}
+
+func (q *Queries) CreateArtifactFile(ctx context.Context, arg CreateArtifactFileParams) error {
+	_, err := q.db.ExecContext(ctx, createArtifactFile,
+		arg.VersionID,
+		arg.Path,
+		arg.Size,
+		arg.Sha256,
+	)
+	return err
+}
+
+const createArtifactVersion = `-- name: CreateArtifactVersion :exec
+INSERT INTO artifact_versions
+	(id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateArtifactVersionParams struct {
+	ID         string    `json:"id"`
+	ArtifactID string    `json:"artifact_id"`
+	Number     int64     `json:"number"`
+	CommitSha  string    `json:"commit_sha"`
+	Note       string    `json:"note"`
+	Size       int64     `json:"size"`
+	Files      int64     `json:"files"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (q *Queries) CreateArtifactVersion(ctx context.Context, arg CreateArtifactVersionParams) error {
+	_, err := q.db.ExecContext(ctx, createArtifactVersion,
+		arg.ID,
+		arg.ArtifactID,
+		arg.Number,
+		arg.CommitSha,
+		arg.Note,
+		arg.Size,
+		arg.Files,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.Machine,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const createAsset = `-- name: CreateAsset :one
@@ -1059,6 +1162,35 @@ func (q *Queries) DeclareRunner(ctx context.Context, arg DeclareRunnerParams) (R
 	return i, err
 }
 
+const deleteArtifact = `-- name: DeleteArtifact :execrows
+DELETE FROM artifacts WHERE id = ?
+`
+
+func (q *Queries) DeleteArtifact(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteArtifact, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteArtifactVersion = `-- name: DeleteArtifactVersion :execrows
+DELETE FROM artifact_versions WHERE artifact_id = ? AND number = ?
+`
+
+type DeleteArtifactVersionParams struct {
+	ArtifactID string `json:"artifact_id"`
+	Number     int64  `json:"number"`
+}
+
+func (q *Queries) DeleteArtifactVersion(ctx context.Context, arg DeleteArtifactVersionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteArtifactVersion, arg.ArtifactID, arg.Number)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteAsset = `-- name: DeleteAsset :execrows
 DELETE FROM release_assets WHERE id = ?
 `
@@ -1348,6 +1480,48 @@ func (q *Queries) DeleteVariable(ctx context.Context, arg DeleteVariableParams) 
 	return result.RowsAffected()
 }
 
+const getArtifact = `-- name: GetArtifact :one
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts WHERE id = ?
+`
+
+func (q *Queries) GetArtifact(ctx context.Context, id string) (Artifact, error) {
+	row := q.db.QueryRowContext(ctx, getArtifact, id)
+	var i Artifact
+	err := row.Scan(
+		&i.ID,
+		&i.Repo,
+		&i.Pull,
+		&i.Name,
+		&i.Title,
+		&i.Description,
+		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getArtifactFile = `-- name: GetArtifactFile :one
+SELECT version_id, path, size, sha256 FROM artifact_files WHERE version_id = ? AND path = ?
+`
+
+type GetArtifactFileParams struct {
+	VersionID string `json:"version_id"`
+	Path      string `json:"path"`
+}
+
+func (q *Queries) GetArtifactFile(ctx context.Context, arg GetArtifactFileParams) (ArtifactFile, error) {
+	row := q.db.QueryRowContext(ctx, getArtifactFile, arg.VersionID, arg.Path)
+	var i ArtifactFile
+	err := row.Scan(
+		&i.VersionID,
+		&i.Path,
+		&i.Size,
+		&i.Sha256,
+	)
+	return i, err
+}
+
 const getAsset = `-- name: GetAsset :one
 SELECT id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine FROM release_assets WHERE release_id = ? AND name = ?
 `
@@ -1524,6 +1698,33 @@ func (q *Queries) GetOwner(ctx context.Context, name string) (Owner, error) {
 		&i.Description,
 		&i.User,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPullArtifact = `-- name: GetPullArtifact :one
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts WHERE repo = ? AND pull = ? AND name = ? AND pull != 0
+`
+
+type GetPullArtifactParams struct {
+	Repo sql.NullString `json:"repo"`
+	Pull int64          `json:"pull"`
+	Name string         `json:"name"`
+}
+
+func (q *Queries) GetPullArtifact(ctx context.Context, arg GetPullArtifactParams) (Artifact, error) {
+	row := q.db.QueryRowContext(ctx, getPullArtifact, arg.Repo, arg.Pull, arg.Name)
+	var i Artifact
+	err := row.Scan(
+		&i.ID,
+		&i.Repo,
+		&i.Pull,
+		&i.Name,
+		&i.Title,
+		&i.Description,
+		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -1850,6 +2051,31 @@ func (q *Queries) GetRunningTaskByToken(ctx context.Context, tokenHash string) (
 	return i, err
 }
 
+const getServedArtifactVersion = `-- name: GetServedArtifactVersion :one
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions WHERE id = ?1 OR artifact_id = ?1 ORDER BY number DESC LIMIT 1
+`
+
+func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (ArtifactVersion, error) {
+	row := q.db.QueryRowContext(ctx, getServedArtifactVersion, id)
+	var i ArtifactVersion
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.Number,
+		&i.CommitSha,
+		&i.Note,
+		&i.Size,
+		&i.Files,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getTask = `-- name: GetTask :one
 SELECT id, job_id, runner_id, attempt, token_hash, status, steps, log_length, log_object, started_at, stopped_at, updated_at FROM tasks WHERE id = ?
 `
@@ -2036,6 +2262,79 @@ func (q *Queries) ListActiveRunsInGroup(ctx context.Context, arg ListActiveRunsI
 	return items, nil
 }
 
+const listAllArtifactFiles = `-- name: ListAllArtifactFiles :many
+SELECT DISTINCT sha256, size FROM artifact_files ORDER BY sha256
+`
+
+type ListAllArtifactFilesRow struct {
+	Sha256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
+func (q *Queries) ListAllArtifactFiles(ctx context.Context) ([]ListAllArtifactFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllArtifactFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllArtifactFilesRow
+	for rows.Next() {
+		var i ListAllArtifactFilesRow
+		if err := rows.Scan(&i.Sha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllArtifactVersions = `-- name: ListAllArtifactVersions :many
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions ORDER BY artifact_id, number DESC
+`
+
+func (q *Queries) ListAllArtifactVersions(ctx context.Context) ([]ArtifactVersion, error) {
+	rows, err := q.db.QueryContext(ctx, listAllArtifactVersions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactVersion
+	for rows.Next() {
+		var i ArtifactVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArtifactID,
+			&i.Number,
+			&i.CommitSha,
+			&i.Note,
+			&i.Size,
+			&i.Files,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.Machine,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllAssets = `-- name: ListAllAssets :many
 SELECT releases.repo, releases.tag, release_assets.name, release_assets.object, release_assets.size, release_assets.sha256
 FROM release_assets JOIN releases ON releases.id = release_assets.release_id
@@ -2194,6 +2493,113 @@ func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifact
 			&i.Object,
 			&i.Size,
 			&i.Sha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactHashes = `-- name: ListArtifactHashes :many
+SELECT DISTINCT artifact_files.sha256
+FROM artifact_files JOIN artifact_versions ON artifact_versions.id = artifact_files.version_id
+WHERE artifact_versions.artifact_id = ?
+`
+
+func (q *Queries) ListArtifactHashes(ctx context.Context, artifactID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactHashes, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var sha256 string
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactVersions = `-- name: ListArtifactVersions :many
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions WHERE artifact_id = ? ORDER BY number DESC
+`
+
+func (q *Queries) ListArtifactVersions(ctx context.Context, artifactID string) ([]ArtifactVersion, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactVersions, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactVersion
+	for rows.Next() {
+		var i ArtifactVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArtifactID,
+			&i.Number,
+			&i.CommitSha,
+			&i.Note,
+			&i.Size,
+			&i.Files,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.Machine,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifacts = `-- name: ListArtifacts :many
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts ORDER BY pinned DESC, updated_at DESC, id
+`
+
+func (q *Queries) ListArtifacts(ctx context.Context) ([]Artifact, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifacts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Artifact
+	for rows.Next() {
+		var i Artifact
+		if err := rows.Scan(
+			&i.ID,
+			&i.Repo,
+			&i.Pull,
+			&i.Name,
+			&i.Title,
+			&i.Description,
+			&i.Pinned,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -3038,6 +3444,37 @@ func (q *Queries) ListReleases(ctx context.Context, repo string) ([]Release, err
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRepoArtifactHashes = `-- name: ListRepoArtifactHashes :many
+SELECT DISTINCT artifact_files.sha256
+FROM artifact_files
+JOIN artifact_versions ON artifact_versions.id = artifact_files.version_id
+JOIN artifacts ON artifacts.id = artifact_versions.artifact_id
+WHERE artifacts.repo = ?
+`
+
+func (q *Queries) ListRepoArtifactHashes(ctx context.Context, repo sql.NullString) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRepoArtifactHashes, repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var sha256 string
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -4421,6 +4858,29 @@ type TouchTaskParams struct {
 
 func (q *Queries) TouchTask(ctx context.Context, arg TouchTaskParams) error {
 	_, err := q.db.ExecContext(ctx, touchTask, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const updateArtifact = `-- name: UpdateArtifact :exec
+UPDATE artifacts SET title = ?, description = ?, pinned = ?, updated_at = ? WHERE id = ?
+`
+
+type UpdateArtifactParams struct {
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Pinned      bool      `json:"pinned"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string    `json:"id"`
+}
+
+func (q *Queries) UpdateArtifact(ctx context.Context, arg UpdateArtifactParams) error {
+	_, err := q.db.ExecContext(ctx, updateArtifact,
+		arg.Title,
+		arg.Description,
+		arg.Pinned,
+		arg.UpdatedAt,
+		arg.ID,
+	)
 	return err
 }
 

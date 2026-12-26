@@ -17,6 +17,144 @@ components:
         - user
         - via
       type: object
+    Artifact:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        name:
+          description: Identifies the artifact within its pull request.
+          type: string
+        pinned:
+          type: boolean
+        pull:
+          description: Pull request number, or 0.
+          format: int64
+          type: integer
+        repo:
+          description: Empty when the artifact belongs to no repository.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        url:
+          description: Serves the latest version.
+          type: string
+        versions:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/ArtifactVersion"
+          type: array
+      required:
+        - id
+        - repo
+        - pull
+        - name
+        - title
+        - description
+        - pinned
+        - created_at
+        - updated_at
+        - url
+        - versions
+      type: object
+    ArtifactVersion:
+      additionalProperties: false
+      properties:
+        commit:
+          description: The commit the version was made for, or empty.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        files:
+          format: int64
+          type: integer
+        id:
+          type: string
+        note:
+          type: string
+        number:
+          format: int64
+          type: integer
+        publisher:
+          $ref: "#/components/schemas/Actor"
+        size:
+          format: int64
+          type: integer
+        url:
+          description: Always serves this version.
+          type: string
+      required:
+        - id
+        - number
+        - commit
+        - note
+        - size
+        - files
+        - publisher
+        - created_at
+        - url
+      type: object
+    ArtifactWrite:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        description:
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        id:
+          type: string
+        name:
+          description: Identifies the artifact within its pull request.
+          type: string
+        pinned:
+          type: boolean
+        pull:
+          description: Pull request number, or 0.
+          format: int64
+          type: integer
+        repo:
+          description: Empty when the artifact belongs to no repository.
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        url:
+          description: Serves the latest version.
+          type: string
+        versions:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/ArtifactVersion"
+          type: array
+      required:
+        - event_id
+        - id
+        - repo
+        - pull
+        - name
+        - title
+        - description
+        - pinned
+        - created_at
+        - updated_at
+        - url
+        - versions
+      type: object
     Asset:
       additionalProperties: false
       properties:
@@ -766,6 +904,23 @@ components:
           type: string
       required:
         - workflow
+      type: object
+    EditArtifactRequest:
+      additionalProperties: false
+      properties:
+        description:
+          type:
+            - string
+            - "null"
+        pinned:
+          description: Pinned artifacts are listed first.
+          type:
+            - boolean
+            - "null"
+        title:
+          type:
+            - string
+            - "null"
       type: object
     EditItemRequest:
       additionalProperties: false
@@ -3375,6 +3530,306 @@ paths:
       summary: Stored files the database refers to but storage lacks
       tags:
         - Admin
+  /api/artifacts:
+    get:
+      description: "Scope: read. Artifacts outside a repository are listed only for unrestricted tokens."
+      operationId: listArtifacts
+      parameters:
+        - description: Only this repository's artifacts, as owner/name.
+          explode: false
+          in: query
+          name: repo
+          schema:
+            description: Only this repository's artifacts, as owner/name.
+            type: string
+        - description: Only this pull request's artifacts; needs repo.
+          explode: false
+          in: query
+          name: pull
+          schema:
+            description: Only this pull request's artifacts; needs repo.
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Artifact"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List artifacts, pinned ones first, then the most recently updated
+      tags:
+        - Artifacts
+    post:
+      description: "Scope: write; unrestricted without a repository. The request body is an HTML page, or a gzipped tar with index.html at its root, of at most 100 MiB unpacked."
+      operationId: publishArtifact
+      parameters:
+        - description: Defaults to the name for a new artifact; empty keeps the current one.
+          explode: false
+          in: query
+          name: title
+          schema:
+            description: Defaults to the name for a new artifact; empty keeps the current one.
+            type: string
+        - description: Empty keeps the current one.
+          explode: false
+          in: query
+          name: description
+          schema:
+            description: Empty keeps the current one.
+            type: string
+        - description: What changed in this version.
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: What changed in this version.
+            type: string
+        - description: Commit this version is for; defaults to the pull request's head.
+          explode: false
+          in: query
+          name: commit
+          schema:
+            description: Commit this version is for; defaults to the pull request's head.
+            type: string
+        - description: owner/name; empty for an artifact outside any repository.
+          explode: false
+          in: query
+          name: repo
+          schema:
+            description: owner/name; empty for an artifact outside any repository.
+            type: string
+        - description: Pull request number; needs repo and name.
+          explode: false
+          in: query
+          name: pull
+          schema:
+            description: Pull request number; needs repo and name.
+            format: int64
+            minimum: 0
+            type: integer
+        - description: Publishing a name again on the same pull request adds a version.
+          explode: false
+          in: query
+          name: name
+          schema:
+            description: Publishing a name again on the same pull request adds a version.
+            type: string
+      requestBody:
+        content:
+          application/gzip:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+          text/html:
+            schema:
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Publish an artifact
+      tags:
+        - Artifacts
+  /api/artifacts/{id}:
+    delete:
+      description: "Scope: write."
+      operationId: deleteArtifact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedWithEvent"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Delete an artifact and its versions
+      tags:
+        - Artifacts
+    get:
+      description: "Scope: read."
+      operationId: getArtifact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Get an artifact with its versions
+      tags:
+        - Artifacts
+    patch:
+      description: "Scope: write."
+      operationId: editArtifact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditArtifactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Change an artifact's title or description, or pin it
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/versions:
+    post:
+      description: "Scope: write. Takes the same request body as publishing an artifact."
+      operationId: addArtifactVersion
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Defaults to the name for a new artifact; empty keeps the current one.
+          explode: false
+          in: query
+          name: title
+          schema:
+            description: Defaults to the name for a new artifact; empty keeps the current one.
+            type: string
+        - description: Empty keeps the current one.
+          explode: false
+          in: query
+          name: description
+          schema:
+            description: Empty keeps the current one.
+            type: string
+        - description: What changed in this version.
+          explode: false
+          in: query
+          name: note
+          schema:
+            description: What changed in this version.
+            type: string
+        - description: Commit this version is for; defaults to the pull request's head.
+          explode: false
+          in: query
+          name: commit
+          schema:
+            description: Commit this version is for; defaults to the pull request's head.
+            type: string
+      requestBody:
+        content:
+          application/gzip:
+            schema:
+              contentMediaType: application/octet-stream
+              format: binary
+              type: string
+          text/html:
+            schema:
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Publish a new version of an artifact
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/versions/{number}:
+    delete:
+      description: "Scope: write. The only version left can't be deleted."
+      operationId: deleteArtifactVersion
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedWithEvent"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Delete a version of an artifact
+      tags:
+        - Artifacts
   /api/code.css:
     get:
       description: "Scope: any."
