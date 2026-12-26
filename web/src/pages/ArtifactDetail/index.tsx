@@ -99,7 +99,7 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
       </div>
       <FormError error={editing.error} />
 
-      <ArtifactPanel artifact={artifact.data} />
+      <ArtifactPanel artifact={artifact.data} canDelete={canWrite} />
 
       {canWrite && (
         <>

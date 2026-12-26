@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { LinkExternalIcon } from "@primer/octicons-react";
+import { LinkExternalIcon, TrashIcon } from "@primer/octicons-react";
+import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 import { ActorName } from "@/components/metadata/ActorName";
 import { DateTime } from "@/components/metadata/DateTime";
 import "@/styles/controls.css";
@@ -7,8 +8,8 @@ import "@/styles/workspace.css";
 import "./styles.css";
 import { useLogic, type ArtifactPanelProps } from "./logic";
 
-export function ArtifactPanel({ artifact, head }: ArtifactPanelProps) {
-  const { latest, version, versionChanged } = useLogic({ artifact });
+export function ArtifactPanel({ artifact, head, canDelete = false }: ArtifactPanelProps) {
+  const { latest, version, removing, versionChanged, removeVersion } = useLogic({ artifact });
   const [owner, repo] = artifact.repo.split("/");
   return (
     <section className="lyra-workspace-panel" aria-label={artifact.title}>
@@ -73,6 +74,18 @@ export function ArtifactPanel({ artifact, head }: ArtifactPanelProps) {
             Open
           </a>
         )}
+        {canDelete && artifact.versions.length > 1 && (
+          <button
+            className="lyra-controls-button"
+            type="button"
+            aria-label={`Delete version ${version.number}`}
+            title={`Delete version ${version.number}`}
+            commandfor="delete-version"
+            command="show-modal"
+          >
+            <TrashIcon size={16} />
+          </button>
+        )}
       </div>
       {version.url ? (
         <iframe
@@ -86,6 +99,23 @@ export function ArtifactPanel({ artifact, head }: ArtifactPanelProps) {
         />
       ) : (
         <p className="lyra-workspace-empty">This server isn’t serving artifact pages.</p>
+      )}
+      {canDelete && (
+        <ConfirmDialog
+          id="delete-version"
+          title={`Delete version ${version.number}?`}
+          confirm="Delete version"
+          onConfirm={removeVersion}
+          pending={removing.isPending}
+          error={removing.error}
+          danger
+        >
+          <p>
+            Its address will stop working.
+            {version.id === latest.id &&
+              ` The artifact will serve version ${artifact.versions[1]?.number} instead.`}
+          </p>
+        </ConfirmDialog>
       )}
     </section>
   );

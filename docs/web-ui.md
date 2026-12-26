@@ -36,7 +36,7 @@ pull request each one is stacked on.
 A pull request with [artifacts](artifacts.md) has an Artifacts tab that shows each page in a
 frame, with a version picker and an Outdated mark when the version shown was made for another
 commit than the head. `/artifacts`, in the account menu, lists every artifact; an artifact's own
-page also pins, edits and deletes it.
+page also pins, edits and deletes it, and deletes single versions.
 
 Go renders Markdown without raw HTML, highlights source with Chroma and parses diffs.
 Diffs offer unified and split layouts; narrow screens use unified layout. Large diffs
