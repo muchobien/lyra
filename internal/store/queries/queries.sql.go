@@ -1331,6 +1331,23 @@ func (q *Queries) DeleteOwner(ctx context.Context, name string) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deletePushDevice = `-- name: DeletePushDevice :execrows
+DELETE FROM push_devices WHERE user = ? AND id = ?
+`
+
+type DeletePushDeviceParams struct {
+	User string `json:"user"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deletePushDevice, arg.User, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteRelease = `-- name: DeleteRelease :execrows
 DELETE FROM releases WHERE id = ?
 `
@@ -1773,6 +1790,50 @@ func (q *Queries) GetPullItem(ctx context.Context, arg GetPullItemParams) (GetPu
 		&i.Pull.MergedAt,
 		&i.Pull.Conflicted,
 		&i.Pull.ForkSha,
+	)
+	return i, err
+}
+
+const getPushDevice = `-- name: GetPushDevice :one
+SELECT id, user, name, endpoint, p256dh, auth, repos, events, created_at, sent_at, error FROM push_devices WHERE user = ? AND id = ?
+`
+
+type GetPushDeviceParams struct {
+	User string `json:"user"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) GetPushDevice(ctx context.Context, arg GetPushDeviceParams) (PushDevice, error) {
+	row := q.db.QueryRowContext(ctx, getPushDevice, arg.User, arg.ID)
+	var i PushDevice
+	err := row.Scan(
+		&i.ID,
+		&i.User,
+		&i.Name,
+		&i.Endpoint,
+		&i.P256dh,
+		&i.Auth,
+		&i.Repos,
+		&i.Events,
+		&i.CreatedAt,
+		&i.SentAt,
+		&i.Error,
+	)
+	return i, err
+}
+
+const getPushState = `-- name: GetPushState :one
+SELECT id, public_key, private_key, event_id FROM push_state
+`
+
+func (q *Queries) GetPushState(ctx context.Context) (PushState, error) {
+	row := q.db.QueryRowContext(ctx, getPushState)
+	var i PushState
+	err := row.Scan(
+		&i.ID,
+		&i.PublicKey,
+		&i.PrivateKey,
+		&i.EventID,
 	)
 	return i, err
 }
@@ -3409,6 +3470,45 @@ func (q *Queries) ListPullItems(ctx context.Context, arg ListPullItemsParams) ([
 	return items, nil
 }
 
+const listPushDevices = `-- name: ListPushDevices :many
+SELECT id, user, name, endpoint, p256dh, auth, repos, events, created_at, sent_at, error FROM push_devices ORDER BY id
+`
+
+func (q *Queries) ListPushDevices(ctx context.Context) ([]PushDevice, error) {
+	rows, err := q.db.QueryContext(ctx, listPushDevices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PushDevice
+	for rows.Next() {
+		var i PushDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.User,
+			&i.Name,
+			&i.Endpoint,
+			&i.P256dh,
+			&i.Auth,
+			&i.Repos,
+			&i.Events,
+			&i.CreatedAt,
+			&i.SentAt,
+			&i.Error,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReleases = `-- name: ListReleases :many
 SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine FROM releases WHERE repo = ?
 ORDER BY published_at IS NULL DESC, published_at DESC, id DESC
@@ -4375,6 +4475,34 @@ func (q *Queries) MergePull(ctx context.Context, arg MergePullParams) error {
 	return err
 }
 
+const pushDeviceFailed = `-- name: PushDeviceFailed :exec
+UPDATE push_devices SET error = ? WHERE id = ?
+`
+
+type PushDeviceFailedParams struct {
+	Error string `json:"error"`
+	ID    int64  `json:"id"`
+}
+
+func (q *Queries) PushDeviceFailed(ctx context.Context, arg PushDeviceFailedParams) error {
+	_, err := q.db.ExecContext(ctx, pushDeviceFailed, arg.Error, arg.ID)
+	return err
+}
+
+const pushDeviceSent = `-- name: PushDeviceSent :exec
+UPDATE push_devices SET sent_at = ?, error = '' WHERE id = ?
+`
+
+type PushDeviceSentParams struct {
+	SentAt sql.NullTime `json:"sent_at"`
+	ID     int64        `json:"id"`
+}
+
+func (q *Queries) PushDeviceSent(ctx context.Context, arg PushDeviceSentParams) error {
+	_, err := q.db.ExecContext(ctx, pushDeviceSent, arg.SentAt, arg.ID)
+	return err
+}
+
 const recordUpstreamSync = `-- name: RecordUpstreamSync :exec
 UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?
 `
@@ -4453,6 +4581,54 @@ func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
 		arg.ItemID,
 	)
 	return err
+}
+
+const savePushDevice = `-- name: SavePushDevice :one
+INSERT INTO push_devices (user, name, endpoint, p256dh, auth, repos, events, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (endpoint) DO UPDATE SET
+	user = excluded.user, name = excluded.name, p256dh = excluded.p256dh, auth = excluded.auth,
+	repos = excluded.repos, events = excluded.events, error = ''
+RETURNING id, user, name, endpoint, p256dh, auth, repos, events, created_at, sent_at, error
+`
+
+type SavePushDeviceParams struct {
+	User      string    `json:"user"`
+	Name      string    `json:"name"`
+	Endpoint  string    `json:"endpoint"`
+	P256dh    string    `json:"p256dh"`
+	Auth      string    `json:"auth"`
+	Repos     string    `json:"repos"`
+	Events    string    `json:"events"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) SavePushDevice(ctx context.Context, arg SavePushDeviceParams) (PushDevice, error) {
+	row := q.db.QueryRowContext(ctx, savePushDevice,
+		arg.User,
+		arg.Name,
+		arg.Endpoint,
+		arg.P256dh,
+		arg.Auth,
+		arg.Repos,
+		arg.Events,
+		arg.CreatedAt,
+	)
+	var i PushDevice
+	err := row.Scan(
+		&i.ID,
+		&i.User,
+		&i.Name,
+		&i.Endpoint,
+		&i.P256dh,
+		&i.Auth,
+		&i.Repos,
+		&i.Events,
+		&i.CreatedAt,
+		&i.SentAt,
+		&i.Error,
+	)
+	return i, err
 }
 
 const setClaim = `-- name: SetClaim :exec
@@ -4578,6 +4754,30 @@ type SetPullConflictedParams struct {
 
 func (q *Queries) SetPullConflicted(ctx context.Context, arg SetPullConflictedParams) error {
 	_, err := q.db.ExecContext(ctx, setPullConflicted, arg.Conflicted, arg.ItemID)
+	return err
+}
+
+const setPushEvent = `-- name: SetPushEvent :exec
+UPDATE push_state SET event_id = ?
+`
+
+func (q *Queries) SetPushEvent(ctx context.Context, eventID int64) error {
+	_, err := q.db.ExecContext(ctx, setPushEvent, eventID)
+	return err
+}
+
+const setPushState = `-- name: SetPushState :exec
+INSERT OR REPLACE INTO push_state (id, public_key, private_key, event_id) VALUES (1, ?, ?, ?)
+`
+
+type SetPushStateParams struct {
+	PublicKey  string `json:"public_key"`
+	PrivateKey []byte `json:"private_key"`
+	EventID    int64  `json:"event_id"`
+}
+
+func (q *Queries) SetPushState(ctx context.Context, arg SetPushStateParams) error {
+	_, err := q.db.ExecContext(ctx, setPushState, arg.PublicKey, arg.PrivateKey, arg.EventID)
 	return err
 }
 

@@ -2,6 +2,7 @@ import { useContext, useState, type SubmitEvent, type MouseEvent, type ToggleEve
 import { useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  BellIcon,
   GitBranchIcon,
   KeyIcon,
   LockIcon,
@@ -377,6 +378,12 @@ export function useConnect({ scope }: Pick<SettingsProps, "scope">) {
     { id: "upstream", name: "GitHub upstream", icon: MarkGithubIcon, visible: !instance },
     { id: "access", name: "Access", icon: KeyIcon, visible: instance && instanceAdmin },
     { id: "runners", name: "Runners", icon: ServerIcon, visible: instance && instanceAdmin },
+    {
+      id: "notifications",
+      name: "Notifications",
+      icon: BellIcon,
+      visible: instance && instanceAdmin,
+    },
   ];
   const selectedArea = areas.find((entry) => entry.id === area && entry.visible);
   const loadError = {

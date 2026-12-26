@@ -105,6 +105,7 @@ func serveCommand() *cobra.Command {
 	addActionsFlags(command, &options.config)
 	addUpstreamFlags(command, &options.config)
 	addArtifactsFlags(command, &options)
+	addPushFlags(command, &options.config)
 	return command
 }
 
@@ -123,6 +124,24 @@ func addArtifactsFlags(command *cobra.Command, options *serveOptions) {
 		os.Getenv("LYRA_ARTIFACTS_URL"),
 		"URL whose subdomains reach --artifacts-listen, such as https://artifacts.example.com; "+
 			"each artifact is served from its own subdomain (LYRA_ARTIFACTS_URL)",
+	)
+}
+
+func addPushFlags(command *cobra.Command, config *server.Config) {
+	services := splitEnv("LYRA_PUSH_SERVICES")
+	if len(services) == 0 {
+		services = []string{
+			"https://*.push.apple.com",
+			"https://fcm.googleapis.com",
+			"https://*.push.services.mozilla.com",
+			"https://*.notify.windows.com",
+		}
+	}
+	command.Flags().StringSliceVar(
+		&config.PushServices,
+		"push-services",
+		services,
+		"origins notifications may be sent to; * matches part of a host name (LYRA_PUSH_SERVICES, comma-separated)",
 	)
 }
 

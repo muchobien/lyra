@@ -196,6 +196,53 @@ export interface OwnerWrite {
   user: string;
 }
 
+export interface PushDevice {
+  created_at: string;
+  endpoint: string;
+  /** Why the last notification failed; empty when it was sent. */
+  error: string;
+  events: string[];
+  id: number;
+  name: string;
+  repos: string[];
+  /**
+     * When a notification last reached the push service.
+     * @nullable
+     */
+  sent_at: string | null;
+}
+
+export type SavePushDeviceRequestEventsItem = typeof SavePushDeviceRequestEventsItem[keyof typeof SavePushDeviceRequestEventsItem];
+
+
+export const SavePushDeviceRequestEventsItem = {
+  assigned: 'assigned',
+  stale: 'stale',
+  finished: 'finished',
+} as const;
+
+export interface SavePushDeviceRequest {
+  /** The subscription's auth secret, in base64url. */
+  auth: string;
+  /** The push subscription's endpoint. */
+  endpoint: string;
+  /** @minItems 1 */
+  events: SavePushDeviceRequestEventsItem[];
+  name: string;
+  /** The subscription's p256dh key, in base64url. */
+  p256dh: string;
+  /**
+     * owner/repo or owner/*
+     * @minItems 1
+     */
+  repos: string[];
+}
+
+export interface PushKey {
+  /** The applicationServerKey a browser subscribes with. */
+  public_key: string;
+}
+
 export interface RepoSummary {
   clone_url: string;
   created_at: string;

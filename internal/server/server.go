@@ -52,6 +52,7 @@ type Config struct {
 	ActionsRetention  time.Duration
 	GitHubURL         string
 	ArtifactsURL      string
+	PushServices      []string
 	Build             BuildInfo
 }
 
@@ -125,6 +126,9 @@ func (s *Server) start(ctx context.Context) error {
 	if err := s.loadSigner(ctx); err != nil {
 		return err
 	}
+	if err := s.ensurePushKey(ctx); err != nil {
+		return err
+	}
 	if err := s.installHooks(); err != nil {
 		return err
 	}
@@ -133,6 +137,7 @@ func (s *Server) start(ctx context.Context) error {
 	background, s.stop = context.WithCancel(ctx)
 	go s.schedule(background)
 	go s.maintain(background)
+	go s.notifyDevices(background)
 	return nil
 }
 
