@@ -49,6 +49,76 @@ export interface Actor {
   via: string;
 }
 
+export interface ArtifactVersion {
+  /** The commit the version was made for, or empty. */
+  commit: string;
+  created_at: string;
+  files: number;
+  id: string;
+  note: string;
+  number: number;
+  publisher: Actor;
+  size: number;
+  /** Always serves this version. */
+  url: string;
+}
+
+export interface Artifact {
+  created_at: string;
+  description: string;
+  id: string;
+  /** Identifies the artifact within its pull request. */
+  name: string;
+  pinned: boolean;
+  /** Pull request number, or 0. */
+  pull: number;
+  /** Empty when the artifact belongs to no repository. */
+  repo: string;
+  title: string;
+  updated_at: string;
+  /** Serves the latest version. */
+  url: string;
+  /** Newest first. */
+  versions: ArtifactVersion[];
+}
+
+export interface ArtifactWrite {
+  created_at: string;
+  description: string;
+  event_id: number;
+  id: string;
+  /** Identifies the artifact within its pull request. */
+  name: string;
+  pinned: boolean;
+  /** Pull request number, or 0. */
+  pull: number;
+  /** Empty when the artifact belongs to no repository. */
+  repo: string;
+  title: string;
+  updated_at: string;
+  /** Serves the latest version. */
+  url: string;
+  /** Newest first. */
+  versions: ArtifactVersion[];
+}
+
+export interface DeletedWithEvent {
+  deleted: string;
+  event_id: number;
+}
+
+export interface EditArtifactRequest {
+  /** @nullable */
+  description?: string | null;
+  /**
+     * Pinned artifacts are listed first.
+     * @nullable
+     */
+  pinned?: boolean | null;
+  /** @nullable */
+  title?: string | null;
+}
+
 export interface Event {
   action: string;
   actor: Actor;
@@ -124,11 +194,6 @@ export interface OwnerWrite {
   event_id: number;
   name: string;
   user: string;
-}
-
-export interface DeletedWithEvent {
-  deleted: string;
-  event_id: number;
 }
 
 export interface RepoSummary {
@@ -1319,6 +1384,44 @@ export interface BuildInfo {
   go: string;
   version: string;
 }
+
+export type ListArtifactsParams = {
+  /** Only this repository's artifacts, as owner/name. */
+  repo?: string;
+  /** Only this pull request's artifacts; needs repo. */
+  pull?: number;
+};
+
+export type PublishArtifactParams = {
+  /** Defaults to the name for a new artifact; empty keeps the current one. */
+  title?: string;
+  /** Empty keeps the current one. */
+  description?: string;
+  /** What changed in this version. */
+  note?: string;
+  /** Commit this version is for; defaults to the pull request's head. */
+  commit?: string;
+  /** owner/name; empty for an artifact outside any repository. */
+  repo?: string;
+  /**
+   * Pull request number; needs repo and name.
+   * @minimum 0
+   */
+  pull?: number;
+  /** Publishing a name again on the same pull request adds a version. */
+  name?: string;
+};
+
+export type AddArtifactVersionParams = {
+  /** Defaults to the name for a new artifact; empty keeps the current one. */
+  title?: string;
+  /** Empty keeps the current one. */
+  description?: string;
+  /** What changed in this version. */
+  note?: string;
+  /** Commit this version is for; defaults to the pull request's head. */
+  commit?: string;
+};
 
 export type ListEventsParams = {
   repo?: string;

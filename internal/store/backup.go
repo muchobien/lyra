@@ -59,6 +59,24 @@ func LatestMigration() (int64, error) {
 	return latest, nil
 }
 
+func (s *Store) storedArtifactFiles(ctx context.Context) ([]StoredObject, error) {
+	files, err := s.queries.ListAllArtifactFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	objects := []StoredObject{}
+	for _, file := range files {
+		objects = append(objects, StoredObject{
+			Kind:   "artifact_file",
+			Name:   file.Sha256,
+			Path:   "/lyra/artifact-files/" + file.Sha256[:2] + "/" + file.Sha256,
+			Size:   file.Size,
+			SHA256: file.Sha256,
+		})
+	}
+	return objects, nil
+}
+
 func (s *Store) StoredObjects(ctx context.Context) ([]StoredObject, error) {
 	objects := []StoredObject{}
 	assets, err := s.queries.ListAllAssets(ctx)
@@ -103,6 +121,11 @@ func (s *Store) StoredObjects(ctx context.Context) ([]StoredObject, error) {
 			SHA256: artifact.Sha256,
 		})
 	}
+	files, err := s.storedArtifactFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	objects = append(objects, files...)
 	logs, err := s.queries.ListLogObjects(ctx)
 	if err != nil {
 		return nil, err

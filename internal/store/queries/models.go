@@ -9,6 +9,41 @@ import (
 	"time"
 )
 
+type Artifact struct {
+	ID          string         `json:"id"`
+	Repo        sql.NullString `json:"repo"`
+	Pull        int64          `json:"pull"`
+	Name        string         `json:"name"`
+	Title       string         `json:"title"`
+	Description string         `json:"description"`
+	Pinned      bool           `json:"pinned"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type ArtifactFile struct {
+	VersionID string `json:"version_id"`
+	Path      string `json:"path"`
+	Size      int64  `json:"size"`
+	Sha256    string `json:"sha256"`
+}
+
+type ArtifactVersion struct {
+	ID         string    `json:"id"`
+	ArtifactID string    `json:"artifact_id"`
+	Number     int64     `json:"number"`
+	CommitSha  string    `json:"commit_sha"`
+	Note       string    `json:"note"`
+	Size       int64     `json:"size"`
+	Files      int64     `json:"files"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type Attachment struct {
 	ID          int64     `json:"id"`
 	Repo        string    `json:"repo"`
