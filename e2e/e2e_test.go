@@ -186,7 +186,7 @@ func startLyra(test *testing.T, srv server, token string, args ...string) func()
 func startLyraWith(test *testing.T, srv server, token string, env []string, args ...string) func() cliResult {
 	test.Helper()
 	cmd := exec.Command(lyraBinary, args...)
-	cmd.Env = append(append(os.Environ(), "LYRA_URL="+srv.url, "LYRA_TOKEN="+token, "LYRA_AGENT=e2e-agent", "LYRA_SESSION=session-123"), env...)
+	cmd.Env = append(append(os.Environ(), "LYRA_URL="+srv.url, "LYRA_TOKEN="+token, "LYRA_AGENT=e2e-agent", "LYRA_SESSION=session-123", "LYRA_MACHINE=e2e-machine"), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -469,6 +469,15 @@ func TestCLI(test *testing.T) {
 	}
 	if result := startLyraWith(test, srv, token, []string{"XDG_CONFIG_HOME=" + configDir}, "me")(); result.code != 0 {
 		test.Errorf("LYRA_URL and LYRA_TOKEN override config.json: %+v", result)
+	}
+	if err := os.WriteFile(configFile, []byte(`{"machine": "laptop"}`), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	for want, machine := range map[string]string{"laptop": "", "desktop": "desktop"} {
+		env := []string{"XDG_CONFIG_HOME=" + configDir, "LYRA_MACHINE=" + machine}
+		if result := startLyraWith(test, srv, token, env, "me", "--jq", ".actor.machine")(); result.stdout != want+"\n" {
+			test.Errorf("machine with LYRA_MACHINE=%q: %+v", machine, result)
+		}
 	}
 	if err := os.WriteFile(configFile, []byte(`{"url": `), 0o600); err != nil {
 		test.Fatal(err)

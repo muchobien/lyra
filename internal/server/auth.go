@@ -57,7 +57,7 @@ func (id *identity) name() string {
 	return id.actor.User
 }
 
-func (id *identity) resolve(names []string) []string {
+func (id *identity) resolve(names []string) ([]string, error) {
 	resolved := []string{}
 	for _, name := range names {
 		switch name {
@@ -65,10 +65,15 @@ func (id *identity) resolve(names []string) []string {
 			name = id.name()
 		case "@owner":
 			name = id.actor.User
+		case "@machine":
+			if id.actor.Machine == "" {
+				return nil, badRequest("@machine needs a machine name: set LYRA_MACHINE or machine in config.json")
+			}
+			name = id.actor.Machine
 		}
 		resolved = append(resolved, name)
 	}
-	return resolved
+	return resolved, nil
 }
 
 func (id *identity) seesOwner(owner string) bool {
@@ -184,6 +189,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		}
 		id.actor.Agent = strings.TrimSpace(r.Header.Get("Lyra-Agent"))
 		id.actor.Session = strings.TrimSpace(r.Header.Get("Lyra-Session"))
+		id.actor.Machine = strings.TrimSpace(r.Header.Get("Lyra-Machine"))
 		slog.Info(
 			"request",
 			"method", r.Method,
@@ -191,6 +197,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			"user", id.actor.User,
 			"via", id.actor.Via,
 			"agent", id.actor.Agent,
+			"machine", id.actor.Machine,
 		)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, id)))
 	})

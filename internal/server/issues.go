@@ -63,7 +63,7 @@ type createIssueRequest struct {
 	Title     string   `json:"title"`
 	Body      string   `json:"body,omitzero"`
 	Labels    []string `json:"labels,omitzero" doc:"Labels must exist."`
-	Assignees []string `json:"assignees,omitzero" doc:"Logins or agent names; @me is the caller, @owner its login."`
+	Assignees []string `json:"assignees,omitzero" doc:"Logins, agents or machines; or @me, @owner or @machine."`
 }
 
 type editItemRequest struct {
@@ -99,7 +99,7 @@ type listItemsInput struct {
 	RepoPath
 	State    string   `query:"state" doc:"open (default), closed or all; merged too for pull requests."`
 	Label    []string `query:"label,explode" doc:"Items carrying every one of these labels."`
-	Assignee []string `query:"assignee,explode" doc:"Items assigned to every one of these names, @me or @owner."`
+	Assignee []string `query:"assignee,explode" doc:"Items assigned to all of these names, @me, @owner or @machine."`
 	Limit    int      `query:"limit" doc:"Defaults to 100."`
 	Q        string   `query:"q" doc:"Search the title or an exact issue/pull request number."`
 	Head     string   `query:"head" doc:"Pull requests from this branch; ignored for issues."`
@@ -133,11 +133,15 @@ func checkText(title *string, body *string) error {
 }
 
 func parseItemQuery(r *http.Request, input *listItemsInput, states []string) (itemQuery, error) {
+	assignees, err := identityFrom(r).resolve(input.Assignee)
+	if err != nil {
+		return itemQuery{}, err
+	}
 	parsed := itemQuery{
 		state:     input.State,
 		limit:     queryLimit(input.Limit, 100, math.MaxInt),
 		labels:    input.Label,
-		assignees: identityFrom(r).resolve(input.Assignee),
+		assignees: assignees,
 		text:      strings.ToLower(strings.TrimSpace(input.Q)),
 	}
 	if parsed.state == "" {
@@ -200,6 +204,10 @@ func (s *Server) handleCreateIssue(r *http.Request, input *createIssueInput) (*b
 		return nil, err
 	}
 	id := identityFrom(r)
+	assignees, err := id.resolve(request.Assignees)
+	if err != nil {
+		return nil, err
+	}
 	item, eventID, err := s.store.CreateItem(
 		r.Context(),
 		kindIssue,
@@ -208,7 +216,7 @@ func (s *Server) handleCreateIssue(r *http.Request, input *createIssueInput) (*b
 		request.Title,
 		request.Body,
 		request.Labels,
-		id.resolve(request.Assignees),
+		assignees,
 	)
 	if err != nil {
 		return nil, missing(err, "repository not found")
@@ -255,21 +263,29 @@ func (s *Server) editItem(r *http.Request, kind string, input *editItemInput) (i
 	if err := checkText(request.Title, request.Body); err != nil {
 		return itemEdited{}, err
 	}
+	id := identityFrom(r)
+	addAssignees, err := id.resolve(request.AddAssignees)
+	if err != nil {
+		return itemEdited{}, err
+	}
+	removeAssignees, err := id.resolve(request.RemoveAssignees)
+	if err != nil {
+		return itemEdited{}, err
+	}
 	wasOpen := true
 	if kind == kindPull {
 		if wasOpen, err = s.checkReopen(ctx, repo.Name, input.Number, request.State); err != nil {
 			return itemEdited{}, err
 		}
 	}
-	id := identityFrom(r)
 	item, eventID, err := s.store.EditItem(ctx, kind, repo.Name, input.Number, id.actor, store.ItemEdit{
 		Title:           request.Title,
 		Body:            request.Body,
 		State:           request.State,
 		AddLabels:       request.AddLabels,
 		RemoveLabels:    request.RemoveLabels,
-		AddAssignees:    id.resolve(request.AddAssignees),
-		RemoveAssignees: id.resolve(request.RemoveAssignees),
+		AddAssignees:    addAssignees,
+		RemoveAssignees: removeAssignees,
 	})
 	if err != nil {
 		return itemEdited{}, missing(err, nouns[kind]+" not found")

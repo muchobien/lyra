@@ -1,6 +1,6 @@
 -- name: CreateEvent :one
-INSERT INTO events (at, action, repo, item, user, via, agent, session, data)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO events (at, action, repo, item, user, via, agent, session, machine, data)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListEvents :many
@@ -64,12 +64,12 @@ SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) AS id FROM events;
 SELECT COUNT(*) FROM tokens WHERE id = ? AND (expires_at IS NULL OR expires_at > ?);
 
 -- name: CreateItem :one
-INSERT INTO items (repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at)
+INSERT INTO items (repo, number, kind, title, body, state, user, via, agent, session, machine, created_at, updated_at)
 VALUES (
 	sqlc.arg(repo),
 	(SELECT COALESCE(MAX(number), 0) + 1 FROM items WHERE repo = sqlc.arg(repo)),
 	sqlc.arg(kind), sqlc.arg(title), sqlc.arg(body), 'open',
-	sqlc.arg(user), sqlc.arg(via), sqlc.arg(agent), sqlc.arg(session),
+	sqlc.arg(user), sqlc.arg(via), sqlc.arg(agent), sqlc.arg(session), sqlc.arg(machine),
 	sqlc.arg(created_at), sqlc.arg(created_at)
 )
 RETURNING *;
@@ -132,8 +132,8 @@ SELECT * FROM labels WHERE repo = ? ORDER BY name;
 DELETE FROM labels WHERE repo = ? AND name = ?;
 
 -- name: CreateComment :one
-INSERT INTO comments (item_id, body, user, via, agent, session, created_at, review_id, commit_sha, path, side, line)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO comments (item_id, body, user, via, agent, session, machine, created_at, review_id, commit_sha, path, side, line)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: ListComments :many
@@ -184,8 +184,8 @@ SELECT * FROM branch_rules WHERE repo = ? ORDER BY pattern;
 DELETE FROM branch_rules WHERE repo = ? AND pattern = ?;
 
 -- name: CreateReview :one
-INSERT INTO reviews (item_id, state, body, commit_sha, user, via, agent, session, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO reviews (item_id, state, body, commit_sha, user, via, agent, session, machine, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: ListReviews :many
@@ -203,8 +203,8 @@ ON CONFLICT (repo, item, user, via, agent, session) DO UPDATE SET event_id = MAX
 SELECT * FROM wait_cursors WHERE repo = ? AND item = ?;
 
 -- name: CreateRelease :one
-INSERT INTO releases (repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO releases (repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, machine, created_at, published_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetRelease :one
@@ -231,8 +231,8 @@ RETURNING *;
 DELETE FROM releases WHERE id = ?;
 
 -- name: CreateAsset :one
-INSERT INTO release_assets (release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO release_assets (release_id, name, object, size, sha256, content_type, user, via, agent, session, machine, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetAsset :one
@@ -245,19 +245,19 @@ SELECT * FROM release_assets WHERE release_id = ? ORDER BY name;
 DELETE FROM release_assets WHERE id = ?;
 
 -- name: CreateAttachment :one
-INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, machine, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetAttachment :one
 SELECT * FROM attachments WHERE repo = ? AND id = ?;
 
 -- name: SetImageTag :one
-INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, pushed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, machine, pushed_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (name, tag) DO UPDATE SET
 	digest = excluded.digest, media_type = excluded.media_type, user = excluded.user, via = excluded.via,
-	agent = excluded.agent, session = excluded.session, pushed_at = excluded.pushed_at
+	agent = excluded.agent, session = excluded.session, machine = excluded.machine, pushed_at = excluded.pushed_at
 RETURNING *;
 
 -- name: DeleteImageTag :many
@@ -314,12 +314,12 @@ SELECT * FROM owners ORDER BY name;
 DELETE FROM owners WHERE name = ?;
 
 -- name: CreateRun :one
-INSERT INTO runs (repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, pull, head_ref, base_ref)
+INSERT INTO runs (repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, machine, created_at, pull, head_ref, base_ref)
 VALUES (
 	sqlc.arg(repo),
 	(SELECT COALESCE(MAX(number), 0) + 1 FROM runs WHERE repo = sqlc.arg(repo)),
 	sqlc.arg(workflow), sqlc.arg(name), sqlc.arg(title), sqlc.arg(event), sqlc.arg(ref), sqlc.arg(sha), sqlc.arg(payload), 'waiting',
-	sqlc.arg(user), sqlc.arg(via), sqlc.arg(agent), sqlc.arg(session), sqlc.arg(created_at),
+	sqlc.arg(user), sqlc.arg(via), sqlc.arg(agent), sqlc.arg(session), sqlc.arg(machine), sqlc.arg(created_at),
 	sqlc.arg(pull), sqlc.arg(head_ref), sqlc.arg(base_ref)
 )
 RETURNING *;

@@ -18,8 +18,8 @@ Tokens have a scope (read < write < admin) and an optional list of repositories 
 operation names the scope it needs; "unrestricted" means a token without a repository list. The tailnet identity
 has full access.
 
-Lyra-Agent and Lyra-Session headers are recorded with every write, and writes return the event_id they recorded.
-While read-only mode is on, every write returns 503.`
+Lyra-Agent, Lyra-Session and Lyra-Machine headers are recorded with every write, and writes return the event_id they
+recorded. While read-only mode is on, every write returns 503.`
 
 func newAPI(router chi.Router) huma.API {
 	huma.NewError = newAPIError

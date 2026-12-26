@@ -17,7 +17,8 @@ Blocks until a matching event happens and prints it. Actions are glob patterns (
   exits 8, the code `gh event listen` uses.
 - `--assignee me` returns when an issue or pull request is assigned to the caller (the agent
   name, or the login without one). This is a work queue; check
-  `lyra issue list --assignee @me` first for work assigned earlier.
+  `lyra issue list --assignee @me` first for work assigned earlier. `--assignee @machine` is
+  the same queue for the machine the caller runs on.
 
 ## `lyra pr wait` and `lyra issue wait`
 

@@ -132,6 +132,7 @@ func (e SetRuleRequestMergeMethods) Valid() bool {
 // Actor defines model for Actor.
 type Actor struct {
 	Agent   *string `json:"agent,omitempty"`
+	Machine *string `json:"machine,omitempty"`
 	Session *string `json:"session,omitempty"`
 	User    string  `json:"user"`
 	Via     string  `json:"via"`
@@ -364,7 +365,7 @@ type CompareWorkspace struct {
 
 // CreateIssueRequest defines model for CreateIssueRequest.
 type CreateIssueRequest struct {
-	// Assignees Logins or agent names; @me is the caller, @owner its login.
+	// Assignees Logins, agents or machines; or @me, @owner or @machine.
 	Assignees *[]string `json:"assignees,omitempty"`
 	Body      *string   `json:"body,omitempty"`
 
@@ -1496,7 +1497,7 @@ type StreamEventsParams struct {
 	// Action Glob patterns, such as push or repo.*
 	Action *[]string `form:"action,omitempty" json:"action,omitempty"`
 
-	// Assignee Only assignments to that name, me or @owner, also when opened.
+	// Assignee Only assignments to this name, me, @owner or @machine, or on opening.
 	Assignee *string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// ExcludeSelf Leave out the caller's own events.
@@ -1592,7 +1593,7 @@ type ListIssuesParams struct {
 	// Label Items carrying every one of these labels.
 	Label *[]string `form:"label,omitempty" json:"label,omitempty"`
 
-	// Assignee Items assigned to every one of these names, @me or @owner.
+	// Assignee Items assigned to all of these names, @me, @owner or @machine.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// Limit Defaults to 100.
@@ -1616,7 +1617,7 @@ type ListPullsParams struct {
 	// Label Items carrying every one of these labels.
 	Label *[]string `form:"label,omitempty" json:"label,omitempty"`
 
-	// Assignee Items assigned to every one of these names, @me or @owner.
+	// Assignee Items assigned to all of these names, @me, @owner or @machine.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
 	// Limit Defaults to 100.

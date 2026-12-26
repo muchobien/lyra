@@ -56,7 +56,8 @@ until stopped, one JSON object per line.
 
 --assignee me waits until an issue or pull request is assigned to you (your
 LYRA_AGENT name, or your login without one): a work queue. Check
-lyra issue list --assignee @me first for work assigned before you started waiting.`,
+lyra issue list --assignee @me first for work assigned before you started waiting.
+--assignee @machine does the same for work assigned to this machine (LYRA_MACHINE).`,
 		Args: ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			params := lyraapi.StreamEventsParams{Action: &actions}
@@ -77,7 +78,12 @@ lyra issue list --assignee @me first for work assigned before you started waitin
 		nil,
 		"only these actions, as glob patterns such as push or repo.* (repeatable)",
 	)
-	flags.StringVar(&assignee, "assignee", "", "only assignments to this login or agent name, me or @owner")
+	flags.StringVar(
+		&assignee,
+		"assignee",
+		"",
+		"only assignments to this login, agent or machine, me, @owner or @machine",
+	)
 	flags.Int64("since", 0, "match events after this event id (default: from now)")
 	addTimeoutFlag(wait, &timeout)
 	flags.Int("count", 1, "print this many events before exiting")

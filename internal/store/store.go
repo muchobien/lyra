@@ -46,6 +46,7 @@ type Actor struct {
 	Via     string `json:"via"`
 	Agent   string `json:"agent,omitempty"`
 	Session string `json:"session,omitempty"`
+	Machine string `json:"machine,omitempty"`
 }
 
 type Repo = queries.Repo
@@ -181,6 +182,7 @@ func addEvent(
 		Via:     actor.Via,
 		Agent:   actor.Agent,
 		Session: actor.Session,
+		Machine: actor.Machine,
 		Data:    string(encoded),
 	})
 }
@@ -219,7 +221,7 @@ func eventsFromRows(rows []queries.Event) []Event {
 			Action: row.Action,
 			Repo:   row.Repo,
 			Item:   row.Item,
-			Actor:  Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session},
+			Actor:  Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
 			Data:   jsontext.Value(row.Data),
 		})
 	}

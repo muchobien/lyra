@@ -27,12 +27,13 @@ Environment:
                 in Claude Code and codex in Codex
   LYRA_SESSION  session id recorded on writes (Lyra-Session header); defaults to the
                 Claude Code or Codex session id
+  LYRA_MACHINE  name of this machine recorded on writes (Lyra-Machine header)
   LYRA_REPO     repository as owner/name for commands that act on one
 
 Config file: $XDG_CONFIG_HOME/lyra/config.json (~/.config/lyra/config.json) sets
-"url" and "token" when LYRA_URL and LYRA_TOKEN are unset, such as
-{"url": "https://lyra.example.com", "token": "..."}. A file with a token must be
-readable only by its owner (chmod 600).
+"url", "token" and "machine" when LYRA_URL, LYRA_TOKEN and LYRA_MACHINE are unset,
+such as {"url": "https://lyra.example.com", "machine": "laptop"}. A file with a token
+must be readable only by its owner (chmod 600).
 
 Repositories are named <owner>/<name>, such as krosf/lyra; create the owner first with
 lyra owner create. Commands that act on a repository take it from --repo (-R), then

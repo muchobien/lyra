@@ -401,6 +401,7 @@ func runHook(ctx context.Context, name string) error {
 		Via:     os.Getenv("LYRA_VIA"),
 		Agent:   os.Getenv("LYRA_AGENT"),
 		Session: os.Getenv("LYRA_SESSION"),
+		Machine: os.Getenv("LYRA_MACHINE"),
 	}
 	if _, err := db.AddEvent(ctx, "push", repo, actor, server.PushEvent{Refs: updates}); err != nil {
 		return err

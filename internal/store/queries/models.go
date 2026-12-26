@@ -35,6 +35,7 @@ type Attachment struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
+	Machine     string    `json:"machine"`
 }
 
 type BranchRule struct {
@@ -64,6 +65,7 @@ type Comment struct {
 	Path      string        `json:"path"`
 	Side      string        `json:"side"`
 	Line      int64         `json:"line"`
+	Machine   string        `json:"machine"`
 }
 
 type Event struct {
@@ -77,6 +79,7 @@ type Event struct {
 	Session string    `json:"session"`
 	Data    string    `json:"data"`
 	Item    int64     `json:"item"`
+	Machine string    `json:"machine"`
 }
 
 type Image struct {
@@ -91,6 +94,7 @@ type Image struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	PushedAt  time.Time `json:"pushed_at"`
+	Machine   string    `json:"machine"`
 }
 
 type Item struct {
@@ -108,6 +112,7 @@ type Item struct {
 	CreatedAt time.Time    `json:"created_at"`
 	UpdatedAt time.Time    `json:"updated_at"`
 	ClosedAt  sql.NullTime `json:"closed_at"`
+	Machine   string       `json:"machine"`
 }
 
 type ItemAssignee struct {
@@ -197,6 +202,7 @@ type Release struct {
 	Session     string       `json:"session"`
 	CreatedAt   time.Time    `json:"created_at"`
 	PublishedAt sql.NullTime `json:"published_at"`
+	Machine     string       `json:"machine"`
 }
 
 type ReleaseAsset struct {
@@ -212,6 +218,7 @@ type ReleaseAsset struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
+	Machine     string    `json:"machine"`
 }
 
 type Repo struct {
@@ -233,6 +240,7 @@ type Review struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	CreatedAt time.Time `json:"created_at"`
+	Machine   string    `json:"machine"`
 }
 
 type Run struct {
@@ -259,6 +267,7 @@ type Run struct {
 	BaseRef          string       `json:"base_ref"`
 	ConcurrencyGroup string       `json:"concurrency_group"`
 	CancelInProgress bool         `json:"cancel_in_progress"`
+	Machine          string       `json:"machine"`
 }
 
 type Runner struct {

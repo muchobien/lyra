@@ -5,6 +5,8 @@ components:
       properties:
         agent:
           type: string
+        machine:
+          type: string
         session:
           type: string
         user:
@@ -508,7 +510,7 @@ components:
       additionalProperties: false
       properties:
         assignees:
-          description: Logins or agent names; @me is the caller, @owner its login.
+          description: Logins, agents or machines; or @me, @owner or @machine.
           items:
             type: string
           type: array
@@ -3182,8 +3184,8 @@ info:
     operation names the scope it needs; "unrestricted" means a token without a repository list. The tailnet identity
     has full access.
 
-    Lyra-Agent and Lyra-Session headers are recorded with every write, and writes return the event_id they recorded.
-    While read-only mode is on, every write returns 503.
+    Lyra-Agent, Lyra-Session and Lyra-Machine headers are recorded with every write, and writes return the event_id they
+    recorded. While read-only mode is on, every write returns 503.
   title: Lyra API
   version: "0"
 openapi: 3.1.0
@@ -3377,12 +3379,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Only assignments to that name, me or @owner, also when opened.
+        - description: Only assignments to this name, me, @owner or @machine, or on opening.
           explode: false
           in: query
           name: assignee
           schema:
-            description: Only assignments to that name, me or @owner, also when opened.
+            description: Only assignments to this name, me, @owner or @machine, or on opening.
             type: string
         - description: Leave out the caller's own events.
           explode: false
@@ -4363,12 +4365,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Items assigned to every one of these names, @me or @owner.
+        - description: Items assigned to all of these names, @me, @owner or @machine.
           explode: true
           in: query
           name: assignee
           schema:
-            description: Items assigned to every one of these names, @me or @owner.
+            description: Items assigned to all of these names, @me, @owner or @machine.
             items:
               type: string
             type: array
@@ -4754,12 +4756,12 @@ paths:
             items:
               type: string
             type: array
-        - description: Items assigned to every one of these names, @me or @owner.
+        - description: Items assigned to all of these names, @me, @owner or @machine.
           explode: true
           in: query
           name: assignee
           schema:
-            description: Items assigned to every one of these names, @me or @owner.
+            description: Items assigned to all of these names, @me, @owner or @machine.
             items:
               type: string
             type: array
