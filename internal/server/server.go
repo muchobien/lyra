@@ -177,8 +177,8 @@ func generateSigningKey(keyFile string) error {
 		return err
 	}
 	slog.Warn(
-		"generated a signing key in the data directory; it exists only there and in backups, "+
-			"so keep it with --signing-key-file",
+		"generated a signing key in the data directory; backups leave it out, "+
+			"so keep a copy and pass it with --signing-key-file",
 		"file", keyFile,
 	)
 	return nil
