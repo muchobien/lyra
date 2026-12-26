@@ -147,6 +147,27 @@ func (e ReviewRequestState) Valid() bool {
 	}
 }
 
+// Defines values for SavePushDeviceRequestEvents.
+const (
+	Assigned SavePushDeviceRequestEvents = "assigned"
+	Finished SavePushDeviceRequestEvents = "finished"
+	Stale    SavePushDeviceRequestEvents = "stale"
+)
+
+// Valid indicates whether the value is a known member of the SavePushDeviceRequestEvents enum.
+func (e SavePushDeviceRequestEvents) Valid() bool {
+	switch e {
+	case Assigned:
+		return true
+	case Finished:
+		return true
+	case Stale:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetRuleRequestMergeMethods.
 const (
 	SetRuleRequestMergeMethodsFf     SetRuleRequestMergeMethods = "ff"
@@ -1038,6 +1059,28 @@ type PullWrite struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+// PushDevice defines model for PushDevice.
+type PushDevice struct {
+	CreatedAt time.Time `json:"created_at"`
+	Endpoint  string    `json:"endpoint"`
+
+	// Error Why the last notification failed; empty when it was sent.
+	Error  string   `json:"error"`
+	Events []string `json:"events"`
+	Id     int64    `json:"id"`
+	Name   string   `json:"name"`
+	Repos  []string `json:"repos"`
+
+	// SentAt When a notification last reached the push service.
+	SentAt *time.Time `json:"sent_at"`
+}
+
+// PushKey defines model for PushKey.
+type PushKey struct {
+	// PublicKey The applicationServerKey a browser subscribes with.
+	PublicKey string `json:"public_key"`
+}
+
 // ReadOnlyRequest defines model for ReadOnlyRequest.
 type ReadOnlyRequest struct {
 	Enabled bool `json:"enabled"`
@@ -1390,6 +1433,26 @@ type RunnerView struct {
 	Uuid       string     `json:"uuid"`
 	Version    string     `json:"version"`
 }
+
+// SavePushDeviceRequest defines model for SavePushDeviceRequest.
+type SavePushDeviceRequest struct {
+	// Auth The subscription's auth secret, in base64url.
+	Auth string `json:"auth"`
+
+	// Endpoint The push subscription's endpoint.
+	Endpoint string                        `json:"endpoint"`
+	Events   []SavePushDeviceRequestEvents `json:"events"`
+	Name     string                        `json:"name"`
+
+	// P256dh The subscription's p256dh key, in base64url.
+	P256dh string `json:"p256dh"`
+
+	// Repos owner/repo or owner/*
+	Repos []string `json:"repos"`
+}
+
+// SavePushDeviceRequestEvents defines model for SavePushDeviceRequest.Events.
+type SavePushDeviceRequestEvents string
 
 // Secret defines model for Secret.
 type Secret struct {
@@ -1952,6 +2015,9 @@ type RenderMarkdownJSONRequestBody = MarkdownRequest
 // CreateOwnerJSONRequestBody defines body for CreateOwner for application/json ContentType.
 type CreateOwnerJSONRequestBody = CreateOwnerRequest
 
+// SavePushDeviceJSONRequestBody defines body for SavePushDevice for application/json ContentType.
+type SavePushDeviceJSONRequestBody = SavePushDeviceRequest
+
 // CreateRepoJSONRequestBody defines body for CreateRepo for application/json ContentType.
 type CreateRepoJSONRequestBody = CreateRepoRequest
 
@@ -2333,6 +2399,52 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/owners/{owner} (the `GetOwner` operationId).
 	GetOwner(ctx context.Context, owner string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPushDevices List the devices the caller gets notifications on
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Corresponds with GET /api/push/devices (the `ListPushDevices` operationId).
+	ListPushDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SavePushDeviceWithBody Add a device, or change the one with this endpoint
+	//
+	// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+	SavePushDeviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SavePushDevice Add a device, or change the one with this endpoint
+	//
+	// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+	SavePushDevice(ctx context.Context, body SavePushDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePushDevice Stop notifications on a device
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Corresponds with DELETE /api/push/devices/{id} (the `DeletePushDevice` operationId).
+	DeletePushDevice(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestPushDevice Send a test notification to a device
+	//
+	// Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+	//
+	// Corresponds with POST /api/push/devices/{id}/test (the `TestPushDevice` operationId).
+	TestPushDevice(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPushKey The key browsers subscribe to notifications with
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Corresponds with GET /api/push/key (the `GetPushKey` operationId).
+	GetPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRepos List the repositories the caller can read
 	//
@@ -3794,6 +3906,112 @@ func (c *Client) DeleteOwner(ctx context.Context, owner string, reqEditors ...Re
 // Corresponds with GET /api/owners/{owner} (the `GetOwner` operationId).
 func (c *Client) GetOwner(ctx context.Context, owner string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOwnerRequest(c.Server, owner)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPushDevices List the devices the caller gets notifications on
+//
+// Scope: admin, unrestricted.
+//
+// Corresponds with GET /api/push/devices (the `ListPushDevices` operationId).
+func (c *Client) ListPushDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPushDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SavePushDeviceWithBody Add a device, or change the one with this endpoint
+//
+// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+func (c *Client) SavePushDeviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSavePushDeviceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SavePushDevice Add a device, or change the one with this endpoint
+//
+// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+func (c *Client) SavePushDevice(ctx context.Context, body SavePushDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSavePushDeviceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePushDevice Stop notifications on a device
+//
+// Scope: admin, unrestricted.
+//
+// Corresponds with DELETE /api/push/devices/{id} (the `DeletePushDevice` operationId).
+func (c *Client) DeletePushDevice(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePushDeviceRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestPushDevice Send a test notification to a device
+//
+// Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+//
+// Corresponds with POST /api/push/devices/{id}/test (the `TestPushDevice` operationId).
+func (c *Client) TestPushDevice(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestPushDeviceRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPushKey The key browsers subscribe to notifications with
+//
+// Scope: admin, unrestricted.
+//
+// Corresponds with GET /api/push/key (the `GetPushKey` operationId).
+func (c *Client) GetPushKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPushKeyRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7166,6 +7384,168 @@ func NewGetOwnerRequest(server string, owner string) (*http.Request, error) {
 	}
 
 	operationPath := "/api/owners/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListPushDevicesRequest constructs an http.Request for the ListPushDevices method
+func NewListPushDevicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/push/devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSavePushDeviceRequest calls the generic SavePushDevice builder with application/json body
+func NewSavePushDeviceRequest(server string, body SavePushDeviceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSavePushDeviceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSavePushDeviceRequestWithBody constructs an http.Request for the SavePushDevice method, with any body, and a specified content type
+func NewSavePushDeviceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/push/devices"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePushDeviceRequest constructs an http.Request for the DeletePushDevice method
+func NewDeletePushDeviceRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/push/devices/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTestPushDeviceRequest constructs an http.Request for the TestPushDevice method
+func NewTestPushDeviceRequest(server string, id int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/push/devices/" + pathParam0 + "/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPushKeyRequest constructs an http.Request for the GetPushKey method
+func NewGetPushKeyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/push/key"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -12792,6 +13172,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/owners/{owner} (the `GetOwner` operationId).
 	GetOwnerWithResponse(ctx context.Context, owner string, reqEditors ...RequestEditorFn) (*GetOwnerResponse, error)
 
+	// ListPushDevicesWithResponse List the devices the caller gets notifications on
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/push/devices (the `ListPushDevices` operationId).
+	ListPushDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPushDevicesResponse, error)
+
+	// SavePushDeviceWithBodyWithResponse Add a device, or change the one with this endpoint
+	//
+	// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+	SavePushDeviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SavePushDeviceResponse, error)
+
+	// SavePushDeviceWithResponse Add a device, or change the one with this endpoint
+	//
+	// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+	SavePushDeviceWithResponse(ctx context.Context, body SavePushDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*SavePushDeviceResponse, error)
+
+	// DeletePushDeviceWithResponse Stop notifications on a device
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/push/devices/{id} (the `DeletePushDevice` operationId).
+	DeletePushDeviceWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DeletePushDeviceResponse, error)
+
+	// TestPushDeviceWithResponse Send a test notification to a device
+	//
+	// Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/push/devices/{id}/test (the `TestPushDevice` operationId).
+	TestPushDeviceWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*TestPushDeviceResponse, error)
+
+	// GetPushKeyWithResponse The key browsers subscribe to notifications with
+	//
+	// Scope: admin, unrestricted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/push/key (the `GetPushKey` operationId).
+	GetPushKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPushKeyResponse, error)
+
 	// ListReposWithResponse List the repositories the caller can read
 	//
 	// Scope: read. Branches are left out; get a repository to read them.
@@ -15037,6 +15471,246 @@ func (r GetOwnerResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOwnerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPushDevicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PushDevice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPushDevicesResponse) GetJSON200() *[]PushDevice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPushDevicesResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPushDevicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPushDevicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPushDevicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPushDevicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SavePushDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PushDevice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SavePushDeviceResponse) GetJSON200() *PushDevice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SavePushDeviceResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SavePushDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SavePushDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SavePushDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SavePushDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePushDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedID
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeletePushDeviceResponse) GetJSON200() *DeletedID {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeletePushDeviceResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePushDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePushDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePushDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePushDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestPushDeviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PushDevice
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestPushDeviceResponse) GetJSON200() *PushDevice {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestPushDeviceResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestPushDeviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestPushDeviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestPushDeviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestPushDeviceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPushKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PushKey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPushKeyResponse) GetJSON200() *PushKey {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPushKeyResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPushKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPushKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPushKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPushKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19992,6 +20666,96 @@ func (c *ClientWithResponses) GetOwnerWithResponse(ctx context.Context, owner st
 	return ParseGetOwnerResponse(rsp)
 }
 
+// ListPushDevicesWithResponse List the devices the caller gets notifications on
+//
+// Scope: admin, unrestricted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/push/devices (the `ListPushDevices` operationId).
+func (c *ClientWithResponses) ListPushDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPushDevicesResponse, error) {
+	rsp, err := c.ListPushDevices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPushDevicesResponse(rsp)
+}
+
+// SavePushDeviceWithBodyWithResponse Add a device, or change the one with this endpoint
+//
+// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+func (c *ClientWithResponses) SavePushDeviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SavePushDeviceResponse, error) {
+	rsp, err := c.SavePushDeviceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSavePushDeviceResponse(rsp)
+}
+
+// SavePushDeviceWithResponse Add a device, or change the one with this endpoint
+//
+// Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/push/devices (the `SavePushDevice` operationId).
+func (c *ClientWithResponses) SavePushDeviceWithResponse(ctx context.Context, body SavePushDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*SavePushDeviceResponse, error) {
+	rsp, err := c.SavePushDevice(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSavePushDeviceResponse(rsp)
+}
+
+// DeletePushDeviceWithResponse Stop notifications on a device
+//
+// Scope: admin, unrestricted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/push/devices/{id} (the `DeletePushDevice` operationId).
+func (c *ClientWithResponses) DeletePushDeviceWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DeletePushDeviceResponse, error) {
+	rsp, err := c.DeletePushDevice(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePushDeviceResponse(rsp)
+}
+
+// TestPushDeviceWithResponse Send a test notification to a device
+//
+// Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/push/devices/{id}/test (the `TestPushDevice` operationId).
+func (c *ClientWithResponses) TestPushDeviceWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*TestPushDeviceResponse, error) {
+	rsp, err := c.TestPushDevice(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestPushDeviceResponse(rsp)
+}
+
+// GetPushKeyWithResponse The key browsers subscribe to notifications with
+//
+// Scope: admin, unrestricted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/push/key (the `GetPushKey` operationId).
+func (c *ClientWithResponses) GetPushKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPushKeyResponse, error) {
+	rsp, err := c.GetPushKey(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPushKeyResponse(rsp)
+}
+
 // ListReposWithResponse List the repositories the caller can read
 //
 // Scope: read. Branches are left out; get a repository to read them.
@@ -22564,6 +23328,171 @@ func ParseGetOwnerResponse(rsp *http.Response) (*GetOwnerResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest OwnerGroup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPushDevicesResponse parses an HTTP response from a ListPushDevicesWithResponse call
+func ParseListPushDevicesResponse(rsp *http.Response) (*ListPushDevicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPushDevicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PushDevice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSavePushDeviceResponse parses an HTTP response from a SavePushDeviceWithResponse call
+func ParseSavePushDeviceResponse(rsp *http.Response) (*SavePushDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SavePushDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PushDevice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePushDeviceResponse parses an HTTP response from a DeletePushDeviceWithResponse call
+func ParseDeletePushDeviceResponse(rsp *http.Response) (*DeletePushDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePushDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedID
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestPushDeviceResponse parses an HTTP response from a TestPushDeviceWithResponse call
+func ParseTestPushDeviceResponse(rsp *http.Response) (*TestPushDeviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestPushDeviceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PushDevice
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPushKeyResponse parses an HTTP response from a GetPushKeyWithResponse call
+func ParseGetPushKeyResponse(rsp *http.Response) (*GetPushKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPushKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PushKey
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

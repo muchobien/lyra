@@ -1968,6 +1968,55 @@ components:
         - updated_at
         - closed_at
       type: object
+    PushDevice:
+      additionalProperties: false
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        endpoint:
+          type: string
+        error:
+          description: Why the last notification failed; empty when it was sent.
+          type: string
+        events:
+          items:
+            type: string
+          type: array
+        id:
+          format: int64
+          type: integer
+        name:
+          type: string
+        repos:
+          items:
+            type: string
+          type: array
+        sent_at:
+          description: When a notification last reached the push service.
+          format: date-time
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - name
+        - endpoint
+        - repos
+        - events
+        - created_at
+        - sent_at
+        - error
+      type: object
+    PushKey:
+      additionalProperties: false
+      properties:
+        public_key:
+          description: The applicationServerKey a browser subscribes with.
+          type: string
+      required:
+        - public_key
+      type: object
     ReadOnlyRequest:
       additionalProperties: false
       properties:
@@ -2875,6 +2924,43 @@ components:
         - user
         - created_at
         - last_seen_at
+      type: object
+    SavePushDeviceRequest:
+      additionalProperties: false
+      properties:
+        auth:
+          description: The subscription's auth secret, in base64url.
+          type: string
+        endpoint:
+          description: The push subscription's endpoint.
+          type: string
+        events:
+          items:
+            enum:
+              - assigned
+              - stale
+              - finished
+            type: string
+          minItems: 1
+          type: array
+        name:
+          type: string
+        p256dh:
+          description: The subscription's p256dh key, in base64url.
+          type: string
+        repos:
+          description: owner/repo or owner/*
+          items:
+            type: string
+          minItems: 1
+          type: array
+      required:
+        - name
+        - endpoint
+        - p256dh
+        - auth
+        - repos
+        - events
       type: object
     Secret:
       additionalProperties: false
@@ -4267,6 +4353,127 @@ paths:
       summary: Get an owner with its repositories
       tags:
         - Owners
+  /api/push/devices:
+    get:
+      description: "Scope: admin, unrestricted."
+      operationId: listPushDevices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/PushDevice"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the devices the caller gets notifications on
+      tags:
+        - Notifications
+    put:
+      description: "Scope: admin, unrestricted. The endpoint must be on a push service in --push-services."
+      operationId: savePushDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePushDeviceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushDevice"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Add a device, or change the one with this endpoint
+      tags:
+        - Notifications
+  /api/push/devices/{id}:
+    delete:
+      description: "Scope: admin, unrestricted."
+      operationId: deletePushDevice
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedID"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Stop notifications on a device
+      tags:
+        - Notifications
+  /api/push/devices/{id}/test:
+    post:
+      description: "Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it."
+      operationId: testPushDevice
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushDevice"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Send a test notification to a device
+      tags:
+        - Notifications
+  /api/push/key:
+    get:
+      description: "Scope: admin, unrestricted."
+      operationId: getPushKey
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushKey"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: The key browsers subscribe to notifications with
+      tags:
+        - Notifications
   /api/repos:
     get:
       description: "Scope: read. Branches are left out; get a repository to read them."

@@ -68,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	router.Handle("/static/assets/*", assets)
 	router.Handle("/static/icons/*", assets)
 	router.Handle("/static/manifest.webmanifest", assets)
+	router.Handle("/sw.js", webui.Assets())
 	router.Get("/", s.page(s.uiApplication))
 	router.Get("/settings", s.page(s.uiApplication))
 	router.Get("/artifacts", s.page(s.uiApplication))

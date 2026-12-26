@@ -613,3 +613,35 @@ DELETE FROM upstreams WHERE repo = ?;
 
 -- name: RecordUpstreamSync :exec
 UPDATE upstreams SET default_branch = ?, synced_at = ?, sync_error = ? WHERE repo = ?;
+
+-- name: GetPushState :one
+SELECT * FROM push_state;
+
+-- name: SetPushState :exec
+INSERT OR REPLACE INTO push_state (id, public_key, private_key, event_id) VALUES (1, ?, ?, ?);
+
+-- name: SetPushEvent :exec
+UPDATE push_state SET event_id = ?;
+
+-- name: SavePushDevice :one
+INSERT INTO push_devices (user, name, endpoint, p256dh, auth, repos, events, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (endpoint) DO UPDATE SET
+	user = excluded.user, name = excluded.name, p256dh = excluded.p256dh, auth = excluded.auth,
+	repos = excluded.repos, events = excluded.events, error = ''
+RETURNING *;
+
+-- name: ListPushDevices :many
+SELECT * FROM push_devices ORDER BY id;
+
+-- name: GetPushDevice :one
+SELECT * FROM push_devices WHERE user = ? AND id = ?;
+
+-- name: PushDeviceSent :exec
+UPDATE push_devices SET sent_at = ?, error = '' WHERE id = ?;
+
+-- name: PushDeviceFailed :exec
+UPDATE push_devices SET error = ? WHERE id = ?;
+
+-- name: DeletePushDevice :execrows
+DELETE FROM push_devices WHERE user = ? AND id = ?;

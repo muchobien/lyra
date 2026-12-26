@@ -11,6 +11,7 @@ import (
 
 const (
 	claimRunning    = "running"
+	claimStale      = "stale"
 	claimTTL        = 15 * time.Minute
 	maxClaimNote    = 1024
 	claimNoteTooBig = "note must be at most 1 KiB"

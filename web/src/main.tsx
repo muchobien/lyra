@@ -11,6 +11,10 @@ if (!container) {
 }
 document.head.querySelector("title")?.remove();
 
+navigator.serviceWorker?.addEventListener("message", (event: MessageEvent<{ url: string }>) => {
+  router.history.push(event.data.url);
+});
+
 createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -63,6 +63,7 @@ func OpenAPI() *huma.OpenAPI {
 
 func (s *Server) registerAPI(api huma.API) {
 	s.registerAccount(api)
+	s.registerPushDevices(api)
 	s.registerOwners(api)
 	s.registerRepos(api)
 	s.registerEvents(api)
@@ -128,6 +129,33 @@ func (s *Server) registerAccount(api huma.API) {
 		Summary:     "Lyra's own commit signing key",
 		Description: "Scope: any. Includes an allowed_signers line for git verify-commit.",
 	}, s.handleSigningKey)
+}
+
+func (s *Server) registerPushDevices(api huma.API) {
+	tags := []string{"Notifications"}
+	devices := "/api/push/devices"
+	register(api, huma.Operation{
+		OperationID: "getPushKey", Method: http.MethodGet, Path: "/api/push/key", Tags: tags,
+		Summary: "The key browsers subscribe to notifications with", Description: "Scope: admin, unrestricted.",
+	}, s.handlePushKey)
+	register(api, huma.Operation{
+		OperationID: "listPushDevices", Method: http.MethodGet, Path: devices, Tags: tags,
+		Summary: "List the devices the caller gets notifications on", Description: "Scope: admin, unrestricted.",
+	}, s.handleListPushDevices)
+	register(api, huma.Operation{
+		OperationID: "savePushDevice", Method: http.MethodPut, Path: devices, Tags: tags,
+		Summary:     "Add a device, or change the one with this endpoint",
+		Description: "Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.",
+	}, s.handleSavePushDevice)
+	register(api, huma.Operation{
+		OperationID: "testPushDevice", Method: http.MethodPost, Path: devices + "/{id}/test", Tags: tags,
+		Summary:     "Send a test notification to a device",
+		Description: "Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.",
+	}, s.handleTestPushDevice)
+	register(api, huma.Operation{
+		OperationID: "deletePushDevice", Method: http.MethodDelete, Path: devices + "/{id}", Tags: tags,
+		Summary: "Stop notifications on a device", Description: "Scope: admin, unrestricted.",
+	}, s.handleDeletePushDevice)
 }
 
 func (s *Server) registerOwners(api huma.API) {

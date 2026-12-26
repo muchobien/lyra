@@ -224,6 +224,27 @@ type Pull struct {
 	ForkSha    string       `json:"fork_sha"`
 }
 
+type PushDevice struct {
+	ID        int64        `json:"id"`
+	User      string       `json:"user"`
+	Name      string       `json:"name"`
+	Endpoint  string       `json:"endpoint"`
+	P256dh    string       `json:"p256dh"`
+	Auth      string       `json:"auth"`
+	Repos     string       `json:"repos"`
+	Events    string       `json:"events"`
+	CreatedAt time.Time    `json:"created_at"`
+	SentAt    sql.NullTime `json:"sent_at"`
+	Error     string       `json:"error"`
+}
+
+type PushState struct {
+	ID         int64  `json:"id"`
+	PublicKey  string `json:"public_key"`
+	PrivateKey []byte `json:"private_key"`
+	EventID    int64  `json:"event_id"`
+}
+
 type Release struct {
 	ID          int64        `json:"id"`
 	Repo        string       `json:"repo"`

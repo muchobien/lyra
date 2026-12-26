@@ -21,6 +21,7 @@ import "@/styles/workspace.css";
 import "@/components/forms/FormDialog/styles.css";
 import "./styles.css";
 import { useConnect, type SettingsProps } from "./connect";
+import { NotificationSettings } from "./Notifications";
 import { UpstreamSettings } from "./Upstream";
 
 export function Settings({ scope }: SettingsProps) {
@@ -611,6 +612,8 @@ export function Settings({ scope }: SettingsProps) {
         </FormDialog>
       </>
     );
+  } else if (area === "notifications") {
+    content = <NotificationSettings />;
   } else if (area === "runners") {
     content = (
       <>

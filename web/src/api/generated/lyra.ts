@@ -94,6 +94,8 @@ import type {
   PullPatch,
   PullView,
   PullWrite,
+  PushDevice,
+  PushKey,
   ReadOnlyRequest,
   RegistryCollected,
   Release,
@@ -119,6 +121,7 @@ import type {
   RunnerToken,
   RunnerTokenCreated,
   RunnerView,
+  SavePushDeviceRequest,
   Secret,
   SecretSet,
   SetRuleRequest,
@@ -2438,6 +2441,476 @@ export function useGetOwner<TData = Awaited<ReturnType<typeof getOwner>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetOwnerQueryOptions(owner,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPushDevicesUrl = () => {
+
+
+
+
+  return `/api/push/devices`
+}
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the devices the caller gets notifications on
+ */
+export const listPushDevices = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<PushDevice[]> => {
+
+  return orvalFetch<PushDevice[]>(getListPushDevicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPushDevicesQueryKey = () => {
+    return [
+    `/api/push/devices`
+    ] as const;
+    }
+
+
+export const getListPushDevicesQueryOptions = <TData = Awaited<ReturnType<typeof listPushDevices>>, TError = ErrorType<ErrorBody>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPushDevicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPushDevices>>> = ({ signal }) => listPushDevices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPushDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof listPushDevices>>>
+export type ListPushDevicesQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the devices the caller gets notifications on
+ */
+export function useListPushDevices<TData = Awaited<ReturnType<typeof listPushDevices>>, TError = ErrorType<ErrorBody>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPushDevices>>,
+          TError,
+          Awaited<ReturnType<typeof listPushDevices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the devices the caller gets notifications on
+ */
+export function useListPushDevices<TData = Awaited<ReturnType<typeof listPushDevices>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPushDevices>>,
+          TError,
+          Awaited<ReturnType<typeof listPushDevices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the devices the caller gets notifications on
+ */
+export function useListPushDevices<TData = Awaited<ReturnType<typeof listPushDevices>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary List the devices the caller gets notifications on
+ */
+export function useListPushDevices<TData = Awaited<ReturnType<typeof listPushDevices>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPushDevices>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPushDevicesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSavePushDeviceUrl = () => {
+
+
+
+
+  return `/api/push/devices`
+}
+
+/**
+ * Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+ * @summary Add a device, or change the one with this endpoint
+ */
+export const savePushDevice = async (savePushDeviceRequest: SavePushDeviceRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<PushDevice> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PushDevice>(getSavePushDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(savePushDeviceRequest)
+  }
+);}
+
+
+
+
+
+export const getSavePushDeviceMutationKey = () => ['savePushDevice'] as const;
+
+export const getSavePushDeviceMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePushDevice>>, TError,SavePushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePushDevice>>, TError,SavePushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getSavePushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePushDevice>>, SavePushDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  savePushDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof savePushDevice>>>
+    export type SavePushDeviceMutationBody = SavePushDeviceRequest
+    export type SavePushDeviceMutationError = ErrorType<ErrorBody>
+    export type SavePushDeviceMutationVariables = {data: SavePushDeviceRequest}
+
+    /**
+ * Scope: admin, unrestricted. The endpoint must be on a push service in --push-services.
+ * @summary Add a device, or change the one with this endpoint
+ */
+export const useSavePushDevice = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePushDevice>>, TError,SavePushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePushDevice>>,
+        TError,
+        SavePushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavePushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getDeletePushDeviceUrl = (id: number,) => {
+
+
+
+
+  return `/api/push/devices/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary Stop notifications on a device
+ */
+export const deletePushDevice = async (id: number, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedID> => {
+
+  return orvalFetch<DeletedID>(getDeletePushDeviceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePushDeviceMutationKey = () => ['deletePushDevice'] as const;
+
+export const getDeletePushDeviceMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePushDevice>>, TError,DeletePushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePushDevice>>, TError,DeletePushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getDeletePushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePushDevice>>, DeletePushDeviceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deletePushDevice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof deletePushDevice>>>
+
+    export type DeletePushDeviceMutationError = ErrorType<ErrorBody>
+    export type DeletePushDeviceMutationVariables = {id: number}
+
+    /**
+ * Scope: admin, unrestricted.
+ * @summary Stop notifications on a device
+ */
+export const useDeletePushDevice = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePushDevice>>, TError,DeletePushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePushDevice>>,
+        TError,
+        DeletePushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeletePushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getTestPushDeviceUrl = (id: number,) => {
+
+
+
+
+  return `/api/push/devices/${encodeURIComponent(String(id))}/test`
+}
+
+/**
+ * Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+ * @summary Send a test notification to a device
+ */
+export const testPushDevice = async (id: number, options?: Parameters<typeof orvalFetch>[1]): Promise<PushDevice> => {
+
+  return orvalFetch<PushDevice>(getTestPushDeviceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getTestPushDeviceMutationKey = () => ['testPushDevice'] as const;
+
+export const getTestPushDeviceMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testPushDevice>>, TError,TestPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testPushDevice>>, TError,TestPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getTestPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testPushDevice>>, TestPushDeviceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  testPushDevice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof testPushDevice>>>
+
+    export type TestPushDeviceMutationError = ErrorType<ErrorBody>
+    export type TestPushDeviceMutationVariables = {id: number}
+
+    /**
+ * Scope: admin, unrestricted. Returns 502 with the reason when the push service refuses it.
+ * @summary Send a test notification to a device
+ */
+export const useTestPushDevice = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testPushDevice>>, TError,TestPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testPushDevice>>,
+        TError,
+        TestPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTestPushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getGetPushKeyUrl = () => {
+
+
+
+
+  return `/api/push/key`
+}
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary The key browsers subscribe to notifications with
+ */
+export const getPushKey = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<PushKey> => {
+
+  return orvalFetch<PushKey>(getGetPushKeyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPushKeyQueryKey = () => {
+    return [
+    `/api/push/key`
+    ] as const;
+    }
+
+
+export const getGetPushKeyQueryOptions = <TData = Awaited<ReturnType<typeof getPushKey>>, TError = ErrorType<ErrorBody>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPushKeyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPushKey>>> = ({ signal }) => getPushKey({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPushKeyQueryResult = NonNullable<Awaited<ReturnType<typeof getPushKey>>>
+export type GetPushKeyQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: admin, unrestricted.
+ * @summary The key browsers subscribe to notifications with
+ */
+export function useGetPushKey<TData = Awaited<ReturnType<typeof getPushKey>>, TError = ErrorType<ErrorBody>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPushKey>>,
+          TError,
+          Awaited<ReturnType<typeof getPushKey>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary The key browsers subscribe to notifications with
+ */
+export function useGetPushKey<TData = Awaited<ReturnType<typeof getPushKey>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPushKey>>,
+          TError,
+          Awaited<ReturnType<typeof getPushKey>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary The key browsers subscribe to notifications with
+ */
+export function useGetPushKey<TData = Awaited<ReturnType<typeof getPushKey>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: admin, unrestricted.
+ * @summary The key browsers subscribe to notifications with
+ */
+export function useGetPushKey<TData = Awaited<ReturnType<typeof getPushKey>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushKey>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPushKeyQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
