@@ -65,8 +65,8 @@ func loadSecretsKey(config Config) ([]byte, error) {
 				return nil, err
 			}
 			slog.Warn(
-				"generated a secrets key in the data directory; it exists only there and in backups, "+
-					"so keep it with --secrets-key-file",
+				"generated a secrets key in the data directory; backups leave it out, "+
+					"so keep a copy and pass it with --secrets-key-file",
 				"file", file,
 			)
 		}
