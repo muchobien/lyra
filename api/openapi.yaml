@@ -314,6 +314,51 @@ components:
         - sha
         - jobs
       type: object
+    Claim:
+      additionalProperties: false
+      properties:
+        claimed_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        holder:
+          $ref: "#/components/schemas/Actor"
+        note:
+          type: string
+        renewed_at:
+          format: date-time
+          type: string
+        state:
+          type: string
+      required:
+        - state
+        - note
+        - holder
+        - claimed_at
+        - renewed_at
+        - expires_at
+      type: object
+    ClaimRequest:
+      additionalProperties: false
+      properties:
+        note:
+          description: What it is doing or waiting for; at most 1 KiB.
+          type: string
+        state:
+          description: Defaults to running.
+          enum:
+            - running
+            - waiting
+          type: string
+        ttl:
+          description: Seconds until it's stale; defaults to 900.
+          format: int64
+          maximum: 86400
+          minimum: 1
+          type: integer
+      type: object
     Comment:
       additionalProperties: false
       properties:
@@ -941,6 +986,8 @@ components:
           $ref: "#/components/schemas/Actor"
         body:
           type: string
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -996,6 +1043,8 @@ components:
           $ref: "#/components/schemas/Actor"
         body:
           type: string
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -1116,6 +1165,8 @@ components:
           $ref: "#/components/schemas/Actor"
         body:
           type: string
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -1515,6 +1566,8 @@ components:
           type: string
         body:
           type: string
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -1612,6 +1665,8 @@ components:
           type: string
         checks:
           $ref: "#/components/schemas/Checks"
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -1719,6 +1774,8 @@ components:
           type: string
         body:
           type: string
+        claim:
+          $ref: "#/components/schemas/Claim"
         closed_at:
           format: date-time
           type:
@@ -2068,6 +2125,28 @@ components:
         - author
         - comments
         - created_at
+      type: object
+    RenewClaimRequest:
+      additionalProperties: false
+      properties:
+        note:
+          description: At most 1 KiB.
+          type:
+            - string
+            - "null"
+        state:
+          enum:
+            - running
+            - waiting
+          type:
+            - string
+            - "null"
+        ttl:
+          description: Seconds; defaults to the claim's.
+          format: int64
+          maximum: 86400
+          minimum: 1
+          type: integer
       type: object
     Repo:
       additionalProperties: false
@@ -4374,6 +4453,13 @@ paths:
             items:
               type: string
             type: array
+        - description: none, running, waiting or stale; ignored for pull requests.
+          explode: false
+          in: query
+          name: claim
+          schema:
+            description: none, running, waiting or stale; ignored for pull requests.
+            type: string
         - description: Defaults to 100.
           explode: false
           in: query
@@ -4536,6 +4622,137 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Edit an issue
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/claim:
+    delete:
+      description: "Scope: write. Another machine's claim needs force."
+      operationId: releaseClaim
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+        - description: Release a claim another machine holds.
+          explode: false
+          in: query
+          name: force
+          schema:
+            description: Release a claim another machine holds.
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Release a claim
+      tags:
+        - Issues
+    patch:
+      description: "Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes."
+      operationId: renewClaim
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenewClaimRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Renew a claim, or change its state or note
+      tags:
+        - Issues
+    post:
+      description: "Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it."
+      operationId: claimIssue
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Claim an open issue to work on it
       tags:
         - Issues
   /api/repos/{owner}/{repo}/issues/{number}/comments:
@@ -4765,6 +4982,13 @@ paths:
             items:
               type: string
             type: array
+        - description: none, running, waiting or stale; ignored for pull requests.
+          explode: false
+          in: query
+          name: claim
+          schema:
+            description: none, running, waiting or stale; ignored for pull requests.
+            type: string
         - description: Defaults to 100.
           explode: false
           in: query

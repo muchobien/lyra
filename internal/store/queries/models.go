@@ -120,6 +120,22 @@ type ItemAssignee struct {
 	Assignee string `json:"assignee"`
 }
 
+type ItemClaim struct {
+	ItemID    int64     `json:"item_id"`
+	State     string    `json:"state"`
+	Note      string    `json:"note"`
+	User      string    `json:"user"`
+	Via       string    `json:"via"`
+	Agent     string    `json:"agent"`
+	Session   string    `json:"session"`
+	Machine   string    `json:"machine"`
+	Ttl       int64     `json:"ttl"`
+	ClaimedAt time.Time `json:"claimed_at"`
+	RenewedAt time.Time `json:"renewed_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Expired   bool      `json:"expired"`
+}
+
 type ItemLabel struct {
 	ItemID  int64 `json:"item_id"`
 	LabelID int64 `json:"label_id"`

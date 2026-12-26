@@ -30,6 +30,7 @@ type Item struct {
 	Labels       []string   `json:"labels"`
 	Assignees    []string   `json:"assignees"`
 	CommentCount int64      `json:"comment_count"`
+	Claim        *Claim     `json:"claim,omitzero"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	ClosedAt     *time.Time `json:"closed_at"`
@@ -165,6 +166,9 @@ func loadItem(ctx context.Context, q *queries.Queries, row queries.Item) (Item, 
 	}
 	item.Labels = append(item.Labels, labels...)
 	item.Assignees = append(item.Assignees, assignees...)
+	if item.Claim, err = loadClaim(ctx, q, row.ID); err != nil {
+		return item, err
+	}
 	item.CommentCount, err = q.CountComments(ctx, row.ID)
 	return item, err
 }
@@ -501,6 +505,11 @@ func (s *Store) EditItem(
 		if lastEvent != 0 {
 			update.UpdatedAt = now()
 			if row, err = q.UpdateItem(ctx, update); err != nil {
+				return err
+			}
+		}
+		if row.State == "closed" {
+			if err := q.DeleteClaim(ctx, row.ID); err != nil {
 				return err
 			}
 		}

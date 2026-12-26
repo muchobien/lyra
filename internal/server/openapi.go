@@ -250,6 +250,7 @@ func (s *Server) registerIssues(api huma.API) {
 		OperationID: "commentIssue", Method: http.MethodPost, Path: issues + "/{number}/comments", Tags: tags,
 		DefaultStatus: http.StatusCreated, Summary: "Comment on an issue", Description: "Scope: write.",
 	}, s.handleCommentItem(kindIssue))
+	s.registerClaims(api)
 	register(api, huma.Operation{
 		OperationID: "listLabels", Method: http.MethodGet, Path: labels, Tags: tags,
 		Summary: "List labels", Description: "Scope: read.",
@@ -262,6 +263,27 @@ func (s *Server) registerIssues(api huma.API) {
 		OperationID: "deleteLabel", Method: http.MethodDelete, Path: labels + "/{label}", Tags: tags,
 		Summary: "Delete a label", Description: "Scope: write.",
 	}, s.handleDeleteLabel)
+}
+
+func (s *Server) registerClaims(api huma.API) {
+	claim := "/api/repos/{owner}/{repo}/issues/{number}/claim"
+	tags := []string{"Issues"}
+	register(api, huma.Operation{
+		OperationID: "claimIssue", Method: http.MethodPost, Path: claim, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Claim an open issue to work on it",
+		Description: "Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. " +
+			"A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.",
+	}, s.handleClaimIssue)
+	register(api, huma.Operation{
+		OperationID: "renewClaim", Method: http.MethodPatch, Path: claim, Tags: tags,
+		Summary: "Renew a claim, or change its state or note",
+		Description: "Scope: write. Only for the login and machine that hold it, also once it's stale. " +
+			"Records an event only when the state or note changes.",
+	}, s.handleRenewClaim)
+	register(api, huma.Operation{
+		OperationID: "releaseClaim", Method: http.MethodDelete, Path: claim, Tags: tags,
+		Summary: "Release a claim", Description: "Scope: write. Another machine's claim needs force.",
+	}, s.handleReleaseClaim)
 }
 
 func (s *Server) registerPulls(api huma.API) {

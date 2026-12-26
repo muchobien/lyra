@@ -1083,6 +1083,15 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deleteClaim = `-- name: DeleteClaim :exec
+DELETE FROM item_claims WHERE item_id = ?
+`
+
+func (q *Queries) DeleteClaim(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteClaim, itemID)
+	return err
+}
+
 const deleteImageDigest = `-- name: DeleteImageDigest :many
 DELETE FROM images WHERE name = ? AND digest = ? RETURNING tag
 `
@@ -1444,6 +1453,31 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+	)
+	return i, err
+}
+
+const getClaim = `-- name: GetClaim :one
+SELECT item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at, expired FROM item_claims WHERE item_id = ?
+`
+
+func (q *Queries) GetClaim(ctx context.Context, itemID int64) (ItemClaim, error) {
+	row := q.db.QueryRowContext(ctx, getClaim, itemID)
+	var i ItemClaim
+	err := row.Scan(
+		&i.ItemID,
+		&i.State,
+		&i.Note,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Ttl,
+		&i.ClaimedAt,
+		&i.RenewedAt,
+		&i.ExpiresAt,
+		&i.Expired,
 	)
 	return i, err
 }
@@ -2387,6 +2421,70 @@ func (q *Queries) ListExpiredArtifacts(ctx context.Context, arg ListExpiredArtif
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.Repo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredClaims = `-- name: ListExpiredClaims :many
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, item_claims.item_id, item_claims.state, item_claims.note, item_claims.user, item_claims.via, item_claims.agent, item_claims.session, item_claims.machine, item_claims.ttl, item_claims.claimed_at, item_claims.renewed_at, item_claims.expires_at, item_claims.expired FROM item_claims
+JOIN items ON items.id = item_claims.item_id
+WHERE NOT item_claims.expired AND item_claims.expires_at <= ?
+ORDER BY items.id
+`
+
+type ListExpiredClaimsRow struct {
+	Item      Item      `json:"item"`
+	ItemClaim ItemClaim `json:"item_claim"`
+}
+
+func (q *Queries) ListExpiredClaims(ctx context.Context, expiresAt time.Time) ([]ListExpiredClaimsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpiredClaims, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpiredClaimsRow
+	for rows.Next() {
+		var i ListExpiredClaimsRow
+		if err := rows.Scan(
+			&i.Item.ID,
+			&i.Item.Repo,
+			&i.Item.Number,
+			&i.Item.Kind,
+			&i.Item.Title,
+			&i.Item.Body,
+			&i.Item.State,
+			&i.Item.User,
+			&i.Item.Via,
+			&i.Item.Agent,
+			&i.Item.Session,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.ClosedAt,
+			&i.Item.Machine,
+			&i.ItemClaim.ItemID,
+			&i.ItemClaim.State,
+			&i.ItemClaim.Note,
+			&i.ItemClaim.User,
+			&i.ItemClaim.Via,
+			&i.ItemClaim.Agent,
+			&i.ItemClaim.Session,
+			&i.ItemClaim.Machine,
+			&i.ItemClaim.Ttl,
+			&i.ItemClaim.ClaimedAt,
+			&i.ItemClaim.RenewedAt,
+			&i.ItemClaim.ExpiresAt,
+			&i.ItemClaim.Expired,
 		); err != nil {
 			return nil, err
 		}
@@ -3810,6 +3908,15 @@ func (q *Queries) ListWaitingJobs(ctx context.Context) ([]Job, error) {
 	return items, nil
 }
 
+const markClaimExpired = `-- name: MarkClaimExpired :exec
+UPDATE item_claims SET expired = 1 WHERE item_id = ?
+`
+
+func (q *Queries) MarkClaimExpired(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, markClaimExpired, itemID)
+	return err
+}
+
 const mergePull = `-- name: MergePull :exec
 UPDATE pulls SET merge_sha = ?, base_sha = ?, merged_at = ? WHERE item_id = ?
 `
@@ -3884,6 +3991,73 @@ func (q *Queries) RemoveItemLabel(ctx context.Context, arg RemoveItemLabelParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const renewClaim = `-- name: RenewClaim :exec
+UPDATE item_claims SET state = ?, note = ?, ttl = ?, renewed_at = ?, expires_at = ?, expired = 0 WHERE item_id = ?
+`
+
+type RenewClaimParams struct {
+	State     string    `json:"state"`
+	Note      string    `json:"note"`
+	Ttl       int64     `json:"ttl"`
+	RenewedAt time.Time `json:"renewed_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	ItemID    int64     `json:"item_id"`
+}
+
+func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
+	_, err := q.db.ExecContext(ctx, renewClaim,
+		arg.State,
+		arg.Note,
+		arg.Ttl,
+		arg.RenewedAt,
+		arg.ExpiresAt,
+		arg.ItemID,
+	)
+	return err
+}
+
+const setClaim = `-- name: SetClaim :exec
+INSERT INTO item_claims (item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (item_id) DO UPDATE SET
+	state = excluded.state, note = excluded.note, user = excluded.user, via = excluded.via,
+	agent = excluded.agent, session = excluded.session, machine = excluded.machine, ttl = excluded.ttl,
+	claimed_at = excluded.claimed_at, renewed_at = excluded.renewed_at, expires_at = excluded.expires_at, expired = 0
+`
+
+type SetClaimParams struct {
+	ItemID    int64     `json:"item_id"`
+	State     string    `json:"state"`
+	Note      string    `json:"note"`
+	User      string    `json:"user"`
+	Via       string    `json:"via"`
+	Agent     string    `json:"agent"`
+	Session   string    `json:"session"`
+	Machine   string    `json:"machine"`
+	Ttl       int64     `json:"ttl"`
+	ClaimedAt time.Time `json:"claimed_at"`
+	RenewedAt time.Time `json:"renewed_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) SetClaim(ctx context.Context, arg SetClaimParams) error {
+	_, err := q.db.ExecContext(ctx, setClaim,
+		arg.ItemID,
+		arg.State,
+		arg.Note,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.Machine,
+		arg.Ttl,
+		arg.ClaimedAt,
+		arg.RenewedAt,
+		arg.ExpiresAt,
+	)
+	return err
 }
 
 const setImageTag = `-- name: SetImageTag :one

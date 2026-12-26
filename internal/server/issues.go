@@ -28,6 +28,8 @@ var nouns = map[string]string{kindIssue: "issue", kindPull: "pull request"}
 
 var issueStates = []string{stateOpen, stateClosed, stateAll}
 
+var claimStates = []string{"none", claimRunning, "waiting", "stale"}
+
 type itemWrite struct {
 	store.Item
 	EventID int64 `json:"event_id,omitzero"`
@@ -100,6 +102,7 @@ type listItemsInput struct {
 	State    string   `query:"state" doc:"open (default), closed or all; merged too for pull requests."`
 	Label    []string `query:"label,explode" doc:"Items carrying every one of these labels."`
 	Assignee []string `query:"assignee,explode" doc:"Items assigned to all of these names, @me, @owner or @machine."`
+	Claim    string   `query:"claim" doc:"none, running, waiting or stale; ignored for pull requests."`
 	Limit    int      `query:"limit" doc:"Defaults to 100."`
 	Q        string   `query:"q" doc:"Search the title or an exact issue/pull request number."`
 	Head     string   `query:"head" doc:"Pull requests from this branch; ignored for issues."`
@@ -176,12 +179,22 @@ func (s *Server) handleListIssues(r *http.Request, input *listItemsInput) (*body
 	if err != nil {
 		return nil, err
 	}
+	if input.Claim != "" && !slices.Contains(claimStates, input.Claim) {
+		return nil, badRequest("claim must be one of " + strings.Join(claimStates, ", "))
+	}
 	items, err := s.store.Items(r.Context(), kindIssue, repo.Name, query.state)
 	if err != nil {
 		return nil, err
 	}
 	matching := []store.Item{}
 	for _, item := range items {
+		claim := "none"
+		if item.Claim != nil {
+			claim = item.Claim.State
+		}
+		if input.Claim != "" && input.Claim != claim {
+			continue
+		}
 		if len(matching) < query.limit && query.matches(item) {
 			matching = append(matching, item)
 		}

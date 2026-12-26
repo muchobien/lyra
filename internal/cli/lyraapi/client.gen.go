@@ -15,6 +15,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ClaimRequestState.
+const (
+	ClaimRequestStateRunning ClaimRequestState = "running"
+	ClaimRequestStateWaiting ClaimRequestState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ClaimRequestState enum.
+func (e ClaimRequestState) Valid() bool {
+	switch e {
+	case ClaimRequestStateRunning:
+		return true
+	case ClaimRequestStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommentRequestSide.
 const (
 	New CommentRequestSide = "new"
@@ -84,6 +102,24 @@ func (e MergeRequestMethod) Valid() bool {
 	case MergeRequestMethodFf:
 		return true
 	case MergeRequestMethodSquash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RenewClaimRequestState.
+const (
+	RenewClaimRequestStateRunning RenewClaimRequestState = "running"
+	RenewClaimRequestStateWaiting RenewClaimRequestState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the RenewClaimRequestState enum.
+func (e RenewClaimRequestState) Valid() bool {
+	switch e {
+	case RenewClaimRequestStateRunning:
+		return true
+	case RenewClaimRequestStateWaiting:
 		return true
 	default:
 		return false
@@ -265,6 +301,31 @@ type Checks struct {
 	Sha   string  `json:"sha"`
 	State string  `json:"state"`
 }
+
+// Claim defines model for Claim.
+type Claim struct {
+	ClaimedAt time.Time `json:"claimed_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Holder    Actor     `json:"holder"`
+	Note      string    `json:"note"`
+	RenewedAt time.Time `json:"renewed_at"`
+	State     string    `json:"state"`
+}
+
+// ClaimRequest defines model for ClaimRequest.
+type ClaimRequest struct {
+	// Note What it is doing or waiting for; at most 1 KiB.
+	Note *string `json:"note,omitempty"`
+
+	// State Defaults to running.
+	State *ClaimRequestState `json:"state,omitempty"`
+
+	// Ttl Seconds until it's stale; defaults to 900.
+	Ttl *int64 `json:"ttl,omitempty"`
+}
+
+// ClaimRequestState Defaults to running.
+type ClaimRequestState string
 
 // Comment defines model for Comment.
 type Comment struct {
@@ -589,6 +650,7 @@ type Item struct {
 	Assignees    []string   `json:"assignees"`
 	Author       Actor      `json:"author"`
 	Body         string     `json:"body"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -606,6 +668,7 @@ type ItemView struct {
 	Assignees    []string   `json:"assignees"`
 	Author       Actor      `json:"author"`
 	Body         string     `json:"body"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 	Comments     []Comment  `json:"comments"`
@@ -645,6 +708,7 @@ type ItemWrite struct {
 	Assignees    []string   `json:"assignees"`
 	Author       Actor      `json:"author"`
 	Body         string     `json:"body"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -810,6 +874,7 @@ type Pull struct {
 	Base         string     `json:"base"`
 	BaseSha      string     `json:"base_sha"`
 	Body         string     `json:"body"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 
@@ -846,6 +911,7 @@ type PullView struct {
 	BaseSha      string     `json:"base_sha"`
 	Body         string     `json:"body"`
 	Checks       Checks     `json:"checks"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 	Comments     []Comment  `json:"comments"`
@@ -883,6 +949,7 @@ type PullWrite struct {
 	Base         string     `json:"base"`
 	BaseSha      string     `json:"base_sha"`
 	Body         string     `json:"body"`
+	Claim        *Claim     `json:"claim,omitempty"`
 	ClosedAt     *time.Time `json:"closed_at"`
 	CommentCount int64      `json:"comment_count"`
 
@@ -1015,6 +1082,19 @@ type RenderedReview struct {
 	Id        int64     `json:"id"`
 	State     string    `json:"state"`
 }
+
+// RenewClaimRequest defines model for RenewClaimRequest.
+type RenewClaimRequest struct {
+	// Note At most 1 KiB.
+	Note  *string                 `json:"note"`
+	State *RenewClaimRequestState `json:"state"`
+
+	// Ttl Seconds; defaults to the claim's.
+	Ttl *int64 `json:"ttl,omitempty"`
+}
+
+// RenewClaimRequestState defines model for RenewClaimRequest.State.
+type RenewClaimRequestState string
 
 // Repo defines model for Repo.
 type Repo struct {
@@ -1596,6 +1676,9 @@ type ListIssuesParams struct {
 	// Assignee Items assigned to all of these names, @me, @owner or @machine.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
 
+	// Claim none, running, waiting or stale; ignored for pull requests.
+	Claim *string `form:"claim,omitempty" json:"claim,omitempty"`
+
 	// Limit Defaults to 100.
 	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1609,6 +1692,12 @@ type ListIssuesParams struct {
 	Base *string `form:"base,omitempty" json:"base,omitempty"`
 }
 
+// ReleaseClaimParams defines parameters for ReleaseClaim.
+type ReleaseClaimParams struct {
+	// Force Release a claim another machine holds.
+	Force *bool `form:"force,omitempty" json:"force,omitempty"`
+}
+
 // ListPullsParams defines parameters for ListPulls.
 type ListPullsParams struct {
 	// State open (default), closed or all; merged too for pull requests.
@@ -1619,6 +1708,9 @@ type ListPullsParams struct {
 
 	// Assignee Items assigned to all of these names, @me, @owner or @machine.
 	Assignee *[]string `form:"assignee,omitempty" json:"assignee,omitempty"`
+
+	// Claim none, running, waiting or stale; ignored for pull requests.
+	Claim *string `form:"claim,omitempty" json:"claim,omitempty"`
 
 	// Limit Defaults to 100.
 	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1732,6 +1824,12 @@ type CreateIssueJSONRequestBody = CreateIssueRequest
 
 // EditIssueJSONRequestBody defines body for EditIssue for application/json ContentType.
 type EditIssueJSONRequestBody = EditItemRequest
+
+// RenewClaimJSONRequestBody defines body for RenewClaim for application/json ContentType.
+type RenewClaimJSONRequestBody = RenewClaimRequest
+
+// ClaimIssueJSONRequestBody defines body for ClaimIssue for application/json ContentType.
+type ClaimIssueJSONRequestBody = ClaimRequest
 
 // CommentIssueJSONRequestBody defines body for CommentIssue for application/json ContentType.
 type CommentIssueJSONRequestBody = CommentRequest
@@ -2223,6 +2321,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number} (the `EditIssue` operationId).
 	EditIssue(ctx context.Context, owner string, repo string, number int64, body EditIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseClaim Release a claim
+	//
+	// Scope: write. Another machine's claim needs force.
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
+	ReleaseClaim(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenewClaimWithBody Renew a claim, or change its state or note
+	//
+	// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+	RenewClaimWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenewClaim Renew a claim, or change its state or note
+	//
+	// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+	RenewClaim(ctx context.Context, owner string, repo string, number int64, body RenewClaimJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimIssueWithBody Claim an open issue to work on it
+	//
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+	ClaimIssueWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimIssue Claim an open issue to work on it
+	//
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+	ClaimIssue(ctx context.Context, owner string, repo string, number int64, body ClaimIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommentIssueWithBody Comment on an issue
 	//
@@ -3738,6 +3879,99 @@ func (c *Client) EditIssueWithBody(ctx context.Context, owner string, repo strin
 // Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number} (the `EditIssue` operationId).
 func (c *Client) EditIssue(ctx context.Context, owner string, repo string, number int64, body EditIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEditIssueRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseClaim Release a claim
+//
+// Scope: write. Another machine's claim needs force.
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
+func (c *Client) ReleaseClaim(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseClaimRequest(c.Server, owner, repo, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenewClaimWithBody Renew a claim, or change its state or note
+//
+// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+func (c *Client) RenewClaimWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenewClaimRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenewClaim Renew a claim, or change its state or note
+//
+// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+func (c *Client) RenewClaim(ctx context.Context, owner string, repo string, number int64, body RenewClaimJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenewClaimRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimIssueWithBody Claim an open issue to work on it
+//
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+func (c *Client) ClaimIssueWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimIssueRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimIssue Claim an open issue to work on it
+//
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+func (c *Client) ClaimIssue(ctx context.Context, owner string, repo string, number int64, body ClaimIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimIssueRequest(c.Server, owner, repo, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7128,6 +7362,18 @@ func NewListIssuesRequest(server string, owner string, repo string, params *List
 
 		}
 
+		if params.Claim != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "claim", *params.Claim, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
@@ -7344,6 +7590,203 @@ func NewEditIssueRequestWithBody(server string, owner string, repo string, numbe
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReleaseClaimRequest constructs an http.Request for the ReleaseClaim method
+func NewReleaseClaimRequest(server string, owner string, repo string, number int64, params *ReleaseClaimParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/claim"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Force != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "force", *params.Force, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRenewClaimRequest calls the generic RenewClaim builder with application/json body
+func NewRenewClaimRequest(server string, owner string, repo string, number int64, body RenewClaimJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenewClaimRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewRenewClaimRequestWithBody constructs an http.Request for the RenewClaim method, with any body, and a specified content type
+func NewRenewClaimRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/claim"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClaimIssueRequest calls the generic ClaimIssue builder with application/json body
+func NewClaimIssueRequest(server string, owner string, repo string, number int64, body ClaimIssueJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewClaimIssueRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewClaimIssueRequestWithBody constructs an http.Request for the ClaimIssue method, with any body, and a specified content type
+func NewClaimIssueRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/claim"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -7674,6 +8117,18 @@ func NewListPullsRequest(server string, owner string, repo string, params *ListP
 		if params.Assignee != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "assignee", *params.Assignee, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Claim != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "claim", *params.Claim, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -11532,6 +11987,51 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number} (the `EditIssue` operationId).
 	EditIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body EditIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*EditIssueResponse, error)
 
+	// ReleaseClaimWithResponse Release a claim
+	//
+	// Scope: write. Another machine's claim needs force.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
+	ReleaseClaimWithResponse(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*ReleaseClaimResponse, error)
+
+	// RenewClaimWithBodyWithResponse Renew a claim, or change its state or note
+	//
+	// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+	RenewClaimWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenewClaimResponse, error)
+
+	// RenewClaimWithResponse Renew a claim, or change its state or note
+	//
+	// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+	RenewClaimWithResponse(ctx context.Context, owner string, repo string, number int64, body RenewClaimJSONRequestBody, reqEditors ...RequestEditorFn) (*RenewClaimResponse, error)
+
+	// ClaimIssueWithBodyWithResponse Claim an open issue to work on it
+	//
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+	ClaimIssueWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimIssueResponse, error)
+
+	// ClaimIssueWithResponse Claim an open issue to work on it
+	//
+	// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+	ClaimIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body ClaimIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimIssueResponse, error)
+
 	// CommentIssueWithBodyWithResponse Comment on an issue
 	//
 	// Scope: write.
@@ -14170,6 +14670,150 @@ func (r EditIssueResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EditIssueResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseClaimResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReleaseClaimResponse) GetJSON200() *ItemWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseClaimResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseClaimResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseClaimResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseClaimResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseClaimResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenewClaimResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenewClaimResponse) GetJSON200() *ItemWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RenewClaimResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RenewClaimResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenewClaimResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenewClaimResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenewClaimResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClaimIssueResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ClaimIssueResponse) GetJSON201() *ItemWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ClaimIssueResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ClaimIssueResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClaimIssueResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClaimIssueResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClaimIssueResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18180,6 +18824,81 @@ func (c *ClientWithResponses) EditIssueWithResponse(ctx context.Context, owner s
 	return ParseEditIssueResponse(rsp)
 }
 
+// ReleaseClaimWithResponse Release a claim
+//
+// Scope: write. Another machine's claim needs force.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/repos/{owner}/{repo}/issues/{number}/claim (the `ReleaseClaim` operationId).
+func (c *ClientWithResponses) ReleaseClaimWithResponse(ctx context.Context, owner string, repo string, number int64, params *ReleaseClaimParams, reqEditors ...RequestEditorFn) (*ReleaseClaimResponse, error) {
+	rsp, err := c.ReleaseClaim(ctx, owner, repo, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseClaimResponse(rsp)
+}
+
+// RenewClaimWithBodyWithResponse Renew a claim, or change its state or note
+//
+// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+func (c *ClientWithResponses) RenewClaimWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenewClaimResponse, error) {
+	rsp, err := c.RenewClaimWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenewClaimResponse(rsp)
+}
+
+// RenewClaimWithResponse Renew a claim, or change its state or note
+//
+// Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/repos/{owner}/{repo}/issues/{number}/claim (the `RenewClaim` operationId).
+func (c *ClientWithResponses) RenewClaimWithResponse(ctx context.Context, owner string, repo string, number int64, body RenewClaimJSONRequestBody, reqEditors ...RequestEditorFn) (*RenewClaimResponse, error) {
+	rsp, err := c.RenewClaim(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenewClaimResponse(rsp)
+}
+
+// ClaimIssueWithBodyWithResponse Claim an open issue to work on it
+//
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+func (c *ClientWithResponses) ClaimIssueWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimIssueResponse, error) {
+	rsp, err := c.ClaimIssueWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimIssueResponse(rsp)
+}
+
+// ClaimIssueWithResponse Claim an open issue to work on it
+//
+// Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/claim (the `ClaimIssue` operationId).
+func (c *ClientWithResponses) ClaimIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body ClaimIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimIssueResponse, error) {
+	rsp, err := c.ClaimIssue(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimIssueResponse(rsp)
+}
+
 // CommentIssueWithBodyWithResponse Comment on an issue
 //
 // Scope: write.
@@ -20759,6 +21478,105 @@ func ParseEditIssueResponse(rsp *http.Response) (*EditIssueResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseClaimResponse parses an HTTP response from a ReleaseClaimWithResponse call
+func ParseReleaseClaimResponse(rsp *http.Response) (*ReleaseClaimResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseClaimResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenewClaimResponse parses an HTTP response from a RenewClaimWithResponse call
+func ParseRenewClaimResponse(rsp *http.Response) (*RenewClaimResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenewClaimResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClaimIssueResponse parses an HTTP response from a ClaimIssueWithResponse call
+func ParseClaimIssueResponse(rsp *http.Response) (*ClaimIssueResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClaimIssueResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody

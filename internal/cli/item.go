@@ -65,15 +65,17 @@ func (app *app) itemNumber(cmd *cobra.Command, kind itemKind, args []string) (in
 }
 
 func (app *app) issueCommand() *cobra.Command {
-	return app.itemCommand(itemKind{
+	parent := app.itemCommand(itemKind{
 		use:            "issue",
 		noun:           "issue",
 		target:         "<number>",
 		states:         "open, closed or all",
 		prefix:         "issue.",
-		actions:        itemActions,
+		actions:        slices.Concat(itemActions, []string{"claimed", "claim_changed", "released", "claim_expired"}),
 		defaultActions: itemActions,
 	})
+	parent.AddCommand(app.repoScoped(app.issueClaimCommand(), app.issueReleaseCommand())...)
+	return parent
 }
 
 func (app *app) itemCommand(kind itemKind) *cobra.Command {
@@ -161,7 +163,7 @@ func (app *app) itemCreateCommand(kind itemKind) *cobra.Command {
 }
 
 func (app *app) itemListCommand(kind itemKind) *cobra.Command {
-	var state, head, base string
+	var state, claim, head, base string
 	var labels, assignees []string
 	var limit int64
 	list := &cobra.Command{
@@ -181,7 +183,13 @@ func (app *app) itemListCommand(kind itemKind) *cobra.Command {
 				}
 				return app.show(cmd)(app.client.api.ListPulls(cmd.Context(), owner, repo, &params))
 			}
-			params := lyraapi.ListIssuesParams{State: &state, Label: &labels, Assignee: &assignees, Limit: &limit}
+			params := lyraapi.ListIssuesParams{
+				State:    &state,
+				Label:    &labels,
+				Assignee: &assignees,
+				Claim:    &claim,
+				Limit:    &limit,
+			}
 			return app.show(cmd)(app.client.api.ListIssues(cmd.Context(), owner, repo, &params))
 		},
 	}
@@ -199,6 +207,8 @@ func (app *app) itemListCommand(kind itemKind) *cobra.Command {
 	if kind.isPull() {
 		flags.StringVarP(&head, "head", "H", "", "only pull requests from this branch")
 		flags.StringVarP(&base, "base", "B", "", "only pull requests into this branch")
+	} else {
+		flags.StringVar(&claim, "claim", "", "only issues whose claim is none, running, waiting or stale")
 	}
 	return list
 }
