@@ -118,6 +118,32 @@ INSERT OR IGNORE INTO item_assignees (item_id, assignee) VALUES (?, ?);
 -- name: RemoveItemAssignee :execrows
 DELETE FROM item_assignees WHERE item_id = ? AND assignee = ?;
 
+-- name: GetClaim :one
+SELECT * FROM item_claims WHERE item_id = ?;
+
+-- name: SetClaim :exec
+INSERT INTO item_claims (item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (item_id) DO UPDATE SET
+	state = excluded.state, note = excluded.note, user = excluded.user, via = excluded.via,
+	agent = excluded.agent, session = excluded.session, machine = excluded.machine, ttl = excluded.ttl,
+	claimed_at = excluded.claimed_at, renewed_at = excluded.renewed_at, expires_at = excluded.expires_at, expired = 0;
+
+-- name: RenewClaim :exec
+UPDATE item_claims SET state = ?, note = ?, ttl = ?, renewed_at = ?, expires_at = ?, expired = 0 WHERE item_id = ?;
+
+-- name: DeleteClaim :exec
+DELETE FROM item_claims WHERE item_id = ?;
+
+-- name: ListExpiredClaims :many
+SELECT sqlc.embed(items), sqlc.embed(item_claims) FROM item_claims
+JOIN items ON items.id = item_claims.item_id
+WHERE NOT item_claims.expired AND item_claims.expires_at <= ?
+ORDER BY items.id;
+
+-- name: MarkClaimExpired :exec
+UPDATE item_claims SET expired = 1 WHERE item_id = ?;
+
 -- name: CreateLabel :one
 INSERT INTO labels (repo, name, color, description) VALUES (?, ?, ?, ?)
 RETURNING *;

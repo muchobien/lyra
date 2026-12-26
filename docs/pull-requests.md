@@ -6,6 +6,26 @@ login, `@owner` is always the login, so an agent can assign its work to the pers
 for, and `@machine` is the `Lyra-Machine` name.
 Labels must exist before they are applied. Every write returns the `event_id` it recorded.
 
+## Claims
+
+`lyra issue claim <n>` marks an open issue as being worked on, so two sessions don't start the
+same task. While the claim is live, claiming it again is refused with a 409 that names the
+holder, also for the machine that holds it.
+
+- **Holder:** the login and [machine](authentication.md#agents-sessions-and-machines) that
+  claimed it. Any session on that machine can renew or release it. The agent and session are
+  recorded.
+- **State:** `running`, or `waiting` when it needs a person, with an optional `--note` that says
+  what for. `lyra issue claim <n> --renew --state waiting --note "…"` changes them.
+- **Expiry:** a claim that isn't renewed within its `--ttl` (15 minutes by default) becomes
+  `stale`. Lyra records that once, as `issue.claim_expired`, and never restarts anything. Anyone
+  can claim a stale issue; until then its holder can bring the claim back with `--renew`.
+- **Release:** closing the issue releases it, and so does `lyra issue release <n>`. Releasing
+  another machine's claim needs `--force`.
+
+An issue's `claim` field holds all of it, and `lyra issue list --claim none|running|waiting|stale`
+filters by it. Pull requests have no claims.
+
 ## Pull requests
 
 A pull request proposes a branch (`--head`) for another branch in the same repository

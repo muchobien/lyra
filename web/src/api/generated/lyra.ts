@@ -25,6 +25,7 @@ import type {
   BlobResponse,
   BranchView,
   BuildInfo,
+  ClaimRequest,
   CommentRequest,
   CommentWrite,
   Commit,
@@ -90,10 +91,12 @@ import type {
   ReadOnlyRequest,
   RegistryCollected,
   Release,
+  ReleaseClaimParams,
   ReleaseDeleted,
   ReleaseNotes,
   ReleaseWrite,
   RenderedMarkdown,
+  RenewClaimRequest,
   RepoSummary,
   RepoView,
   RerunRunParams,
@@ -4312,6 +4315,285 @@ export const useEditIssue = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getEditIssueMutationOptions(options), queryClient);
+    }
+
+export const getReleaseClaimUrl = (owner: string,
+    repo: string,
+    number: number,
+    params?: ReleaseClaimParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/claim?${stringifiedParams}` : `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/claim`
+}
+
+/**
+ * Scope: write. Another machine's claim needs force.
+ * @summary Release a claim
+ */
+export const releaseClaim = async (owner: string,
+    repo: string,
+    number: number,
+    params?: ReleaseClaimParams, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+  return orvalFetch<ItemWrite>(getReleaseClaimUrl(owner,repo,number,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getReleaseClaimMutationKey = () => ['releaseClaim'] as const;
+
+export const getReleaseClaimMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseClaim>>, TError,ReleaseClaimMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof releaseClaim>>, TError,ReleaseClaimMutationVariables, TContext> => {
+
+const mutationKey = getReleaseClaimMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof releaseClaim>>, ReleaseClaimMutationVariables> = (props) => {
+          const {owner,repo,number,params} = props ?? {};
+
+          return  releaseClaim(owner,repo,number,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReleaseClaimMutationResult = NonNullable<Awaited<ReturnType<typeof releaseClaim>>>
+
+    export type ReleaseClaimMutationError = ErrorType<ErrorBody>
+    export type ReleaseClaimMutationVariables = {owner: string;repo: string;number: number;params?: ReleaseClaimParams}
+
+    /**
+ * Scope: write. Another machine's claim needs force.
+ * @summary Release a claim
+ */
+export const useReleaseClaim = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseClaim>>, TError,ReleaseClaimMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof releaseClaim>>,
+        TError,
+        ReleaseClaimMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReleaseClaimMutationOptions(options), queryClient);
+    }
+
+export const getRenewClaimUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/claim`
+}
+
+/**
+ * Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+ * @summary Renew a claim, or change its state or note
+ */
+export const renewClaim = async (owner: string,
+    repo: string,
+    number: number,
+    renewClaimRequest: RenewClaimRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getRenewClaimUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(renewClaimRequest)
+  }
+);}
+
+
+
+
+
+export const getRenewClaimMutationKey = () => ['renewClaim'] as const;
+
+export const getRenewClaimMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewClaim>>, TError,RenewClaimMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renewClaim>>, TError,RenewClaimMutationVariables, TContext> => {
+
+const mutationKey = getRenewClaimMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewClaim>>, RenewClaimMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  renewClaim(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenewClaimMutationResult = NonNullable<Awaited<ReturnType<typeof renewClaim>>>
+    export type RenewClaimMutationBody = RenewClaimRequest
+    export type RenewClaimMutationError = ErrorType<ErrorBody>
+    export type RenewClaimMutationVariables = {owner: string;repo: string;number: number;data: RenewClaimRequest}
+
+    /**
+ * Scope: write. Only for the login and machine that hold it, also once it's stale. Records an event only when the state or note changes.
+ * @summary Renew a claim, or change its state or note
+ */
+export const useRenewClaim = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewClaim>>, TError,RenewClaimMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof renewClaim>>,
+        TError,
+        RenewClaimMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRenewClaimMutationOptions(options), queryClient);
+    }
+
+export const getClaimIssueUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/claim`
+}
+
+/**
+ * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+ * @summary Claim an open issue to work on it
+ */
+export const claimIssue = async (owner: string,
+    repo: string,
+    number: number,
+    claimRequest: ClaimRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getClaimIssueUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(claimRequest)
+  }
+);}
+
+
+
+
+
+export const getClaimIssueMutationKey = () => ['claimIssue'] as const;
+
+export const getClaimIssueMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimIssue>>, TError,ClaimIssueMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimIssue>>, TError,ClaimIssueMutationVariables, TContext> => {
+
+const mutationKey = getClaimIssueMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimIssue>>, ClaimIssueMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  claimIssue(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClaimIssueMutationResult = NonNullable<Awaited<ReturnType<typeof claimIssue>>>
+    export type ClaimIssueMutationBody = ClaimRequest
+    export type ClaimIssueMutationError = ErrorType<ErrorBody>
+    export type ClaimIssueMutationVariables = {owner: string;repo: string;number: number;data: ClaimRequest}
+
+    /**
+ * Scope: write. Returns 409 while anyone holds a claim that isn't stale, the caller included. A claim that isn't renewed within its ttl becomes stale. Closing the issue releases it.
+ * @summary Claim an open issue to work on it
+ */
+export const useClaimIssue = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimIssue>>, TError,ClaimIssueMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof claimIssue>>,
+        TError,
+        ClaimIssueMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClaimIssueMutationOptions(options), queryClient);
     }
 
 export const getCommentIssueUrl = (owner: string,

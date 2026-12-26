@@ -363,10 +363,20 @@ export interface Image {
   tag: string;
 }
 
+export interface Claim {
+  claimed_at: string;
+  expires_at: string;
+  holder: Actor;
+  note: string;
+  renewed_at: string;
+  state: string;
+}
+
 export interface Item {
   assignees: string[];
   author: Actor;
   body: string;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -393,6 +403,7 @@ export interface ItemWrite {
   assignees: string[];
   author: Actor;
   body: string;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -411,6 +422,7 @@ export interface ItemView {
   assignees: string[];
   author: Actor;
   body: string;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -447,6 +459,57 @@ export interface EditItemRequest {
   state?: EditItemRequestState;
   /** @nullable */
   title?: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type RenewClaimRequestState = typeof RenewClaimRequestState[keyof typeof RenewClaimRequestState] | null;
+
+
+export const RenewClaimRequestState = {
+  running: 'running',
+  waiting: 'waiting',
+} as const;
+
+export interface RenewClaimRequest {
+  /**
+     * At most 1 KiB.
+     * @nullable
+     */
+  note?: string | null;
+  /** @nullable */
+  state?: RenewClaimRequestState;
+  /**
+     * Seconds; defaults to the claim's.
+     * @minimum 1
+     * @maximum 86400
+     */
+  ttl?: number;
+}
+
+/**
+ * Defaults to running.
+ */
+export type ClaimRequestState = typeof ClaimRequestState[keyof typeof ClaimRequestState];
+
+
+export const ClaimRequestState = {
+  running: 'running',
+  waiting: 'waiting',
+} as const;
+
+export interface ClaimRequest {
+  /** What it is doing or waiting for; at most 1 KiB. */
+  note?: string;
+  /** Defaults to running. */
+  state?: ClaimRequestState;
+  /**
+     * Seconds until it's stale; defaults to 900.
+     * @minimum 1
+     * @maximum 86400
+     */
+  ttl?: number;
 }
 
 /**
@@ -517,6 +580,7 @@ export interface Pull {
   base: string;
   base_sha: string;
   body: string;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -624,6 +688,7 @@ export interface PullWrite {
   base: string;
   base_sha: string;
   body: string;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -664,6 +729,7 @@ export interface PullView {
   base_sha: string;
   body: string;
   checks: Checks;
+  claim?: Claim;
   /** @nullable */
   closed_at: string | null;
   comment_count: number;
@@ -1326,6 +1392,8 @@ export type ListIssuesParams = {
   label?: string[];
   /** Items assigned to all of these names, @me, @owner or @machine. */
   assignee?: string[];
+  /** none, running, waiting or stale; ignored for pull requests. */
+  claim?: string;
   /** Defaults to 100. */
   limit?: number;
   /** Search the title or an exact issue/pull request number. */
@@ -1336,6 +1404,11 @@ export type ListIssuesParams = {
   base?: string;
 };
 
+export type ReleaseClaimParams = {
+  /** Release a claim another machine holds. */
+  force?: boolean;
+};
+
 export type ListPullsParams = {
   /** open (default), closed or all; merged too for pull requests. */
   state?: string;
@@ -1343,6 +1416,8 @@ export type ListPullsParams = {
   label?: string[];
   /** Items assigned to all of these names, @me, @owner or @machine. */
   assignee?: string[];
+  /** none, running, waiting or stale; ignored for pull requests. */
+  claim?: string;
   /** Defaults to 100. */
   limit?: number;
   /** Search the title or an exact issue/pull request number. */
