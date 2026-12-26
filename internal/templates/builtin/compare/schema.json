@@ -1,0 +1,15 @@
+{
+  "description": "Before and after screenshots, paired by file name, with a slider, side by side and difference view. Images pair when their paths differ only in the word before or after, or develop or pr.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": { "type": "string", "description": "Markdown shown under the title." },
+    "before": { "type": "string", "description": "Label of the first side; Before by default." },
+    "after": { "type": "string", "description": "Label of the second side; After by default." },
+    "notes": {
+      "type": "object",
+      "description": "Markdown shown with a pair, by pair name: the file name without the word before or after, with spaces for dashes and underscores.",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

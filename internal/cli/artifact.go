@@ -26,6 +26,7 @@ type artifactPublishOptions struct {
 	description string
 	note        string
 	commit      string
+	template    string
 }
 
 func (app *app) artifactCommand() *cobra.Command {
@@ -36,6 +37,7 @@ func (app *app) artifactCommand() *cobra.Command {
 		app.artifactViewCommand(),
 		app.artifactEditCommand(),
 		app.artifactDeleteCommand(),
+		app.artifactTemplatesCommand(),
 	)
 	return artifact
 }
@@ -43,7 +45,7 @@ func (app *app) artifactCommand() *cobra.Command {
 func (app *app) artifactPublishCommand() *cobra.Command {
 	var options artifactPublishOptions
 	publish := &cobra.Command{
-		Use:   "publish <file.html|directory>",
+		Use:   "publish <file|directory>",
 		Short: "Publish a page as an artifact, or as a new version of one",
 		Long: `Publish an HTML file, or a directory with index.html at its root, as an artifact. Hidden files,
 node_modules and symbolic links are left out of a directory.
@@ -54,6 +56,10 @@ is recorded with the pull request's head commit unless --commit names another. -
 repository from --repo, then LYRA_REPO, then the git remote.
 
 With --id, a version is added to that artifact.
+
+With --template, the page is built from a template: pass a directory with the images and files
+the page uses and, for the text, a data.json that fits the template's schema. A template that
+needs no files also takes the JSON file itself. lyra artifact templates lists them.
 
 The output's url always serves the latest version; each entry of versions, newest first, has
 a url that never changes.`,
@@ -77,6 +83,7 @@ a url that never changes.`,
 	flags.StringVarP(&options.description, "description", "d", "", "description")
 	flags.StringVarP(&options.note, "note", "n", "", "what changed in this version")
 	flags.StringVar(&options.commit, "commit", "", "commit this version is for (default: the pull request's head)")
+	flags.StringVar(&options.template, "template", "", "build the page from a template of lyra artifact templates")
 	publish.MarkFlagsMutuallyExclusive("id", "repo")
 	publish.MarkFlagsMutuallyExclusive("id", "pr")
 	publish.MarkFlagsMutuallyExclusive("id", "name")
@@ -112,7 +119,14 @@ func (app *app) publishArtifact(cmd *cobra.Command, source string, options artif
 	case options.id == "" && options.title == "":
 		options.title = base
 	}
-	contentType, content, err := artifactContent(source, info)
+	var contentType string
+	var content io.ReadCloser
+	if options.template == "" {
+		contentType, content, err = artifactContent(source, info)
+	} else {
+		contentType = "application/gzip"
+		content, err = app.templateContent(cmd, source, info, base, options)
+	}
 	if err != nil {
 		return err
 	}
@@ -158,16 +172,23 @@ func artifactContent(source string, info fs.FileInfo) (string, io.ReadCloser, er
 	if _, err := os.Stat(filepath.Join(source, "index.html")); err != nil {
 		return "", nil, UsageError{fmt.Errorf("%s has no index.html", source)}
 	}
-	reader, writer := io.Pipe()
-	go func() {
-		writer.CloseWithError(writeArchive(writer, source))
-	}()
-	return "application/gzip", reader, nil
+	files, err := artifactFiles(source)
+	if err != nil {
+		return "", nil, err
+	}
+	return "application/gzip", archiveReader(source, files, nil), nil
 }
 
-func writeArchive(output io.Writer, source string) error {
-	compressed := gzip.NewWriter(output)
-	archive := tar.NewWriter(compressed)
+func archiveReader(source string, files []string, rendered map[string][]byte) io.ReadCloser {
+	reader, writer := io.Pipe()
+	go func() {
+		writer.CloseWithError(writeArchive(writer, source, files, rendered))
+	}()
+	return reader
+}
+
+func artifactFiles(source string) ([]string, error) {
+	files := []string{}
 	err := filepath.WalkDir(source, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -181,10 +202,29 @@ func writeArchive(output io.Writer, source string) error {
 		if !entry.Type().IsRegular() {
 			return nil
 		}
-		return archiveFile(archive, source, file)
-	})
-	if err != nil {
+		relative, err := filepath.Rel(source, file)
+		files = append(files, filepath.ToSlash(relative))
 		return err
+	})
+	return files, err
+}
+
+func writeArchive(output io.Writer, source string, files []string, rendered map[string][]byte) error {
+	compressed := gzip.NewWriter(output)
+	archive := tar.NewWriter(compressed)
+	for name, content := range rendered {
+		header := &tar.Header{Name: name, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg}
+		if err := archive.WriteHeader(header); err != nil {
+			return err
+		}
+		if _, err := archive.Write(content); err != nil {
+			return err
+		}
+	}
+	for _, file := range files {
+		if err := archiveFile(archive, source, file); err != nil {
+			return err
+		}
 	}
 	if err := archive.Close(); err != nil {
 		return err
@@ -193,11 +233,7 @@ func writeArchive(output io.Writer, source string) error {
 }
 
 func archiveFile(archive *tar.Writer, source, file string) error {
-	relative, err := filepath.Rel(source, file)
-	if err != nil {
-		return err
-	}
-	handle, err := os.Open(file)
+	handle, err := os.Open(filepath.Join(source, filepath.FromSlash(file)))
 	if err != nil {
 		return err
 	}
@@ -206,7 +242,7 @@ func archiveFile(archive *tar.Writer, source, file string) error {
 	if err != nil {
 		return err
 	}
-	header := &tar.Header{Name: filepath.ToSlash(relative), Mode: 0o644, Size: info.Size(), Typeflag: tar.TypeReg}
+	header := &tar.Header{Name: file, Mode: 0o644, Size: info.Size(), Typeflag: tar.TypeReg}
 	if err := archive.WriteHeader(header); err != nil {
 		return err
 	}

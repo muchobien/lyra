@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .option {
+        display: grid;
+        gap: 0.8rem;
+        padding: 1.2rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        &:has(.tag) {
+          border-color: var(--accent);
+        }
+        & > * {
+          min-width: 0;
+        }
+      }
+      .option .tag {
+        justify-self: start;
+      }
+      ul {
+        display: grid;
+        gap: 0.4rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.95rem;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 1.2rem 1fr;
+        &::before {
+          font-weight: 700;
+        }
+      }
+      .pros li::before {
+        content: "+" / "Pro:";
+        color: var(--good);
+      }
+      .cons li::before {
+        content: "−" / "Con:";
+        color: var(--bad);
+      }
+      .reason {
+        margin-bottom: 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>{{.Title}}</h1>
+      <div class="prose">{{markdown .Data.question}}</div>
+    </header>
+
+    {{with .Data.reason}}<div class="prose reason">{{markdown .}}</div>{{end}}
+
+    <main class="options">
+      {{range .Data.options}}
+      <article class="option">
+        {{if .recommended}}<span class="tag">Recommended</span>{{end}}
+        <h2>{{.name}}</h2>
+        {{with .image}}<img class="frame" src="{{file .}}" alt="" />{{end}}
+        {{with .summary}}<div class="prose">{{markdown .}}</div>{{end}}
+        {{with .pros}}<ul class="pros">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+        {{with .cons}}<ul class="cons">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+      </article>
+      {{end}}
+    </main>
+  </body>
+</html>

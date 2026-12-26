@@ -1,0 +1,46 @@
+{
+  "description": "Findings with a summary, key figures and sections of text, tables and images.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary"],
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "description": "The conclusion, in Markdown." },
+    "metrics": {
+      "type": "array",
+      "description": "Key figures.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value"],
+        "properties": {
+          "label": { "type": "string" },
+          "value": { "type": "string" },
+          "note": { "type": "string", "description": "Such as the change from last time." },
+          "tone": { "type": "string", "enum": ["good", "bad"], "description": "Colours the note." }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string" },
+          "body": { "type": "string", "description": "Markdown." },
+          "image": { "type": "string", "description": "Path of an image in the directory." },
+          "table": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["columns", "rows"],
+            "properties": {
+              "columns": { "type": "array", "items": { "type": "string" } },
+              "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}
