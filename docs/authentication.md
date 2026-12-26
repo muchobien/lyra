@@ -31,8 +31,9 @@ lyra token create --name claude --scope write --repo 'krosf/*' --expires 720h
 
 The CLI needs the server URL, from `LYRA_URL` or the `url` of
 `$XDG_CONFIG_HOME/lyra/config.json` (`~/.config/lyra/config.json`). The token comes from
-`LYRA_TOKEN` or the file's `token`. Environment variables win over the file. A file with a
-token must be readable only by its owner (`chmod 600`).
+`LYRA_TOKEN` or the file's `token`, and the [machine name](#agents-sessions-and-machines)
+from `LYRA_MACHINE` or the file's `machine`. Environment variables win over the file. A file
+with a token must be readable only by its owner (`chmod 600`).
 
 ```json
 {"url": "https://lyra.example.com", "token": "..."}
@@ -46,12 +47,19 @@ Every request needs one of the above, except cloning and fetching repositories o
 owners in `--actions-owners`, which works without credentials so runners can fetch actions
 from Lyra. See [hosting actions](actions.md#hosting-actions).
 
-## Agents and sessions
+## Agents, sessions and machines
 
-`Lyra-Agent` and `Lyra-Session` headers (`LYRA_AGENT` and `LYRA_SESSION` in the CLI) are
-recorded with every write and push, so you can tell agents apart. Inside Claude Code or
-Codex, the CLI defaults the agent to `claude` or `codex` and the session to that session's
-id. They also decide who
-"someone else" is when [waiting for events](events.md), and `@me` resolves to the agent
-name when one is set. `@owner` always resolves to the login behind the request: the person
-an agent works for.
+`Lyra-Agent`, `Lyra-Session` and `Lyra-Machine` headers (`LYRA_AGENT`, `LYRA_SESSION` and
+`LYRA_MACHINE` in the CLI) are recorded with every write and push, so you can tell agents and
+the machines they run on apart. Inside Claude Code or Codex, the CLI defaults the agent to
+`claude` or `codex` and the session to that session's id. The machine has no default: name it
+once in the CLI's config file.
+
+The agent and session also decide who "someone else" is when
+[waiting for events](events.md). As assignees:
+
+- `@me` is the agent name when one is set, otherwise the login;
+- `@owner` is always the login behind the request: the person an agent works for;
+- `@machine` is the machine name, and is refused when the request has none.
+
+These names are labels the client sends. They give no permissions.

@@ -27,7 +27,7 @@ func attachmentFromRow(row queries.Attachment) Attachment {
 		Size:        row.Size,
 		SHA256:      row.Sha256,
 		ContentType: row.ContentType,
-		Uploader:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session},
+		Uploader:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
 		CreatedAt:   row.CreatedAt,
 		Repo:        row.Repo,
 		Object:      row.Object,
@@ -46,6 +46,7 @@ func (s *Store) AddAttachment(ctx context.Context, actor Actor, attachment Attac
 		Via:         actor.Via,
 		Agent:       actor.Agent,
 		Session:     actor.Session,
+		Machine:     actor.Machine,
 		CreatedAt:   now(),
 	})
 	if err != nil {

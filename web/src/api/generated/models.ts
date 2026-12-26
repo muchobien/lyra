@@ -43,6 +43,7 @@ export interface StorageCheck {
 
 export interface Actor {
   agent?: string;
+  machine?: string;
   session?: string;
   user: string;
   via: string;
@@ -380,7 +381,7 @@ export interface Item {
 }
 
 export interface CreateIssueRequest {
-  /** Logins or agent names; @me is the caller, @owner its login. */
+  /** Logins, agents or machines; or @me, @owner or @machine. */
   assignees?: string[];
   body?: string;
   /** Labels must exist. */
@@ -1323,7 +1324,7 @@ export type ListIssuesParams = {
   state?: string;
   /** Items carrying every one of these labels. */
   label?: string[];
-  /** Items assigned to every one of these names, @me or @owner. */
+  /** Items assigned to all of these names, @me, @owner or @machine. */
   assignee?: string[];
   /** Defaults to 100. */
   limit?: number;
@@ -1340,7 +1341,7 @@ export type ListPullsParams = {
   state?: string;
   /** Items carrying every one of these labels. */
   label?: string[];
-  /** Items assigned to every one of these names, @me or @owner. */
+  /** Items assigned to all of these names, @me, @owner or @machine. */
   assignee?: string[];
   /** Defaults to 100. */
   limit?: number;

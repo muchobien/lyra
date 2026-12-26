@@ -166,6 +166,11 @@ func (s *Server) handleCreatePull(r *http.Request, input *createPullInput) (*bod
 	if err := checkText(&request.Title, &request.Body); err != nil {
 		return nil, err
 	}
+	id := identityFrom(r)
+	assignees, err := id.resolve(request.Assignees)
+	if err != nil {
+		return nil, err
+	}
 	dir := s.repoDir(repo.Name)
 	branches, err := s.resolvePullBranches(ctx, dir, request.Head, request.Base)
 	if err != nil {
@@ -174,7 +179,6 @@ func (s *Server) handleCreatePull(r *http.Request, input *createPullInput) (*bod
 	if err := s.checkLinearStack(ctx, repo.Name, 0, branches.base); err != nil {
 		return nil, err
 	}
-	id := identityFrom(r)
 	pull, eventID, err := s.store.CreatePull(
 		ctx,
 		repo.Name,
@@ -186,7 +190,7 @@ func (s *Server) handleCreatePull(r *http.Request, input *createPullInput) (*bod
 		branches.headSHA,
 		branches.baseSHA,
 		request.Labels,
-		id.resolve(request.Assignees),
+		assignees,
 	)
 	if err != nil {
 		return nil, missing(err, "repository not found")

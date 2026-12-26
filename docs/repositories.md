@@ -35,6 +35,13 @@ git -c http.extraHeader="Lyra-Agent: claude" push
 Pushing needs `write`; cloning and fetching need `read`. Over HTTPS, use a token as the
 password with any user name. Git prints what a push changed as `remote: lyra: …` lines.
 
+To record the [machine](authentication.md#agents-sessions-and-machines) with every push from
+it, set the header for the Lyra server in its Git configuration:
+
+```sh
+git config --global http.https://lyra.example/.extraHeader "Lyra-Machine: laptop"
+```
+
 ## Go modules
 
 `go get lyra.example/<owner>/<repo>` works: requests with `?go-get=1` for a repository or

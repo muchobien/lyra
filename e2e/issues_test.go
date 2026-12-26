@@ -71,7 +71,7 @@ func TestIssues(test *testing.T) {
 	crash := issue("create", "acme/demo", "--title", "  Crash on start  ", "--body", "Steps:\n\n1. run", "--label", "bug", "--assignee", "@me")
 	if crash.Number != 1 || crash.Title != "Crash on start" || crash.State != "open" || crash.EventID == 0 ||
 		fmt.Sprint(crash.Labels) != "[bug]" || fmt.Sprint(crash.Assignees) != "[e2e-agent]" ||
-		crash.Author != (store.Actor{User: login, Via: "token:admin", Agent: "e2e-agent", Session: "session-123"}) {
+		crash.Author != (store.Actor{User: login, Via: "token:admin", Agent: "e2e-agent", Session: "session-123", Machine: "e2e-machine"}) {
 		test.Errorf("issue create = %+v", crash)
 	}
 	docs := issue("create", "acme/demo", "--title", "Write docs")

@@ -145,7 +145,7 @@ func loadItem(ctx context.Context, q *queries.Queries, row queries.Item) (Item, 
 		Title:     row.Title,
 		Body:      row.Body,
 		State:     row.State,
-		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session},
+		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 		Labels:    []string{},
@@ -231,7 +231,7 @@ func commentFromRow(row queries.Comment) Comment {
 	return Comment{
 		ID:        row.ID,
 		Body:      row.Body,
-		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session},
+		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
 		ReviewID:  row.ReviewID.Int64,
 		LineRef:   LineRef{CommitSHA: row.CommitSha, Path: row.Path, Side: row.Side, Line: row.Line},
 		CreatedAt: row.CreatedAt,
@@ -255,6 +255,7 @@ func createComment(
 		Via:       actor.Via,
 		Agent:     actor.Agent,
 		Session:   actor.Session,
+		Machine:   actor.Machine,
 		CreatedAt: at,
 		ReviewID:  sql.NullInt64{Int64: reviewID, Valid: reviewID != 0},
 		CommitSha: line.CommitSHA,
@@ -281,6 +282,7 @@ func createItem(
 		Via:       actor.Via,
 		Agent:     actor.Agent,
 		Session:   actor.Session,
+		Machine:   actor.Machine,
 		CreatedAt: now(),
 	})
 	if err != nil {

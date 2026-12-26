@@ -49,8 +49,9 @@ func newClient() *client {
 	}
 	configFile := filepath.Join(configDir, "lyra", "config.json")
 	var config struct {
-		URL   string `json:"url"`
-		Token string `json:"token"`
+		URL     string `json:"url"`
+		Token   string `json:"token"`
+		Machine string `json:"machine"`
 	}
 	data, err := os.ReadFile(configFile)
 	if err == nil {
@@ -77,6 +78,7 @@ func newClient() *client {
 		agent = "codex"
 	}
 	session := cmp.Or(os.Getenv("LYRA_SESSION"), os.Getenv("CLAUDE_CODE_SESSION_ID"), os.Getenv("CODEX_SESSION_ID"))
+	machine := cmp.Or(os.Getenv("LYRA_MACHINE"), config.Machine)
 	headers := lyraapi.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 		if configErr != nil {
 			return configErr
@@ -89,6 +91,9 @@ func newClient() *client {
 		}
 		if session != "" {
 			req.Header.Set("Lyra-Session", session)
+		}
+		if machine != "" {
+			req.Header.Set("Lyra-Machine", machine)
 		}
 		return nil
 	})
