@@ -126,6 +126,25 @@ func TestEmbeddedUI(test *testing.T) {
 			test.Fatalf("missing asset %s: HTTP %d, Cache-Control %q", target, response.StatusCode, response.Header.Get("Cache-Control"))
 		}
 	}
+	for target, contentType := range map[string]string{
+		"/static/manifest.webmanifest":       "application/manifest+json",
+		"/static/icons/icon.svg":             "image/svg+xml",
+		"/static/icons/icon-192.png":         "image/png",
+		"/static/icons/icon-512.png":         "image/png",
+		"/static/icons/apple-touch-icon.png": "image/png",
+	} {
+		request, _ := http.NewRequest(http.MethodGet, srv.url+target, nil)
+		request.Header.Set("Tailscale-User-Login", login)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			test.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != contentType ||
+			response.Header.Get("Cache-Control") != "no-cache" {
+			test.Fatalf("web app file %s: HTTP %d, %v", target, response.StatusCode, response.Header)
+		}
+	}
 	request, _ = http.NewRequest(http.MethodGet, srv.url+"/api/code.css", nil)
 	request.Header.Set("Tailscale-User-Login", login)
 	response, err = http.DefaultClient.Do(request)

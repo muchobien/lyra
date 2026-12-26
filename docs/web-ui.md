@@ -4,6 +4,9 @@ The web interface targets current stable Chrome. It follows your system's light/
 appearance initially; the header's appearance control saves your selection for this
 browser. Dialogs, select menus and popovers use the browser's native controls.
 
+Lyra can be installed as an app, with its own icon and window: from the address bar in Chrome,
+or with Add to Home Screen on an iPhone. It still needs a connection to the server.
+
 ## Navigation
 
 `/` lists owners and repositories. The header switches repositories and opens Code,
