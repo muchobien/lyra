@@ -51,6 +51,19 @@ components:
         - label
         - efforts
       type: object
+    AnswerMessageRequest:
+      additionalProperties: false
+      properties:
+        id:
+          format: int64
+          minimum: 1
+          type: integer
+        reason:
+          description: Why it couldn't be sent; at most 1 KiB.
+          type: string
+      required:
+        - id
+      type: object
     Artifact:
       additionalProperties: false
       properties:
@@ -1224,6 +1237,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1287,6 +1303,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1430,6 +1449,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1748,6 +1770,64 @@ components:
       required:
         - method
       type: object
+    Message:
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+        chat:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        kind:
+          description: message or stop
+          type: string
+        machine:
+          type: string
+        reason:
+          description: Why it failed.
+          type: string
+        state:
+          description: waiting, sent, failed or expired
+          type: string
+      required:
+        - id
+        - machine
+        - chat
+        - kind
+        - body
+        - state
+        - reason
+        - created_at
+        - expires_at
+      type: object
+    MessageTerms:
+      additionalProperties: false
+      properties:
+        body:
+          description: What to tell the chat; empty with stop.
+          maxLength: 10000
+          type: string
+        chat:
+          description: The chat that holds the issue's claim.
+          type: string
+        kind:
+          description: stop asks the chat to stop and releases its claim.
+          enum:
+            - message
+            - stop
+          type: string
+      required:
+        - chat
+        - kind
+      type: object
     NameRequest:
       additionalProperties: false
       properties:
@@ -1911,6 +1991,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -2020,6 +2103,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -2126,6 +2212,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -6059,6 +6148,137 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Comment on an issue
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/message:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires."
+      operationId: sendMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Send a message to the chat that works on an issue, or stop it
+      tags:
+        - Issues
+    put:
+      description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed."
+      operationId: answerMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Take a waiting message to deliver it, or say why it failed
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/message/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces."
+      operationId: challengeMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that a message to an issue's chat needs
       tags:
         - Issues
   /api/repos/{owner}/{repo}/issues/{number}/start:

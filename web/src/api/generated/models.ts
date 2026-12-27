@@ -577,6 +577,21 @@ export interface Claim {
   state: string;
 }
 
+export interface Message {
+  body: string;
+  chat: string;
+  created_at: string;
+  expires_at: string;
+  id: number;
+  /** message or stop */
+  kind: string;
+  machine: string;
+  /** Why it failed. */
+  reason: string;
+  /** waiting, sent, failed or expired */
+  state: string;
+}
+
 export interface Start {
   /** The agent to start; without it, the machine's default. */
   agent?: string;
@@ -603,6 +618,8 @@ export interface Item {
   created_at: string;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -632,6 +649,8 @@ export interface ItemWrite {
   event_id?: number;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -652,6 +671,8 @@ export interface ItemView {
   created_at: string;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -777,6 +798,36 @@ export interface CommentWrite {
   side?: string;
 }
 
+export interface AnswerMessageRequest {
+  /** @minimum 1 */
+  id: number;
+  /** Why it couldn't be sent; at most 1 KiB. */
+  reason?: string;
+}
+
+/**
+ * stop asks the chat to stop and releases its claim.
+ */
+export type MessageTermsKind = typeof MessageTermsKind[keyof typeof MessageTermsKind];
+
+
+export const MessageTermsKind = {
+  message: 'message',
+  stop: 'stop',
+} as const;
+
+export interface MessageTerms {
+  /**
+     * What to tell the chat; empty with stop.
+     * @maxLength 10000
+     */
+  body?: string;
+  /** The chat that holds the issue's claim. */
+  chat: string;
+  /** stop asks the chat to stop and releases its claim. */
+  kind: MessageTermsKind;
+}
+
 export interface StartTerms {
   /** An agent the machine offers; without it, the machine's default. */
   agent?: string;
@@ -849,6 +900,8 @@ export interface Pull {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -966,6 +1019,8 @@ export interface PullWrite {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -1010,6 +1065,8 @@ export interface PullView {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   reviews: Review[];

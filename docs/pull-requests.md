@@ -56,6 +56,25 @@ count.
 - **Failing:** `lyra issue release <n> --reason "…"` shows the reason on the issue and
   [notifies](notifications.md).
 
+## Messages to the chat that works on an issue
+
+While a [chat](authentication.md#agents-sessions-and-machines) holds an issue's claim, the web UI
+can send it a message or stop it. Both need a [passkey](authentication.md#passkeys), because the
+chat treats them as the user's own words; a comment on the issue isn't sent to it.
+
+- **Message:** the chat reads it after its current turn.
+- **Stop:** asks the chat to end its work at once, and releases the claim. The chat and its files
+  stay. A stopped issue doesn't start again by itself.
+- **Open questions:** a chat that waits for an answer reads either one after it's answered.
+- **What is signed:** one message, with its text, for that issue and chat. It's refused (HTTP 409)
+  when another chat holds the claim, or while an earlier message waits; Stop replaces that one.
+- **Delivery:** `lyra machine watch` on the chat's machine sends it. The issue's `message` field
+  is `waiting`, then `sent`, or `failed` with the reason. After 10 minutes without an answer from
+  the machine it's `expired`. Another program can take a message with
+  `PUT …/issues/<n>/message` and deliver it itself. Each one can be taken once.
+- **Events:** `issue.message_requested`, which includes the text, `issue.message_sent` and
+  `issue.message_failed`.
+
 ## Pull requests
 
 A pull request proposes a branch (`--head`) for another branch in the same repository

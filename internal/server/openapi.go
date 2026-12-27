@@ -363,6 +363,26 @@ func (s *Server) registerClaims(api huma.API) {
 		Description: "Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 " +
 			"minutes, and is cancelled when the issue is closed or its title, text or assignees change.",
 	}, s.handleStartIssue)
+	message := "/api/repos/{owner}/{repo}/issues/{number}/message"
+	register(api, huma.Operation{
+		OperationID: "challengeMessage", Method: http.MethodPost, Path: message + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that a message to an issue's chat needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or " +
+			"another message is waiting, which stop replaces.",
+	}, s.handleChallengeMessage)
+	register(api, huma.Operation{
+		OperationID: "sendMessage", Method: http.MethodPost, Path: message, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Send a message to the chat that works on an issue, or stop it",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers " +
+			"it; after 10 minutes it expires.",
+	}, s.handleSendMessage)
+	register(api, huma.Operation{
+		OperationID: "answerMessage", Method: http.MethodPut, Path: message, Tags: tags,
+		Summary: "Take a waiting message to deliver it, or say why it failed",
+		Description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. " +
+			"With reason, a taken message is marked as failed.",
+	}, s.handleAnswerMessage)
 }
 
 func (s *Server) registerMachines(api huma.API) {

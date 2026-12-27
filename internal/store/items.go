@@ -33,6 +33,7 @@ type Item struct {
 	CommentCount int64      `json:"comment_count"`
 	Claim        *Claim     `json:"claim,omitzero"`
 	Start        *Start     `json:"start,omitzero"`
+	Message      *Message   `json:"message,omitzero" doc:"The last message sent to the chat that works on it."`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	ClosedAt     *time.Time `json:"closed_at"`
@@ -174,6 +175,9 @@ func loadItem(ctx context.Context, q *queries.Queries, row queries.Item) (Item, 
 		return item, err
 	}
 	if item.Start, err = loadStart(ctx, q, row.ID); err != nil {
+		return item, err
+	}
+	if item.Message, err = loadMessage(ctx, q, row.ID); err != nil {
 		return item, err
 	}
 	item.CommentCount, err = q.CountComments(ctx, row.ID)
@@ -524,6 +528,9 @@ func (s *Store) EditItem(
 		}
 		if row.State == "closed" {
 			if err := q.DeleteClaim(ctx, row.ID); err != nil {
+				return err
+			}
+			if err := q.DeleteMessage(ctx, row.ID); err != nil {
 				return err
 			}
 		}

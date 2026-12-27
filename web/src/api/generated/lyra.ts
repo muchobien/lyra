@@ -20,6 +20,7 @@ import type {
 import type {
   AddArtifactVersionParams,
   AddPasskeyRequest,
+  AnswerMessageRequest,
   Artifact,
   ArtifactWrite,
   AssetWrite,
@@ -90,6 +91,7 @@ import type {
   MarkdownRequest,
   MeView,
   MergeRequest,
+  MessageTerms,
   NameRequest,
   OwnerGroup,
   OwnerWrite,
@@ -6688,6 +6690,291 @@ export const useCommentIssue = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getCommentIssueMutationOptions(options), queryClient);
+    }
+
+export const getSendMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a message to the chat that works on an issue, or stop it
+ */
+export const sendMessage = async (owner: string,
+    repo: string,
+    number: number,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getSendMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getSendMessageMutationKey = () => ['sendMessage'] as const;
+
+export const getSendMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMessage>>, SendMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  sendMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendMessage>>>
+    export type SendMessageMutationBody = SignedRequest
+    export type SendMessageMutationError = ErrorType<ErrorBody>
+    export type SendMessageMutationVariables = {owner: string;repo: string;number: number;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a message to the chat that works on an issue, or stop it
+ */
+export const useSendMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendMessage>>,
+        TError,
+        SendMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendMessageMutationOptions(options), queryClient);
+    }
+
+export const getAnswerMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+ * @summary Take a waiting message to deliver it, or say why it failed
+ */
+export const answerMessage = async (owner: string,
+    repo: string,
+    number: number,
+    answerMessageRequest: AnswerMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getAnswerMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(answerMessageRequest)
+  }
+);}
+
+
+
+
+
+export const getAnswerMessageMutationKey = () => ['answerMessage'] as const;
+
+export const getAnswerMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext> => {
+
+const mutationKey = getAnswerMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerMessage>>, AnswerMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  answerMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerMessageMutationResult = NonNullable<Awaited<ReturnType<typeof answerMessage>>>
+    export type AnswerMessageMutationBody = AnswerMessageRequest
+    export type AnswerMessageMutationError = ErrorType<ErrorBody>
+    export type AnswerMessageMutationVariables = {owner: string;repo: string;number: number;data: AnswerMessageRequest}
+
+    /**
+ * Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+ * @summary Take a waiting message to deliver it, or say why it failed
+ */
+export const useAnswerMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerMessage>>,
+        TError,
+        AnswerMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerMessageMutationOptions(options), queryClient);
+    }
+
+export const getChallengeMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+ * @summary Ask for the signature that a message to an issue's chat needs
+ */
+export const challengeMessage = async (owner: string,
+    repo: string,
+    number: number,
+    messageTerms: MessageTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeMessageMutationKey = () => ['challengeMessage'] as const;
+
+export const getChallengeMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext> => {
+
+const mutationKey = getChallengeMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeMessage>>, ChallengeMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  challengeMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeMessageMutationResult = NonNullable<Awaited<ReturnType<typeof challengeMessage>>>
+    export type ChallengeMessageMutationBody = MessageTerms
+    export type ChallengeMessageMutationError = ErrorType<ErrorBody>
+    export type ChallengeMessageMutationVariables = {owner: string;repo: string;number: number;data: MessageTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+ * @summary Ask for the signature that a message to an issue's chat needs
+ */
+export const useChallengeMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeMessage>>,
+        TError,
+        ChallengeMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeMessageMutationOptions(options), queryClient);
     }
 
 export const getStartIssueUrl = (owner: string,

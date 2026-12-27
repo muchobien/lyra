@@ -8,6 +8,7 @@ import { repositoryQueries } from "@/api/repositoryQueries";
 import { AgentFields, defaultAgent } from "@/components/forms/AgentFields";
 import { FormError } from "@/components/forms/FormError";
 import { signWithPasskey } from "@/utils/passkeys";
+import { MessageForm } from "./MessageForm";
 
 type StartPanelProps = {
   owner: string;
@@ -50,6 +51,9 @@ export function StartPanel({ owner, repo, item, machine, agents, hasPasskey }: S
             {claim.holder.machine && ` on ${claim.holder.machine}`}
           </strong>
         </div>
+        {hasPasskey && claim.holder.machine && claim.holder.chat && (
+          <MessageForm owner={owner} repo={repo} item={item} chat={claim.holder.chat} />
+        )}
       </section>
     );
   }
@@ -74,6 +78,12 @@ export function StartPanel({ owner, repo, item, machine, agents, hasPasskey }: S
             <p className="lyra-workspace-meta">
               It stopped{claim.holder.machine && ` on ${claim.holder.machine}`} without closing the
               issue. Check its chat before starting it again.
+            </p>
+          )}
+          {!claim && item.message?.kind === "stop" && (
+            <p className="lyra-workspace-meta">
+              Stopped from Lyra. Its chat and worktree are still on {item.message.machine}; starting
+              it again makes new ones.
             </p>
           )}
           {request?.state === "failed" && (

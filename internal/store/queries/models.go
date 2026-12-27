@@ -178,6 +178,19 @@ type ItemLabel struct {
 	LabelID int64 `json:"label_id"`
 }
 
+type ItemMessage struct {
+	ID        int64     `json:"id"`
+	ItemID    int64     `json:"item_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	Kind      string    `json:"kind"`
+	Body      string    `json:"body"`
+	State     string    `json:"state"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 type ItemStart struct {
 	ID        int64     `json:"id"`
 	ItemID    int64     `json:"item_id"`

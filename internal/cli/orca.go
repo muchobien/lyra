@@ -98,8 +98,8 @@ func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
 	return agents, err
 }
 
-func sendToChat(ctx context.Context, chat, text string) error {
-	_, err := orca[any](ctx, "agent", "send", "orca_session_id:"+chat, text)
+func sendToChat(ctx context.Context, chat, text string, options ...string) error {
+	_, err := orca[any](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
 	return err
 }
 

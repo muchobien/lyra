@@ -470,6 +470,100 @@ func TestMachineWatchPulls(test *testing.T) {
 	})
 }
 
+func TestMachineWatchMessages(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	passkey := newSoftPasskey(test, srv.origin)
+	challenge := srv.post(http.StatusOK, "/api/passkeys/options", map[string]any{})
+	srv.post(http.StatusCreated, "/api/passkeys", map[string]any{"name": "phone", "credential": passkey.create(challenge)})
+	vega := newWatchedMachine(srv, "acme/inbox")
+	vega.watch()
+	task := srv.task("Task", "repo: app\nDo it")
+	path := fmt.Sprintf("/api/repos/acme/inbox/issues/%d/message", task)
+	message := func(chat, kind, body string) store.MessageTerms {
+		return store.MessageTerms{Chat: chat, Kind: kind, Body: body}
+	}
+	idle := srv.succeed(srv.on("mac", "create", "--title", "Idle")).Number
+	srv.refuse(http.StatusConflict, fmt.Sprintf("/api/repos/acme/inbox/issues/%d/message/challenge", idle), message("chat-1", "stop", ""), "no chat is working")
+	eventually(test, "the task holds its chat", func() bool {
+		claim := srv.view(task).Claim
+		return claim != nil && claim.Holder.Chat == "chat-1"
+	})
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-2", "message", "Hello"), "another chat works on")
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-1", "message", " "), "needs a body")
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-1", "stop", "Hello"), "stop has none")
+	if status, body := call(test, http.MethodPost, srv.origin+path, tailnet(), "{}"); status != http.StatusUnprocessableEntity && status != http.StatusBadRequest {
+		test.Errorf("a message without a signature: HTTP %d, %s", status, body)
+	}
+	send := func(kind, body string) {
+		test.Helper()
+		challenge := srv.post(http.StatusOK, path+"/challenge", message("chat-1", kind, body))
+		srv.post(http.StatusCreated, path, signed(passkey.sign(challenge)))
+	}
+	started := srv.post(http.StatusOK, path+"/challenge", message("chat-1", "message", "Hello"))
+	srv.refuse(http.StatusForbidden, startIssuePath(task), signed(passkey.sign(started)), "for something else")
+
+	send("message", "Use \x1b[31mport 8080")
+	eventually(test, "the message is sent", func() bool { return len(vega.calls("sent")) == 1 })
+	if sent := vega.calls("sent")[0]; !strings.Contains(sent, "orca_session_id:chat-1\n") || !strings.Contains(sent, "confirmed it with their passkey:\n\nUse [31mport 8080\n") || strings.Contains(sent, "--now") {
+		test.Errorf("sent = %q", sent)
+	}
+	state := func() string {
+		status, body := call(test, http.MethodGet, srv.url+strings.TrimSuffix(path, "/message"), bearer(srv.token), "")
+		var issue struct {
+			Message *store.Message `json:"message"`
+		}
+		if status != http.StatusOK || json.Unmarshal(body, &issue) != nil {
+			test.Fatalf("issue: HTTP %d, %s", status, body)
+		}
+		if issue.Message == nil {
+			return "none"
+		}
+		return strings.TrimSpace(issue.Message.Kind + " " + issue.Message.State + " " + issue.Message.Reason)
+	}
+	if got := state(); got != "message sent" {
+		test.Errorf("message = %q", got)
+	}
+	answer := func(machine, body, reason string) {
+		test.Helper()
+		headers := bearer(srv.token)
+		headers["Lyra-Machine"] = machine
+		if status, data := call(test, http.MethodPut, srv.url+path, headers, body); status != http.StatusConflict || !strings.Contains(string(data), reason) {
+			test.Errorf("answer from %s: HTTP %d, %s, want %q", machine, status, data, reason)
+		}
+	}
+	answer("vega", `{"id":1}`, "no longer waiting")
+	answer("mac", `{"id":1,"reason":"No"}`, "is for vega")
+
+	vega.write("orca/gone", "")
+	send("message", "Anyone there?")
+	eventually(test, "the message fails", func() bool { return state() == "message failed orca agent send failed: No such chat" })
+	if claim := srv.view(task).Claim; claim == nil {
+		test.Error("a failed message released the claim")
+	}
+	if err := os.Remove(filepath.Join(vega.home, "orca/gone")); err != nil {
+		test.Fatal(err)
+	}
+
+	send("stop", "")
+	eventually(test, "the claim is released", func() bool { return srv.view(task).Claim == nil })
+	if sent := vega.calls("sent")[1]; !strings.Contains(sent, "The user stopped this task") || !strings.Contains(sent, "\n--now\n") {
+		test.Errorf("stop = %q", sent)
+	}
+	if got := state(); got != "stop sent" {
+		test.Errorf("stop = %q", got)
+	}
+	stopped := time.Now()
+	eventually(test, "another check", func() bool { return vega.state().Checked.After(stopped.Add(time.Second)) })
+	if issue := srv.view(task); issue.Claim != nil || issue.Start != nil || len(vega.launches()) != 1 {
+		test.Errorf("after stop: %+v, %d launches", issue, len(vega.launches()))
+	}
+	srv.pressStart(passkey, task)
+	eventually(test, "the stopped task starts again", func() bool { return len(vega.launches()) == 2 })
+	if got := state(); got != "none" {
+		test.Errorf("message after a new start = %q", got)
+	}
+}
+
 func TestMachineWatchConfig(test *testing.T) {
 	refused := newWatchedMachine(inboxServer{test: test, server: server{url: "http://127.0.0.1:1"}}, "acme/inbox")
 	for reason, config := range map[string]string{
