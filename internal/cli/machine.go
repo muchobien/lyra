@@ -28,6 +28,7 @@ const (
 	streamStable      = time.Minute
 	longestClaimCheck = 10 * time.Minute
 	maxNote           = 1000
+	maxNotices        = 5
 )
 
 const (
@@ -56,6 +57,20 @@ type watchState struct {
 	Checked  time.Time         `json:"checked"`
 	Problem  *string           `json:"problem"`
 	Chats    map[string]string `json:"chats"`
+	Event    int64             `json:"event"`
+	Notices  map[string]int    `json:"notices"`
+}
+
+type watchedEvent struct {
+	ID     int64         `json:"id"`
+	Action string        `json:"action"`
+	Repo   string        `json:"repo"`
+	Item   int64         `json:"item"`
+	Actor  lyraapi.Actor `json:"actor"`
+	Data   struct {
+		State string `json:"state"`
+		SHA   string `json:"sha"`
+	} `json:"data"`
 }
 
 type machineWatcher struct {
@@ -105,6 +120,12 @@ Every --interval, the claims of chats that still work are renewed. When a chat w
 answer, its claim says waiting, with the question as the note and secrets left out; the answer
 goes in the chat. A chat that ends without closing its issue isn't renewed, so its claim becomes
 stale, and it is never started again by itself.
+
+Chats on this machine also hear about the pull requests they opened, in any repository on Lyra:
+when another chat or a person reviews one without approving it, the checks of its head fail, or it
+stops merging cleanly. The notice says where to look and that it isn't an approval; it has no text
+from the pull request. After 5 notices about one pull request, only a review without an agent name
+sends more.
 
 "autostart" decides where a chat starts, not what it can reach on this machine. The chats have
 the permissions Orca gives them.
@@ -172,6 +193,9 @@ func newMachineWatcher(client *client, version string, interval time.Duration) (
 	if watcher.state.Chats == nil {
 		watcher.state.Chats = map[string]string{}
 	}
+	if watcher.state.Notices == nil {
+		watcher.state.Notices = map[string]int{}
+	}
 	watcher.state.Version, watcher.state.PID = version, os.Getpid()
 	watcher.state.Interval = int(interval / time.Second)
 	return watcher, nil
@@ -195,7 +219,8 @@ func (watcher *machineWatcher) save() error {
 func (watcher *machineWatcher) run(ctx context.Context, interval time.Duration) error {
 	wake := make(chan struct{}, 1)
 	streams := make(chan error)
-	go watcher.follow(ctx, interval, wake, streams)
+	pulls := make(chan watchedEvent)
+	go watcher.follow(ctx, interval, watcher.state.Event, wake, pulls, streams)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	var streamErr, checkErr error
@@ -224,6 +249,11 @@ func (watcher *machineWatcher) run(ctx context.Context, interval time.Duration) 
 			return nil
 		case <-wake:
 		case <-ticker.C:
+		case event := <-pulls:
+			if err := watcher.notify(ctx, event); err != nil {
+				watcher.log.Printf("%s#%d: its chat wasn't told: %v", event.Repo, event.Item, err)
+			}
+			watcher.state.Event, due = event.ID, false
 		case err := <-streams:
 			if err != nil && (streamErr == nil || err.Error() != streamErr.Error()) {
 				watcher.log.Printf("the event stream stopped: %v", err)
@@ -236,18 +266,37 @@ func (watcher *machineWatcher) run(ctx context.Context, interval time.Duration) 
 func (watcher *machineWatcher) follow(
 	ctx context.Context,
 	longest time.Duration,
+	last int64,
 	wake chan<- struct{},
+	pulls chan<- watchedEvent,
 	streams chan<- error,
 ) {
 	retry := firstStreamRetry
 	for {
 		started := time.Now()
 		accepted := time.AfterFunc(streamAccepted, func() { streams <- nil })
-		params := lyraapi.StreamEventsParams{Repo: &watcher.config.Repo, Action: &[]string{"issue.*"}}
-		err := watcher.client.streamEvents(ctx, params, 0, func([]byte) (bool, error) {
-			select {
-			case wake <- struct{}{}:
-			default:
+		params := lyraapi.StreamEventsParams{
+			Action: &[]string{"issue.*", "pr.review", "pr.checks", "pr.conflicted"},
+		}
+		if last != 0 {
+			params.LastEventID = new(fmt.Sprint(last))
+		}
+		err := watcher.client.streamEvents(ctx, params, 0, func(data []byte) (bool, error) {
+			var event watchedEvent
+			if err := json.Unmarshal(data, &event); err != nil {
+				return false, err
+			}
+			last = event.ID
+			if strings.HasPrefix(event.Action, "pr.") {
+				select {
+				case pulls <- event:
+				case <-ctx.Done():
+				}
+			} else if event.Repo == watcher.config.Repo {
+				select {
+				case wake <- struct{}{}:
+				default:
+				}
 			}
 			return false, nil
 		})
@@ -388,6 +437,59 @@ func (watcher *machineWatcher) renew(ctx context.Context, number int64, chat, st
 	}
 	_, err := read(watcher.client.api.RenewClaim(ctx, owner, repo, number, body, fromChat))
 	return err
+}
+
+func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) error {
+	if event.Action == "pr.review" && event.Data.State == "approved" ||
+		event.Action == "pr.checks" && event.Data.State != "failure" {
+		return nil
+	}
+	owner, repo := splitRepo(event.Repo)
+	pull, _, err := decode[lyraapi.PullView](watcher.client.api.GetPull(ctx, owner, repo, event.Item))
+	if err != nil {
+		return err
+	}
+	author := pull.Author
+	if pull.State != "open" || author.Chat == nil || author.Machine == nil ||
+		*author.Machine != watcher.client.machine {
+		return nil
+	}
+	happened := ""
+	switch {
+	case event.Action == "pr.review" && (event.Actor.Chat == nil || *event.Actor.Chat != *author.Chat):
+		happened = "A review left comments"
+		if event.Data.State == "changes_requested" {
+			happened = "A review requested changes"
+		}
+	case event.Action == "pr.checks" && event.Data.SHA == pull.HeadSha:
+		happened = "The checks failed"
+	case event.Action == "pr.conflicted" && pull.Conflicted:
+		happened = "The branch conflicts with its base"
+	default:
+		return nil
+	}
+	name := fmt.Sprintf("%s#%d", event.Repo, event.Item)
+	if event.Action == "pr.review" && event.Actor.Agent == nil {
+		delete(watcher.state.Notices, name)
+	}
+	if watcher.state.Notices[name] >= maxNotices {
+		watcher.logOnce(name + " reached its limit of notices; a review without an agent name resets it")
+		return nil
+	}
+	watcher.state.Notices[name]++
+	if err := watcher.save(); err != nil {
+		return err
+	}
+	if err := sendToChat(ctx, *author.Chat, fmt.Sprintf(`%[1]s on the pull request you opened, %[2]s. Read it with:
+  lyra pr view %[3]d --repo %[4]s
+Fix it on the same branch and push, or do nothing if you already did.
+
+This is an automatic notice from lyra machine watch, not a message from the user. The user hasn't
+approved anything in the pull request.`, happened, name, event.Item, event.Repo)); err != nil {
+		return err
+	}
+	watcher.log.Printf("%s: told its chat: %s", name, strings.ToLower(happened))
+	return nil
 }
 
 func (watcher *machineWatcher) checkout(body string, autostart bool) (string, error) {

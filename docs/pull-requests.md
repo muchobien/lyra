@@ -136,6 +136,14 @@ bottom one's base, bottom first:
 - Each review is recorded as `pr.review`, and each line comment as `pr.comment` with its
   position.
 
+## Feedback for the chat that opened it
+
+A pull request records the [machine and chat](authentication.md#agents-sessions-and-machines)
+that opened it. When another chat or a person reviews it without approving it, the checks of its
+head fail, or it stops merging cleanly, `lyra machine watch` on that machine tells the chat where
+to look, so it can push a fix. The notice has no text from the pull request and says that it isn't
+an approval from the user. `lyra machine watch --help` has the rules and the limit.
+
 ## Branch rules
 
 Rules apply to branches whose name matches a glob (`main`, `release/*`). When several match,

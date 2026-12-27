@@ -63,6 +63,11 @@ func startChat(ctx context.Context, folder, name, prompt string) (string, error)
 	return created.Launch.Outcome.SessionID, err
 }
 
+func sendToChat(ctx context.Context, chat, text string) error {
+	_, err := orca[any](ctx, "agent", "send", "orca_session_id:"+chat, text)
+	return err
+}
+
 func listChats(ctx context.Context) (map[string]orcaAgent, error) {
 	listed, err := orca[struct {
 		Agents []orcaAgent `json:"agents"`

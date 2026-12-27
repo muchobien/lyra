@@ -24,6 +24,14 @@ case "$1 $2" in
   number=$(($(ls "$FAKE_ORCA" | grep -c '^launch-') + 1))
   printf '%s\n' "$@" > "$FAKE_ORCA/launch-$number"
   echo '{"ok":true,"result":{"launch":{"outcome":{"sessionId":"chat-'$number'"}}}}' ;;
+"agent send")
+  if [ -e "$FAKE_ORCA/gone" ]; then
+    echo '{"ok":false,"error":{"message":"No such chat"}}'
+    exit 1
+  fi
+  number=$(($(ls "$FAKE_ORCA" | grep -c '^sent-') + 1))
+  printf '%s\n' "$@" > "$FAKE_ORCA/sent-$number"
+  echo '{"ok":true,"result":{"status":"accepted"}}' ;;
 "agent list") cat "$FAKE_ORCA/agents" ;;
 "agent read") cat "$FAKE_ORCA/question" ;;
 esac
@@ -109,16 +117,21 @@ func (machine *watchedMachine) watch() func() {
 
 func (machine *watchedMachine) launches() []string {
 	machine.test.Helper()
-	files, _ := filepath.Glob(filepath.Join(machine.home, "orca", "launch-*"))
-	launches := []string{}
+	return machine.calls("launch")
+}
+
+func (machine *watchedMachine) calls(kind string) []string {
+	machine.test.Helper()
+	files, _ := filepath.Glob(filepath.Join(machine.home, "orca", kind+"-*"))
+	calls := []string{}
 	for _, file := range files {
-		launch, err := os.ReadFile(file)
+		call, err := os.ReadFile(file)
 		if err != nil {
 			machine.test.Fatal(err)
 		}
-		launches = append(launches, string(launch))
+		calls = append(calls, string(call))
 	}
-	return launches
+	return calls
 }
 
 func (machine *watchedMachine) state() (state struct {
@@ -307,6 +320,92 @@ func TestMachineWatchRecovers(test *testing.T) {
 	if count := launched(); count != tasks {
 		test.Errorf("%d launches for %d tasks", count, tasks)
 	}
+}
+
+func TestMachineWatchPulls(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	createRepo(test, srv.server, srv.token, "acme/app")
+	auth := "http.extraHeader=Authorization: Bearer " + srv.token
+	src := newSource(test)
+	push := func(ref string) {
+		test.Helper()
+		mustGit(test, src, "-c", auth, "push", "-q", srv.url+"/acme/app.git", ref)
+	}
+	if err := os.MkdirAll(filepath.Join(src, ".forgejo/workflows"), 0o755); err != nil {
+		test.Fatal(err)
+	}
+	commitFile(test, src, ".forgejo/workflows/pr.yaml", pullWorkflow, "Add the workflow")
+	commitFile(test, src, "app.txt", "one\n", "Add the app")
+	push("main")
+	in := func(env []string, args ...string) {
+		test.Helper()
+		env = append([]string{"LYRA_CHAT=", "LYRA_MACHINE=", "ORCA_AGENT_SESSION_ID="}, env...)
+		if result := startLyraWith(test, srv.server, srv.token, env, append(args, "-R", "acme/app")...)(); result.code != 0 {
+			test.Fatalf("lyra %v: %+v", args, result)
+		}
+	}
+	author := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=author", "LYRA_AGENT=claude"}
+	sibling := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=sibling", "LYRA_AGENT=claude"}
+	reviewer := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=reviewer", "LYRA_AGENT=codex"}
+	for _, pull := range []struct {
+		branch string
+		env    []string
+	}{{"first", author}, {"elsewhere", []string{"LYRA_MACHINE=mac", "LYRA_CHAT=author"}}} {
+		mustGit(test, src, "switch", "-q", "-c", pull.branch, "main")
+		commitFile(test, src, "app.txt", pull.branch+"\n", "Change the app")
+		push(pull.branch)
+		in(pull.env, "pr", "create", "--head", pull.branch, "--title", "Secret title")
+	}
+	vega := newWatchedMachine(srv, "acme/inbox")
+	stop := vega.watch()
+	eventually(test, "the watcher checks", func() bool { return !vega.state().Checked.IsZero() })
+	time.Sleep(time.Second)
+	sent := func(count int, want string) {
+		test.Helper()
+		eventually(test, want, func() bool { return len(vega.calls("sent")) == count })
+		notice := vega.calls("sent")[count-1]
+		for _, part := range []string{"orca_session_id:author\n", want, "lyra pr view 1 --repo acme/app", "not a message from the user"} {
+			if !strings.Contains(notice, part) {
+				test.Errorf("notice lacks %q:\n%s", part, notice)
+			}
+		}
+		if strings.Contains(notice, "Secret title") || strings.Contains(notice, "Do this") {
+			test.Errorf("notice has text from the pull request:\n%s", notice)
+		}
+	}
+
+	in(author, "pr", "review", "1", "--comment", "--body", "Do this")
+	in(reviewer, "pr", "review", "2", "--request-changes", "--body", "Do this")
+	in(sibling, "pr", "review", "1", "--comment", "--body", "Do this")
+	sent(1, "A review left comments")
+	in(reviewer, "pr", "review", "1", "--request-changes", "--body", "Do this")
+	sent(2, "A review requested changes")
+	in(author, "run", "cancel", "1")
+	sent(3, "The checks failed")
+
+	stop()
+	mustGit(test, src, "switch", "-q", "main")
+	commitFile(test, src, "app.txt", "two\n", "Change the same line")
+	push("main")
+	vega.watch()
+	sent(4, "The branch conflicts with its base")
+
+	for number := range 3 {
+		in(reviewer, "pr", "review", "1", "--request-changes", "--body", fmt.Sprintf("Do this %d", number))
+	}
+	eventually(test, "the limit", func() bool { return strings.Contains(vega.logs.String(), "reached its limit") })
+	if count := len(vega.calls("sent")); count != 5 {
+		test.Errorf("%d notices, want 5", count)
+	}
+	if status, body := call(test, http.MethodPost, srv.url+"/api/repos/acme/app/pulls/1/reviews", tailnet(), `{"state":"request_changes","body":"Do this"}`); status != http.StatusCreated {
+		test.Fatalf("review by a person: HTTP %d, %s", status, body)
+	}
+	sent(6, "A review requested changes")
+	vega.write("orca/gone", "")
+	in(reviewer, "pr", "review", "1", "--request-changes", "--body", "Do this")
+	eventually(test, "the missing chat is logged", func() bool {
+		return strings.Contains(vega.logs.String(), "its chat wasn't told: orca agent send failed: No such chat")
+	})
 }
 
 func TestMachineWatchConfig(test *testing.T) {
