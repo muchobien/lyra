@@ -607,11 +607,13 @@ export interface Message {
   created_at: string;
   expires_at: string;
   id: number;
-  /** message or stop */
+  /** message or stop on an issue, review on a pull request */
   kind: string;
   machine: string;
   /** Why it failed. */
   reason: string;
+  /** The review it is about, on a pull request. */
+  review?: number;
   /** waiting, sent, failed or expired */
   state: string;
 }
@@ -1119,6 +1121,20 @@ export interface MergeRequest {
   method: MergeRequestMethod;
   /** Squash commit title; defaults to the title with (#number). */
   title?: string;
+}
+
+export interface ReviewTerms {
+  /**
+     * The review's text, as the chat gets it.
+     * @minLength 1
+     * @maxLength 10000
+     */
+  body: string;
+  /**
+     * The review it is about.
+     * @minimum 1
+     */
+  review: number;
 }
 
 export interface PullPatch {

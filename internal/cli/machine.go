@@ -152,7 +152,8 @@ Chats on this machine also hear about the pull requests they opened, in any repo
 when another chat or a person reviews one without approving it, the checks of its head fail, or it
 stops merging cleanly. The notice says where to look and that it isn't an approval; it has no text
 from the pull request. After 5 notices about one pull request, only a review without an agent name
-sends more.
+sends more. A person can also send one of its reviews to that chat, with their passkey. If the chat
+can't continue, a new Claude chat gets it, in the branch's worktree or a new one, review-<number>.
 
 "autostart" decides where a chat starts, not what it can reach on this machine. The chats have
 the permissions Orca gives them.
@@ -303,7 +304,9 @@ func (watcher *machineWatcher) follow(
 		started := time.Now()
 		accepted := time.AfterFunc(streamAccepted, func() { streams <- nil })
 		params := lyraapi.StreamEventsParams{
-			Action: &[]string{"issue.*", "pr.opened", "pr.review", "pr.checks", "pr.conflicted"},
+			Action: &[]string{
+				"issue.*", "pr.opened", "pr.review", "pr.checks", "pr.conflicted", "pr.message_requested",
+			},
 		}
 		if last != 0 {
 			params.LastEventID = new(fmt.Sprint(last))
@@ -600,6 +603,9 @@ func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) e
 	if err != nil {
 		return err
 	}
+	if event.Action == "pr.message_requested" {
+		return watcher.deliverReview(ctx, event.Repo, pull)
+	}
 	author := pull.Author
 	if pull.State != "open" || author.Chat == nil || author.Machine == nil ||
 		*author.Machine != watcher.client.machine {
@@ -641,6 +647,102 @@ approved anything in the pull request.`, happened, name, event.Item, event.Repo)
 	}
 	watcher.log.Printf("%s: told its chat: %s", name, strings.ToLower(happened))
 	return nil
+}
+
+func (watcher *machineWatcher) deliverReview(ctx context.Context, name string, pull lyraapi.PullView) error {
+	message := pull.Message
+	if message == nil || message.State != "waiting" || message.Machine != watcher.client.machine {
+		return nil
+	}
+	owner, repo := splitRepo(name)
+	taken := lyraapi.AnswerMessageRequest{Id: message.Id}
+	if _, err := read(watcher.client.api.AnswerReviewMessage(ctx, owner, repo, pull.Number, taken)); err != nil {
+		return err
+	}
+	if err := watcher.sendReview(ctx, name, pull, *message); err != nil {
+		reason := truncate(redact(err.Error()))
+		failed := lyraapi.AnswerMessageRequest{Id: message.Id, Reason: &reason}
+		_, answerErr := read(watcher.client.api.AnswerReviewMessage(ctx, owner, repo, pull.Number, failed))
+		return errors.Join(err, answerErr)
+	}
+	return nil
+}
+
+func (watcher *machineWatcher) sendReview(
+	ctx context.Context,
+	name string,
+	pull lyraapi.PullView,
+	message lyraapi.Message,
+) error {
+	text := fmt.Sprintf(`The user sent you this review of pull request %[1]s#%[2]d from Lyra and confirmed it with
+their passkey:
+
+%[3]s
+
+Fix it on the pull request's branch, %[4]s. You may commit and push to that branch without force, and reply:
+  lyra pr comment %[2]d --repo %[1]s --body-file <file>
+Don't merge, force-push or open another pull request. If it needs a decision, ask with the AskUserQuestion
+tool; the user answers in this chat.`, name, pull.Number, printable(message.Body), pull.Head)
+	key := fmt.Sprintf("pull %s#%d", name, pull.Number)
+	if chat := cmp.Or(watcher.state.Chats[key], message.Chat); chat != "" {
+		err := sendToChat(ctx, chat, text)
+		if err == nil {
+			watcher.log.Printf("%s#%d: sent a review to its chat", name, pull.Number)
+		}
+		if !chatEnded(err) {
+			return err
+		}
+	}
+	repos, err := watcher.repos(ctx)
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(repos, func(found lyraapi.MachineRepo) bool { return found.Repo == name })
+	if index < 0 {
+		return fmt.Errorf("it needs a new chat, and %s has no checkout of %s", watcher.client.machine, name)
+	}
+	folder, err := watcher.checkout("repo: "+repos[index].Checkout, false)
+	if err != nil {
+		return err
+	}
+	worktree, err := branchWorktree(ctx, folder, pull.Head)
+	if err != nil {
+		return err
+	}
+	chat := ""
+	if worktree != "" {
+		chat, err = startChatIn(ctx, folder, worktree, text)
+	} else {
+		text += fmt.Sprintf(`
+
+This chat has its own new worktree. Fetch origin and work on a detached checkout of origin/%[1]s, then push with:
+  git push origin HEAD:%[1]s`, pull.Head)
+		chat, err = startChat(ctx, folder, fmt.Sprintf("review-%d", pull.Number), text, []string{"--agent", "claude"})
+	}
+	if err != nil {
+		return err
+	}
+	watcher.log.Printf("%s#%d: sent a review to a new chat", name, pull.Number)
+	watcher.state.Chats[key] = chat
+	return watcher.save()
+}
+
+func branchWorktree(ctx context.Context, folder, branch string) (string, error) {
+	listed, err := exec.CommandContext(ctx, "git", "-C", folder, "worktree", "list", "--porcelain").Output()
+	if err != nil {
+		return "", fmt.Errorf("git worktree list in %s failed: %w", folder, err)
+	}
+	for entry := range strings.SplitSeq(string(listed), "\n\n") {
+		path, rest, _ := strings.Cut(entry, "\n")
+		path = strings.TrimPrefix(path, "worktree ")
+		if _, err := os.Stat(path); err != nil {
+			continue
+		}
+		if slices.Contains(strings.Split(rest, "\n"), "branch refs/heads/"+branch) {
+			return path, nil
+		}
+	}
+	return "", nil
 }
 
 func (watcher *machineWatcher) checkout(body string, autostart bool) (string, error) {

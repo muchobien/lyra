@@ -72,6 +72,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerMachines(api)
 	s.registerPulls(api)
 	s.registerReviews(api)
+	s.registerReviewMessages(api)
 	s.registerGitea(api)
 	s.registerUpstreams(api)
 	s.registerReleases(api)
@@ -382,7 +383,7 @@ func (s *Server) registerClaims(api huma.API) {
 		Summary: "Take a waiting message to deliver it, or say why it failed",
 		Description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. " +
 			"With reason, a taken message is marked as failed.",
-	}, s.handleAnswerMessage)
+	}, s.handleAnswerMessage(kindIssue))
 	tasks := "/api/repos/{owner}/{repo}/tasks"
 	register(api, huma.Operation{
 		OperationID: "challengeTask", Method: http.MethodPost, Path: tasks + "/challenge", Tags: tags,
@@ -527,6 +528,31 @@ func (s *Server) registerReviews(api huma.API) {
 		OperationID: "deleteRule", Method: http.MethodDelete, Path: rules, Tags: tags,
 		Summary: "Delete a branch rule", Description: "Scope: admin.",
 	}, s.handleDeleteRule)
+}
+
+func (s *Server) registerReviewMessages(api huma.API) {
+	tags := []string{"Pull requests"}
+	message := "/api/repos/{owner}/{repo}/pulls/{number}/message"
+	register(api, huma.Operation{
+		OperationID: "challengeReviewMessage", Method: http.MethodPost, Path: message + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that sending a review to an agent needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't " +
+			"opened from a machine, the review has no text, or another one is waiting.",
+	}, s.handleChallengeReview)
+	register(api, huma.Operation{
+		OperationID: "sendReviewMessage", Method: http.MethodPost, Path: message, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Send a review to the chat that opened a pull request",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The machine that opened the " +
+			"pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. " +
+			"Closing or merging the pull request cancels it.",
+	}, s.handleSendReview)
+	register(api, huma.Operation{
+		OperationID: "answerReviewMessage", Method: http.MethodPut, Path: message, Tags: tags,
+		Summary: "Take a waiting review to deliver it, or say why it failed",
+		Description: "Scope: write, from the pull request's machine. A review can be taken once, and is sent from " +
+			"then on. With reason, a taken one is marked as failed, which notifies the login's devices.",
+	}, s.handleAnswerMessage(kindPull))
 }
 
 func (s *Server) registerUpstreams(api huma.API) {

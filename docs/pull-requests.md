@@ -184,6 +184,27 @@ head fail, or it stops merging cleanly, `lyra machine watch` on that machine tel
 to look, so it can push a fix. The notice has no text from the pull request and says that it isn't
 an approval from the user. `lyra machine watch --help` has the rules and the limit.
 
+## Sending a review to the agent
+
+A review with text or line comments, on an open pull request that was opened from a machine, has a
+button to send it to the agent. The dialog shows the exact text, which can be edited, and sending
+it needs a [passkey](authentication.md#passkeys), because the chat treats it as the user's own words.
+
+- **Who gets it:** the chat that opened the pull request, also when it had finished or was closed.
+  When it can't continue, or none was recorded, a new Claude chat on the same machine gets it. That
+  needs a checkout there whose `origin` is that repository on Lyra. It opens in the worktree that has
+  the branch, or in a new one, and later reviews of the pull request go to it too.
+- **What the agent may do:** commit and push to the pull request's branch without force, and
+  comment. The message tells it not to merge or open another pull request.
+- **What is signed:** one review and its text, for that pull request. It's refused (HTTP 409) while
+  another review of the pull request waits.
+- **Delivery:** as with [messages](#messages-to-the-chat-that-works-on-an-issue), through the pull
+  request's `message` field and `PUT …/pulls/<n>/message`. The page says whether it was sent, or why
+  not, and a failure is also [notified](notifications.md#what-is-sent). Closing or merging the pull
+  request cancels a review that waits.
+- **Events:** `pr.message_requested`, which includes the text, `pr.message_sent` and
+  `pr.message_failed`.
+
 ## Branch rules
 
 Rules apply to branches whose name matches a glob (`main`, `release/*`). When several match,

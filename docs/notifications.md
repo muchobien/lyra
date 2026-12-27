@@ -24,9 +24,10 @@ removes devices.
 | Tasks an agent closes | "Task finished on vega". Issues closed without an agent name aren't notified |
 
 Every device is also told when a [passkey](authentication.md#passkeys) is added to its login,
-whatever it chose.
+or when a [review sent to an agent](pull-requests.md#sending-a-review-to-the-agent) can't be
+delivered, whatever it chose.
 
-A notification has the issue's title and opens the issue; its text isn't sent. A newer one
+A notification has the title of the issue or pull request and opens it; its text isn't sent. A newer one
 about the same issue replaces the older one. Notifications are encrypted for the device, so the
 push service sees only when one was sent and to which device.
 

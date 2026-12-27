@@ -26,6 +26,7 @@ const (
 	pushStale    = "stale"
 	pushFinished = "finished"
 	pushPasskey  = "passkey"
+	pushReview   = "review"
 
 	pushSettle   = 3 * time.Second
 	pushMaxAge   = time.Hour
@@ -219,6 +220,7 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 		"issue.start_failed":  pushStale,
 		"issue.closed":        pushFinished,
 		passkeyAdded:          pushPasskey,
+		reviewFailed:          pushReview,
 	}[event.Action]
 	if kind == "" || time.Since(event.At) > pushMaxAge {
 		return "", notification{}, nil
@@ -230,6 +232,18 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 			URL:   "/settings?section=passkeys",
 			Tag:   pushPasskey,
 		}, nil
+	}
+	if kind == pushReview {
+		pull, err := s.store.Item(ctx, kindPull, event.Repo, event.Item)
+		if errors.Is(err, store.ErrNotFound) || err == nil && pull.Message == nil {
+			return "", notification{}, nil
+		}
+		return kind, notification{
+			Title: "Couldn't send a review to " + pull.Author.Machine,
+			Body:  pull.Title,
+			URL:   fmt.Sprintf("/%s/pulls/%d", event.Repo, event.Item),
+			Tag:   fmt.Sprintf("%s#%d", event.Repo, event.Item),
+		}, err
 	}
 	if kind == pushAssigned {
 		select {
@@ -274,7 +288,7 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 
 func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []store.PushDevice) error {
 	wanted := slices.DeleteFunc(slices.Clone(devices), func(device store.PushDevice) bool {
-		if event.Action == passkeyAdded {
+		if event.Action == passkeyAdded || event.Action == reviewFailed {
 			return device.User != event.Actor.User
 		}
 		owner, _, _ := strings.Cut(event.Repo, "/")
@@ -293,7 +307,7 @@ func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []s
 	}
 	var sending sync.WaitGroup
 	for _, device := range wanted {
-		if kind == pushPasskey || slices.Contains(device.Events, kind) {
+		if kind == pushPasskey || kind == pushReview || slices.Contains(device.Events, kind) {
 			sending.Go(func() { s.pushWithRetries(ctx, key, device, message) })
 		}
 	}

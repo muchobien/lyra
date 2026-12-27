@@ -1051,12 +1051,15 @@ type Message struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	Id        int64     `json:"id"`
 
-	// Kind message or stop
+	// Kind message or stop on an issue, review on a pull request
 	Kind    string `json:"kind"`
 	Machine string `json:"machine"`
 
 	// Reason Why it failed.
 	Reason string `json:"reason"`
+
+	// Review The review it is about, on a pull request.
+	Review *int64 `json:"review,omitempty"`
 
 	// State waiting, sent, failed or expired
 	State string `json:"state"`
@@ -1463,6 +1466,15 @@ type ReviewRequest struct {
 
 // ReviewRequestState defines model for ReviewRequest.State.
 type ReviewRequestState string
+
+// ReviewTerms defines model for ReviewTerms.
+type ReviewTerms struct {
+	// Body The review's text, as the chat gets it.
+	Body string `json:"body"`
+
+	// Review The review it is about.
+	Review int64 `json:"review"`
+}
 
 // ReviewWrite defines model for ReviewWrite.
 type ReviewWrite struct {
@@ -2327,6 +2339,15 @@ type CommentPullJSONRequestBody = CommentRequest
 
 // MergePullJSONRequestBody defines body for MergePull for application/json ContentType.
 type MergePullJSONRequestBody = MergeRequest
+
+// SendReviewMessageJSONRequestBody defines body for SendReviewMessage for application/json ContentType.
+type SendReviewMessageJSONRequestBody = SignedRequest
+
+// AnswerReviewMessageJSONRequestBody defines body for AnswerReviewMessage for application/json ContentType.
+type AnswerReviewMessageJSONRequestBody = AnswerMessageRequest
+
+// ChallengeReviewMessageJSONRequestBody defines body for ChallengeReviewMessage for application/json ContentType.
+type ChallengeReviewMessageJSONRequestBody = ReviewTerms
 
 // ReviewPullJSONRequestBody defines body for ReviewPull for application/json ContentType.
 type ReviewPullJSONRequestBody = ReviewRequest
@@ -3351,6 +3372,60 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/merge (the `MergePull` operationId).
 	MergePull(ctx context.Context, owner string, repo string, number int64, body MergePullJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendReviewMessageWithBody Send a review to the chat that opened a pull request
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+	SendReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendReviewMessage Send a review to the chat that opened a pull request
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+	SendReviewMessage(ctx context.Context, owner string, repo string, number int64, body SendReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerReviewMessageWithBody Take a waiting review to deliver it, or say why it failed
+	//
+	// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+	AnswerReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerReviewMessage Take a waiting review to deliver it, or say why it failed
+	//
+	// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+	AnswerReviewMessage(ctx context.Context, owner string, repo string, number int64, body AnswerReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeReviewMessageWithBody Ask for the signature that sending a review to an agent needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+	ChallengeReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeReviewMessage Ask for the signature that sending a review to an agent needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+	ChallengeReviewMessage(ctx context.Context, owner string, repo string, number int64, body ChallengeReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPullPatch Read structured, highlighted diffs and anchored comments
 	//
@@ -5933,6 +6008,120 @@ func (c *Client) MergePullWithBody(ctx context.Context, owner string, repo strin
 // Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/merge (the `MergePull` operationId).
 func (c *Client) MergePull(ctx context.Context, owner string, repo string, number int64, body MergePullJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMergePullRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendReviewMessageWithBody Send a review to the chat that opened a pull request
+//
+// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+func (c *Client) SendReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendReviewMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendReviewMessage Send a review to the chat that opened a pull request
+//
+// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+func (c *Client) SendReviewMessage(ctx context.Context, owner string, repo string, number int64, body SendReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendReviewMessageRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerReviewMessageWithBody Take a waiting review to deliver it, or say why it failed
+//
+// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+func (c *Client) AnswerReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerReviewMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerReviewMessage Take a waiting review to deliver it, or say why it failed
+//
+// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+func (c *Client) AnswerReviewMessage(ctx context.Context, owner string, repo string, number int64, body AnswerReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerReviewMessageRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeReviewMessageWithBody Ask for the signature that sending a review to an agent needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+func (c *Client) ChallengeReviewMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeReviewMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeReviewMessage Ask for the signature that sending a review to an agent needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+func (c *Client) ChallengeReviewMessage(ctx context.Context, owner string, repo string, number int64, body ChallengeReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeReviewMessageRequest(c.Server, owner, repo, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11713,6 +11902,189 @@ func NewMergePullRequestWithBody(server string, owner string, repo string, numbe
 	return req, nil
 }
 
+// NewSendReviewMessageRequest calls the generic SendReviewMessage builder with application/json body
+func NewSendReviewMessageRequest(server string, owner string, repo string, number int64, body SendReviewMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendReviewMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewSendReviewMessageRequestWithBody constructs an http.Request for the SendReviewMessage method, with any body, and a specified content type
+func NewSendReviewMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/pulls/" + pathParam2 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAnswerReviewMessageRequest calls the generic AnswerReviewMessage builder with application/json body
+func NewAnswerReviewMessageRequest(server string, owner string, repo string, number int64, body AnswerReviewMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerReviewMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewAnswerReviewMessageRequestWithBody constructs an http.Request for the AnswerReviewMessage method, with any body, and a specified content type
+func NewAnswerReviewMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/pulls/" + pathParam2 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengeReviewMessageRequest calls the generic ChallengeReviewMessage builder with application/json body
+func NewChallengeReviewMessageRequest(server string, owner string, repo string, number int64, body ChallengeReviewMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengeReviewMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewChallengeReviewMessageRequestWithBody constructs an http.Request for the ChallengeReviewMessage method, with any body, and a specified content type
+func NewChallengeReviewMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/pulls/" + pathParam2 + "/message/challenge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPullPatchRequest constructs an http.Request for the GetPullPatch method
 func NewGetPullPatchRequest(server string, owner string, repo string, number int64) (*http.Request, error) {
 	var err error
@@ -15763,6 +16135,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/merge (the `MergePull` operationId).
 	MergePullWithResponse(ctx context.Context, owner string, repo string, number int64, body MergePullJSONRequestBody, reqEditors ...RequestEditorFn) (*MergePullResponse, error)
+
+	// SendReviewMessageWithBodyWithResponse Send a review to the chat that opened a pull request
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+	SendReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendReviewMessageResponse, error)
+
+	// SendReviewMessageWithResponse Send a review to the chat that opened a pull request
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+	SendReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body SendReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendReviewMessageResponse, error)
+
+	// AnswerReviewMessageWithBodyWithResponse Take a waiting review to deliver it, or say why it failed
+	//
+	// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+	AnswerReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerReviewMessageResponse, error)
+
+	// AnswerReviewMessageWithResponse Take a waiting review to deliver it, or say why it failed
+	//
+	// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+	AnswerReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body AnswerReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerReviewMessageResponse, error)
+
+	// ChallengeReviewMessageWithBodyWithResponse Ask for the signature that sending a review to an agent needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+	ChallengeReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeReviewMessageResponse, error)
+
+	// ChallengeReviewMessageWithResponse Ask for the signature that sending a review to an agent needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+	ChallengeReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeReviewMessageResponse, error)
 
 	// GetPullPatchWithResponse Read structured, highlighted diffs and anchored comments
 	//
@@ -20376,6 +20802,150 @@ func (r MergePullResponse) ContentType() string {
 	return ""
 }
 
+type SendReviewMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendReviewMessageResponse) GetJSON201() *ItemWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendReviewMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendReviewMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendReviewMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendReviewMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendReviewMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerReviewMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerReviewMessageResponse) GetJSON200() *ItemWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AnswerReviewMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerReviewMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerReviewMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerReviewMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerReviewMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengeReviewMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengeReviewMessageResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengeReviewMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengeReviewMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengeReviewMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengeReviewMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengeReviewMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPullPatchResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24779,6 +25349,96 @@ func (c *ClientWithResponses) MergePullWithResponse(ctx context.Context, owner s
 	return ParseMergePullResponse(rsp)
 }
 
+// SendReviewMessageWithBodyWithResponse Send a review to the chat that opened a pull request
+//
+// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+func (c *ClientWithResponses) SendReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendReviewMessageResponse, error) {
+	rsp, err := c.SendReviewMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendReviewMessageResponse(rsp)
+}
+
+// SendReviewMessageWithResponse Send a review to the chat that opened a pull request
+//
+// Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message (the `SendReviewMessage` operationId).
+func (c *ClientWithResponses) SendReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body SendReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendReviewMessageResponse, error) {
+	rsp, err := c.SendReviewMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendReviewMessageResponse(rsp)
+}
+
+// AnswerReviewMessageWithBodyWithResponse Take a waiting review to deliver it, or say why it failed
+//
+// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+func (c *ClientWithResponses) AnswerReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerReviewMessageResponse, error) {
+	rsp, err := c.AnswerReviewMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerReviewMessageResponse(rsp)
+}
+
+// AnswerReviewMessageWithResponse Take a waiting review to deliver it, or say why it failed
+//
+// Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/pulls/{number}/message (the `AnswerReviewMessage` operationId).
+func (c *ClientWithResponses) AnswerReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body AnswerReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerReviewMessageResponse, error) {
+	rsp, err := c.AnswerReviewMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerReviewMessageResponse(rsp)
+}
+
+// ChallengeReviewMessageWithBodyWithResponse Ask for the signature that sending a review to an agent needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+func (c *ClientWithResponses) ChallengeReviewMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeReviewMessageResponse, error) {
+	rsp, err := c.ChallengeReviewMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeReviewMessageResponse(rsp)
+}
+
+// ChallengeReviewMessageWithResponse Ask for the signature that sending a review to an agent needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/pulls/{number}/message/challenge (the `ChallengeReviewMessage` operationId).
+func (c *ClientWithResponses) ChallengeReviewMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeReviewMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeReviewMessageResponse, error) {
+	rsp, err := c.ChallengeReviewMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeReviewMessageResponse(rsp)
+}
+
 // GetPullPatchWithResponse Read structured, highlighted diffs and anchored comments
 //
 // Scope: read.
@@ -28572,6 +29232,105 @@ func ParseMergePullResponse(rsp *http.Response) (*MergePullResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest PullWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendReviewMessageResponse parses an HTTP response from a SendReviewMessageWithResponse call
+func ParseSendReviewMessageResponse(rsp *http.Response) (*SendReviewMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendReviewMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerReviewMessageResponse parses an HTTP response from a AnswerReviewMessageWithResponse call
+func ParseAnswerReviewMessageResponse(rsp *http.Response) (*AnswerReviewMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerReviewMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengeReviewMessageResponse parses an HTTP response from a ChallengeReviewMessageWithResponse call
+func ParseChallengeReviewMessageResponse(rsp *http.Response) (*ChallengeReviewMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengeReviewMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
