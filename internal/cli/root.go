@@ -34,8 +34,8 @@ Environment:
 
 Config file: $XDG_CONFIG_HOME/lyra/config.json (~/.config/lyra/config.json) sets
 "url", "token" and "machine" when LYRA_URL, LYRA_TOKEN and LYRA_MACHINE are unset,
-such as {"url": "https://lyra.example.com", "machine": "laptop"}. A file with a token
-must be readable only by its owner (chmod 600).
+such as {"url": "https://lyra.example.com", "machine": "laptop"}, and "watch" for
+lyra machine watch. A file with a token must be readable only by its owner (chmod 600).
 
 Repositories are named <owner>/<name>, such as krosf/lyra; create the owner first with
 lyra owner create. Commands that act on a repository take it from --repo (-R), then
@@ -76,6 +76,7 @@ LYRA_REPO, then the git remote of the working directory that points at the Lyra 
 		app.imageCommand(),
 		app.artifactCommand(),
 		app.runnerCommand(),
+		app.machineCommand(build.Version),
 		app.ownerCommand(),
 		app.runCommand(),
 		app.workflowCommand(),

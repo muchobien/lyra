@@ -64,6 +64,15 @@ with a token must be readable only by its owner (`chmod 600`).
 
 On the tailnet behind a Tailscale proxy, the URL alone is enough.
 
+The file's `watch` object is only for `lyra machine watch`, which
+[starts issues on a machine](pull-requests.md#starting-an-issue-on-a-machine):
+
+| Key | What it sets |
+| --- | --- |
+| `repo` | Repository whose issues to watch, as `owner/name`; required |
+| `checkouts` | Folder that holds the git checkouts, as `<folder>/<name>` inside it; required |
+| `autostart` | Checkouts, as `<folder>/<name>`, where issues start without anyone pressing Start; empty by default |
+
 ## Anonymous clones
 
 Every request needs one of the above, except cloning and fetching repositories of the

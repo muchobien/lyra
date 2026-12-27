@@ -41,10 +41,11 @@ count.
   exact text, which includes HTML and comments that rendered Markdown leaves out; it's open when
   the text may contain some.
 - **Answering it:** the request is recorded as `issue.start_requested`, with its id in `start`
-  and in the issue's `start` field. A program on that machine answers with
-  `lyra issue claim <n> --start <id>`, and starts the work with the title and text that command
-  returns. Only one claim can use a request, and only from the machine it's for. Lyra itself
-  doesn't start anything.
+  and in the issue's `start` field. `lyra machine watch`, running on that
+  machine, answers it by starting the work as a chat in [Orca](https://www.onorca.dev); its
+  `--help` has the rules. Another program can answer with `lyra issue claim <n> --start <id>`,
+  and start the work with the title and text that command returns. Only one claim can use a
+  request, and only from the machine it's for. The server itself doesn't start anything.
 - **Expiry:** a request that nobody claims within 10 minutes expires. Closing the issue, or
   changing its title, text or assignees, cancels it, and a new request replaces it.
 - **Failing:** `lyra issue release <n> --reason "…"` shows the reason on the issue and
