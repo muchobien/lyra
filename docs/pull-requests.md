@@ -155,3 +155,15 @@ Managing rules needs `admin`, and each change is recorded as `rule.set` or `rule
   name, so the user approving an agent's pull request counts.
 - **`--require-checks`:** the pull request's [checks](actions.md#checks) must be `success`.
 - **`--merge-methods`:** limits how pull requests into a matching branch can be merged.
+
+## Gitea-compatible API
+
+Tools that find a branch's pull request on a Gitea server from the Git remote, such as Orca,
+can read it from Lyra. These endpoints answer in Gitea's format and need the `read` scope:
+
+- `GET /api/v1/repos/{owner}/{repo}/pulls` lists pull requests, last updated first, 50 per page
+  at most. `state` is `open` (the default), `closed`, which includes merged ones, or `all`.
+  `head` keeps those from one branch, and `page` and `limit` choose the page.
+- `GET /api/v1/repos/{owner}/{repo}/pulls/{number}` returns one pull request.
+- `GET /api/v1/repos/{owner}/{repo}/commits/{sha}/status` returns a commit's
+  [checks](actions.md#checks).

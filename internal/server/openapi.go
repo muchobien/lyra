@@ -71,6 +71,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerIssues(api)
 	s.registerPulls(api)
 	s.registerReviews(api)
+	s.registerGitea(api)
 	s.registerUpstreams(api)
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
@@ -410,6 +411,22 @@ func (s *Server) registerPulls(api huma.API) {
 		Description: "Scope: read. A stack is the open pull requests linked by basing one on another's head " +
 			"branch, bottom first, each after the one it's based on. Empty when the pull request isn't stacked.",
 	}, s.handleGetPullStack)
+}
+
+func (s *Server) registerGitea(api huma.API) {
+	repository := "/api/v1/repos/{owner}/{repo}"
+	register(api, huma.Operation{
+		OperationID: "listGiteaPulls", Method: http.MethodGet, Path: repository + "/pulls", Hidden: true,
+		Summary: "List pull requests in Gitea's format, last updated first", Description: "Scope: read.",
+	}, s.handleGiteaPulls)
+	register(api, huma.Operation{
+		OperationID: "getGiteaPull", Method: http.MethodGet, Path: repository + "/pulls/{number}", Hidden: true,
+		Summary: "Get a pull request in Gitea's format", Description: "Scope: read.",
+	}, s.handleGiteaPull)
+	register(api, huma.Operation{
+		OperationID: "getGiteaStatus", Method: http.MethodGet, Path: repository + "/commits/{sha}/status", Hidden: true,
+		Summary: "Get the checks of a commit in Gitea's format", Description: "Scope: read.",
+	}, s.handleGiteaStatus)
 }
 
 func (s *Server) registerReviews(api huma.API) {

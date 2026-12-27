@@ -115,6 +115,10 @@ func TestPullChecks(test *testing.T) {
 	if failed.Checks.State != "failure" || len(failed.Checks.Jobs) != 2 || failed.Checks.Jobs[0].Event != "pull_request" || !strings.Contains(strings.Join(failed.Merge.Blocked, "|"), "checks failed for") {
 		test.Fatalf("pull request with a failing check: %+v", failed)
 	}
+	var combined giteaCombinedStatus
+	if status, data := call(test, http.MethodGet, srv.url+"/api/v1/repos/acme/demo/commits/"+failed.Checks.SHA+"/status", bearer(token), ""); status != http.StatusOK || json.Unmarshal(data, &combined) != nil || combined.State != "failure" || len(combined.Statuses) != 2 || combined.Statuses[0].Status != "failure" || combined.Statuses[1].Status != "success" {
+		test.Fatalf("Gitea status of a failing check: HTTP %d: %s", status, data)
+	}
 	if result := runLyra(test, srv, token, "pr", "merge", "-R", "acme/demo", "1", "--squash"); result.code != 1 || !strings.Contains(result.stderr, "checks failed for") {
 		test.Fatalf("merge with failing checks: %+v", result)
 	}
