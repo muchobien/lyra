@@ -154,6 +154,43 @@ export interface DeletedID {
   deleted: number;
 }
 
+export interface AgentModel {
+  /**
+     * The reasoning efforts it takes.
+     * @items.pattern ^[a-z]+$
+     */
+  efforts: string[];
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z0-9]
+     */
+  id: string;
+  /** @maxLength 100 */
+  label: string;
+}
+
+export interface MachineAgent {
+  models: AgentModel[];
+  /**
+     * @maxLength 50
+     * @pattern ^[a-z0-9]
+     */
+  name: string;
+}
+
+export interface ReportMachineRequest {
+  /** @maxItems 50 */
+  agents: MachineAgent[];
+}
+
+export interface Machine {
+  /** The agents it can start, and their models. */
+  agents: MachineAgent[];
+  name: string;
+  /** When it last reported. */
+  seen_at: string;
+}
+
 export interface MarkdownRequest {
   body: string;
 }
@@ -523,10 +560,14 @@ export interface Claim {
 }
 
 export interface Start {
+  /** The agent to start; without it, the machine's default. */
+  agent?: string;
   created_at: string;
+  effort?: string;
   expires_at: string;
   id: number;
   machine: string;
+  model?: string;
   /** Why it failed. */
   reason: string;
   /** waiting, expired or failed */
@@ -719,10 +760,16 @@ export interface CommentWrite {
 }
 
 export interface StartTerms {
+  /** An agent the machine offers; without it, the machine's default. */
+  agent?: string;
   /** The text that was read. */
   body: string;
+  /** One of the model's efforts; needs model. */
+  effort?: string;
   /** The machine the issue is assigned to. */
   machine: string;
+  /** One of the agent's models; without it, the agent's default. */
+  model?: string;
   /** The title that was read. */
   title: string;
 }
@@ -808,6 +855,8 @@ export interface StackPull {
 }
 
 export interface ItemWorkspace {
+  /** The agents the machine in start_on offers. */
+  agents: MachineAgent[];
   can_write: boolean;
   checks: Checks | null;
   comments: RenderedComment[];

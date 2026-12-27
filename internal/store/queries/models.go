@@ -177,6 +177,9 @@ type ItemStart struct {
 	Reason    string    `json:"reason"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Agent     string    `json:"agent"`
+	Model     string    `json:"model"`
+	Effort    string    `json:"effort"`
 }
 
 type Job struct {
@@ -219,6 +222,12 @@ type LogRow struct {
 	Idx     int64     `json:"idx"`
 	At      time.Time `json:"at"`
 	Content string    `json:"content"`
+}
+
+type Machine struct {
+	Name   string    `json:"name"`
+	Agents string    `json:"agents"`
+	SeenAt time.Time `json:"seen_at"`
 }
 
 type Owner struct {

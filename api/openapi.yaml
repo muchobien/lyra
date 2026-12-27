@@ -30,6 +30,27 @@ components:
         - name
         - credential
       type: object
+    AgentModel:
+      additionalProperties: false
+      properties:
+        efforts:
+          description: The reasoning efforts it takes.
+          items:
+            pattern: ^[a-z]+$
+            type: string
+          type: array
+        id:
+          maxLength: 100
+          pattern: ^[A-Za-z0-9]
+          type: string
+        label:
+          maxLength: 100
+          type: string
+      required:
+        - id
+        - label
+        - efforts
+      type: object
     Artifact:
       additionalProperties: false
       properties:
@@ -1256,6 +1277,11 @@ components:
     ItemWorkspace:
       additionalProperties: false
       properties:
+        agents:
+          description: The agents the machine in start_on offers.
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          type: array
         can_write:
           type: boolean
         checks:
@@ -1319,6 +1345,7 @@ components:
         - can_write
         - is_author
         - start_on
+        - agents
         - has_passkey
       type: object
     ItemWrite:
@@ -1558,6 +1585,40 @@ components:
           type: string
       required:
         - body
+      type: object
+    Machine:
+      additionalProperties: false
+      properties:
+        agents:
+          description: The agents it can start, and their models.
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          type: array
+        name:
+          type: string
+        seen_at:
+          description: When it last reported.
+          format: date-time
+          type: string
+      required:
+        - name
+        - agents
+        - seen_at
+      type: object
+    MachineAgent:
+      additionalProperties: false
+      properties:
+        models:
+          items:
+            $ref: "#/components/schemas/AgentModel"
+          type: array
+        name:
+          maxLength: 50
+          pattern: ^[a-z0-9]
+          type: string
+      required:
+        - name
+        - models
       type: object
     MarkdownRequest:
       additionalProperties: false
@@ -2502,6 +2563,17 @@ components:
         - created_by
         - workflows
       type: object
+    ReportMachineRequest:
+      additionalProperties: false
+      properties:
+        agents:
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          maxItems: 50
+          type: array
+      required:
+        - agents
+      type: object
     Review:
       additionalProperties: false
       properties:
@@ -3217,8 +3289,13 @@ components:
     Start:
       additionalProperties: false
       properties:
+        agent:
+          description: The agent to start; without it, the machine's default.
+          type: string
         created_at:
           format: date-time
+          type: string
+        effort:
           type: string
         expires_at:
           format: date-time
@@ -3227,6 +3304,8 @@ components:
           format: int64
           type: integer
         machine:
+          type: string
+        model:
           type: string
         reason:
           description: Why it failed.
@@ -3245,11 +3324,20 @@ components:
     StartTerms:
       additionalProperties: false
       properties:
+        agent:
+          description: An agent the machine offers; without it, the machine's default.
+          type: string
         body:
           description: The text that was read.
           type: string
+        effort:
+          description: One of the model's efforts; needs model.
+          type: string
         machine:
           description: The machine the issue is assigned to.
+          type: string
+        model:
+          description: One of the agent's models; without it, the agent's default.
           type: string
         title:
           description: The title that was read.
@@ -4345,6 +4433,38 @@ paths:
       summary: Delete an SSH key
       tags:
         - Account
+  /api/machines/{machine}:
+    put:
+      description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models."
+      operationId: reportMachine
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportMachineRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Machine"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Say which agents a machine can start
+      tags:
+        - Machines
   /api/markdown:
     post:
       description: "Scope: any. This read-only operation remains available during maintenance."

@@ -27,6 +27,7 @@ const (
 	streamAccepted    = 5 * time.Second
 	streamStable      = time.Minute
 	longestClaimCheck = 10 * time.Minute
+	agentsReport      = time.Hour
 	maxNote           = 1000
 	maxNotices        = 5
 )
@@ -80,6 +81,7 @@ type machineWatcher struct {
 	stateFile string
 	state     watchState
 	reported  map[string]bool
+	agentsAt  time.Time
 }
 
 func (app *app) machineCommand(version string) *cobra.Command {
@@ -94,7 +96,7 @@ func (app *app) machineWatchCommand(version string) *cobra.Command {
 		Use:   "watch",
 		Short: "Start the issues assigned to this machine as Orca chats, until stopped",
 		Long: `Watch the open issues of one repository that are assigned to this machine, and work on them as
-Claude chats in this machine's Orca (https://www.onorca.dev). Run one per machine, as a service.
+chats in this machine's Orca (https://www.onorca.dev). Run one per machine, as a service.
 
 It needs "machine" and a "watch" object in ~/.config/lyra/config.json:
 
@@ -105,9 +107,11 @@ It needs "machine" and a "watch" object in ~/.config/lyra/config.json:
 inside it. An issue names its checkout in its first line, such as "repo: app".
 
 An issue starts in two ways:
-  - By itself, once, when its checkout is in "autostart", which is empty by default.
+  - By itself, once, when its checkout is in "autostart", which is empty by default. It runs Claude
+    with Orca's default model.
   - When a person presses Start on its page, whatever "autostart" says, also if it already ran.
-    A request made while the command was stopped counts until it expires.
+    A request made while the command was stopped counts until it expires. The person can choose the
+    agent, model and effort, from the signed-in agents this command reports to Lyra every hour.
 
 The issue is claimed first, and doesn't start while someone else holds the claim. The chat gets
 the title and text, and is told to comment its report and close the issue. If the chat can't
@@ -335,7 +339,7 @@ func (watcher *machineWatcher) check(ctx context.Context) error {
 		watcher.logOnce(fmt.Sprintf("#%d  %s", issue.Number, printable(issue.Title)))
 		_, ran := watcher.state.Chats[watcher.key(issue.Number)]
 		if requested {
-			err = watcher.start(ctx, issue.Number, &issue.Start.Id)
+			err = watcher.start(ctx, issue.Number, issue.Start)
 		} else if folder, _ := watcher.checkout(issue.Body, true); folder != "" && !ran {
 			err = watcher.start(ctx, issue.Number, nil)
 		} else {
@@ -353,12 +357,42 @@ func (watcher *machineWatcher) check(ctx context.Context) error {
 				issue.Number, claim.RenewedAt.Local().Format(time.TimeOnly)))
 		}
 	}
+	if time.Since(watcher.agentsAt) > agentsReport {
+		if err := watcher.reportAgents(ctx); err != nil {
+			watcher.logOnce(fmt.Sprintf("Lyra doesn't know this machine's agents: %v", err))
+		} else {
+			watcher.agentsAt = time.Now()
+		}
+	}
 	return watcher.renewChats(ctx, issues)
 }
 
-func (watcher *machineWatcher) start(ctx context.Context, number int64, request *int64) error {
+func (watcher *machineWatcher) reportAgents(ctx context.Context) error {
+	agents, err := listAgents(ctx)
+	if err != nil {
+		return err
+	}
+	body := lyraapi.ReportMachineRequest{Agents: agents}
+	_, err = read(watcher.client.api.ReportMachine(ctx, watcher.client.machine, body))
+	return err
+}
+
+func (watcher *machineWatcher) start(ctx context.Context, number int64, request *lyraapi.Start) error {
 	owner, repo := splitRepo(watcher.config.Repo)
-	body := lyraapi.ClaimRequest{Start: request}
+	body, origin, options := lyraapi.ClaimRequest{}, startedAlone, []string{"--agent", "claude"}
+	if request != nil {
+		body.Start = &request.Id
+		origin = readByPerson
+		if request.Agent != nil {
+			options = []string{"--agent", *request.Agent}
+		}
+		if request.Model != nil {
+			options = append(options, "--model", *request.Model)
+		}
+		if request.Effort != nil {
+			options = append(options, "--effort", *request.Effort)
+		}
+	}
 	claimed, _, err := decode[lyraapi.Item](watcher.client.api.ClaimIssue(ctx, owner, repo, number, body))
 	if err != nil {
 		return err
@@ -370,11 +404,7 @@ func (watcher *machineWatcher) start(ctx context.Context, number int64, request 
 		folder, err = watcher.checkout(claimed.Body, request == nil)
 	}
 	if err == nil {
-		origin := startedAlone
-		if request != nil {
-			origin = readByPerson
-		}
-		chat, err = startChat(ctx, folder, fmt.Sprintf("task-%d", number), watcher.prompt(claimed, origin))
+		chat, err = startChat(ctx, folder, fmt.Sprintf("task-%d", number), watcher.prompt(claimed, origin), options)
 	}
 	if err != nil {
 		reason := truncate(redact(err.Error()))

@@ -85,6 +85,7 @@ import type {
   ListRepositoryFilesParams,
   ListRunsParams,
   ListWorkflowsParams,
+  Machine,
   MarkdownRequest,
   MeView,
   MergeRequest,
@@ -112,6 +113,7 @@ import type {
   RenewClaimRequest,
   RepoSummary,
   RepoView,
+  ReportMachineRequest,
   RerunRunParams,
   ReviewRequest,
   ReviewWrite,
@@ -1822,6 +1824,97 @@ export const useDeleteKey = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getDeleteKeyMutationOptions(options), queryClient);
+    }
+
+export const getReportMachineUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+ * @summary Say which agents a machine can start
+ */
+export const reportMachine = async (machine: string,
+    reportMachineRequest: ReportMachineRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<Machine> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<Machine>(getReportMachineUrl(machine),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reportMachineRequest)
+  }
+);}
+
+
+
+
+
+export const getReportMachineMutationKey = () => ['reportMachine'] as const;
+
+export const getReportMachineMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext> => {
+
+const mutationKey = getReportMachineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportMachine>>, ReportMachineMutationVariables> = (props) => {
+          const {machine,data} = props ?? {};
+
+          return  reportMachine(machine,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportMachineMutationResult = NonNullable<Awaited<ReturnType<typeof reportMachine>>>
+    export type ReportMachineMutationBody = ReportMachineRequest
+    export type ReportMachineMutationError = ErrorType<ErrorBody>
+    export type ReportMachineMutationVariables = {machine: string;data: ReportMachineRequest}
+
+    /**
+ * Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+ * @summary Say which agents a machine can start
+ */
+export const useReportMachine = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportMachine>>,
+        TError,
+        ReportMachineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportMachineMutationOptions(options), queryClient);
     }
 
 export const getRenderMarkdownUrl = () => {

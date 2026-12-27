@@ -69,6 +69,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerRepos(api)
 	s.registerEvents(api)
 	s.registerIssues(api)
+	s.registerMachines(api)
 	s.registerPulls(api)
 	s.registerReviews(api)
 	s.registerGitea(api)
@@ -362,6 +363,16 @@ func (s *Server) registerClaims(api huma.API) {
 		Description: "Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 " +
 			"minutes, and is cancelled when the issue is closed or its title, text or assignees change.",
 	}, s.handleStartIssue)
+}
+
+func (s *Server) registerMachines(api huma.API) {
+	register(api, huma.Operation{
+		OperationID: "reportMachine", Method: http.MethodPut, Path: "/api/machines/{machine}",
+		Tags:    []string{"Machines"},
+		Summary: "Say which agents a machine can start",
+		Description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue " +
+			"there can then choose one of the agents and models.",
+	}, s.handleReportMachine)
 }
 
 func (s *Server) registerPulls(api huma.API) {

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/muchobien/lyra/internal/cli/lyraapi"
 )
 
 const orcaTimeout = 2 * time.Minute
@@ -48,9 +50,13 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	return answer.Result, nil
 }
 
-func startChat(ctx context.Context, folder, name, prompt string) (string, error) {
+func startChat(ctx context.Context, folder, name, prompt string, options []string) (string, error) {
 	if _, err := orca[any](ctx, "repo", "add", "--path", folder); err != nil {
 		return "", err
+	}
+	args := []string{
+		"worktree", "create", "--repo", "path:" + folder, "--name", name, "--no-parent",
+		"--surface", "chat", "--prompt", prompt,
 	}
 	created, err := orca[struct {
 		Launch struct {
@@ -58,9 +64,37 @@ func startChat(ctx context.Context, folder, name, prompt string) (string, error)
 				SessionID string `json:"sessionId"`
 			} `json:"outcome"`
 		} `json:"launch"`
-	}](ctx, "worktree", "create", "--repo", "path:"+folder, "--name", name, "--no-parent",
-		"--agent", "claude", "--surface", "chat", "--prompt", prompt)
+	}](ctx, append(args, options...)...)
 	return created.Launch.Outcome.SessionID, err
+}
+
+func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
+	listed, err := orca[[]struct {
+		Agent  string `json:"agent"`
+		Models []struct {
+			ID      string `json:"id"`
+			Label   string `json:"label"`
+			Efforts []struct {
+				Value string `json:"value"`
+			} `json:"efforts"`
+		} `json:"models"`
+	}](ctx, "agent", "models")
+	agents := []lyraapi.MachineAgent{}
+	for _, found := range listed {
+		if len(found.Models) == 0 {
+			continue
+		}
+		agent := lyraapi.MachineAgent{Name: found.Agent, Models: []lyraapi.AgentModel{}}
+		for _, model := range found.Models {
+			efforts := []string{}
+			for _, effort := range model.Efforts {
+				efforts = append(efforts, effort.Value)
+			}
+			agent.Models = append(agent.Models, lyraapi.AgentModel{Id: model.ID, Label: model.Label, Efforts: efforts})
+		}
+		agents = append(agents, agent)
+	}
+	return agents, err
 }
 
 func sendToChat(ctx context.Context, chat, text string) error {

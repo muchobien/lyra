@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PasskeyFillIcon, PlayIcon } from "@primer/octicons-react";
-import { type Item } from "@/api/generated/models";
+import { type Item, type MachineAgent } from "@/api/generated/models";
 import { challengeStart, startIssue } from "@/api/generated/lyra";
 import { repositoryQueries } from "@/api/repositoryQueries";
+import { AgentFields, defaultAgent } from "@/components/forms/AgentFields";
 import { FormError } from "@/components/forms/FormError";
 import { signWithPasskey } from "@/utils/passkeys";
 
@@ -12,17 +14,20 @@ type StartPanelProps = {
   repo: string;
   item: Item;
   machine: string;
+  agents: MachineAgent[];
   hasPasskey: boolean;
 };
 
-export function StartPanel({ owner, repo, item, machine, hasPasskey }: StartPanelProps) {
+export function StartPanel({ owner, repo, item, machine, agents, hasPasskey }: StartPanelProps) {
   const queryClient = useQueryClient();
+  const [choice, setChoice] = useState(defaultAgent);
   const starting = useMutation({
     mutationFn: async () => {
       const { public_key } = await challengeStart(owner, repo, item.number, {
         machine,
         title: item.title,
         body: item.body,
+        ...choice,
       });
       return startIssue(owner, repo, item.number, {
         credential: await signWithPasskey(public_key),
@@ -100,6 +105,7 @@ export function StartPanel({ owner, repo, item, machine, hasPasskey }: StartPane
           </Link>
         )}
       </div>
+      {hasPasskey && <AgentFields agents={agents} choice={choice} onChange={setChoice} />}
       <details className="lyra-workspace-disclosure" open={/<|^ {0,3}\[[^\]]+\]:/m.test(item.body)}>
         <summary>Exact text {machine} gets</summary>
         <pre>{item.body}</pre>

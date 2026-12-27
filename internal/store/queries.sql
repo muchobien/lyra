@@ -649,9 +649,18 @@ DELETE FROM push_devices WHERE user = ? AND id = ?;
 -- name: GetStart :one
 SELECT * FROM item_starts WHERE item_id = ?;
 
+-- name: GetMachine :one
+SELECT * FROM machines WHERE name = ?;
+
+-- name: SaveMachine :one
+INSERT INTO machines (name, agents, seen_at) VALUES (?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET agents = excluded.agents, seen_at = excluded.seen_at
+RETURNING *;
+
 -- name: SetStart :one
-INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_starts
+	(item_id, machine, reason, agent, model, effort, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: DeleteStart :exec

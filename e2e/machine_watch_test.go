@@ -32,6 +32,9 @@ case "$1 $2" in
   number=$(($(ls "$FAKE_ORCA" | grep -c '^sent-') + 1))
   printf '%s\n' "$@" > "$FAKE_ORCA/sent-$number"
   echo '{"ok":true,"result":{"status":"accepted"}}' ;;
+"agent models")
+  echo '{"ok":true,"result":[{"agent":"claude","models":[{"id":"opus","label":"Opus","efforts":[{"value":"high"}]},'
+  echo '{"id":"haiku","label":"Haiku"}]},{"agent":"codex","error":"Signed out","models":[]}]}' ;;
 "agent list") cat "$FAKE_ORCA/agents" ;;
 "agent read") cat "$FAKE_ORCA/question" ;;
 esac
@@ -165,8 +168,15 @@ func (srv inboxServer) view(number int64) issueResult {
 
 func (srv inboxServer) pressStart(passkey *softPasskey, number int64) {
 	srv.test.Helper()
+	srv.pressStartWith(passkey, number, "", "", "")
+}
+
+func (srv inboxServer) pressStartWith(passkey *softPasskey, number int64, agent, model, effort string) {
+	srv.test.Helper()
 	issue := srv.view(number)
-	challenge := srv.post(http.StatusOK, startIssuePath(number)+"/challenge", terms("vega", issue.Title, issue.Body))
+	asked := terms("vega", issue.Title, issue.Body)
+	asked.Agent, asked.Model, asked.Effort = agent, model, effort
+	challenge := srv.post(http.StatusOK, startIssuePath(number)+"/challenge", asked)
 	srv.post(http.StatusCreated, startIssuePath(number), signed(passkey.sign(challenge)))
 }
 
@@ -201,9 +211,24 @@ func TestMachineWatch(test *testing.T) {
 		test.Errorf("the other task started: %+v, %d launches", issue.Claim, len(vega.launches()))
 	}
 
-	srv.pressStart(passkey, other)
+	for _, choice := range [][3]string{
+		{"codex", "", ""}, {"claude", "sonnet", ""}, {"claude", "haiku", "high"}, {"claude", "", "high"}, {"", "opus", ""},
+	} {
+		asked := terms("vega", "Not allowed", "repo: other\nDo it")
+		asked.Agent, asked.Model, asked.Effort = choice[0], choice[1], choice[2]
+		srv.refuse(http.StatusConflict, startIssuePath(other)+"/challenge", asked, "doesn't offer that agent")
+	}
+	report := bearer(srv.token)
+	report["Lyra-Machine"] = "mac"
+	if status, body := call(test, http.MethodPut, srv.url+"/api/machines/vega", report, `{"agents":[]}`); status != http.StatusForbidden {
+		test.Errorf("a report for another machine: HTTP %d, %s", status, body)
+	}
+	srv.pressStartWith(passkey, other, "claude", "opus", "high")
 	eventually(test, "the requested task starts", func() bool { return len(vega.launches()) == 2 })
-	if launch := vega.launches()[1]; !strings.Contains(launch, "code/me/other\n") || !strings.Contains(launch, "The user has read it") {
+	if strings.Contains(launch, "--model") || strings.Contains(launch, "--effort") {
+		test.Errorf("a task that started by itself chose a model:\n%s", launch)
+	}
+	if launch := vega.launches()[1]; !strings.Contains(launch, "code/me/other\n") || !strings.Contains(launch, "The user has read it") || !strings.Contains(launch, "--agent\nclaude\n--model\nopus\n--effort\nhigh\n") {
 		test.Errorf("requested launch:\n%s", launch)
 	}
 

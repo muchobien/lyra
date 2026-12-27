@@ -203,6 +203,14 @@ type AddPasskeyRequest struct {
 	Name       string `json:"name"`
 }
 
+// AgentModel defines model for AgentModel.
+type AgentModel struct {
+	// Efforts The reasoning efforts it takes.
+	Efforts []string `json:"efforts"`
+	Id      string   `json:"id"`
+	Label   string   `json:"label"`
+}
+
 // Artifact defines model for Artifact.
 type Artifact struct {
 	CreatedAt   time.Time `json:"created_at"`
@@ -795,6 +803,8 @@ type ItemView struct {
 
 // ItemWorkspace defines model for ItemWorkspace.
 type ItemWorkspace struct {
+	// Agents The agents the machine in start_on offers.
+	Agents   []MachineAgent    `json:"agents"`
 	CanWrite bool              `json:"can_write"`
 	Checks   Checks            `json:"checks"`
 	Comments []RenderedComment `json:"comments"`
@@ -903,6 +913,22 @@ type LineComment struct {
 	Line      *int64  `json:"line,omitempty"`
 	Path      *string `json:"path,omitempty"`
 	Side      *string `json:"side,omitempty"`
+}
+
+// Machine defines model for Machine.
+type Machine struct {
+	// Agents The agents it can start, and their models.
+	Agents []MachineAgent `json:"agents"`
+	Name   string         `json:"name"`
+
+	// SeenAt When it last reported.
+	SeenAt time.Time `json:"seen_at"`
+}
+
+// MachineAgent defines model for MachineAgent.
+type MachineAgent struct {
+	Models []AgentModel `json:"models"`
+	Name   string       `json:"name"`
 }
 
 // MarkdownRequest defines model for MarkdownRequest.
@@ -1297,6 +1323,11 @@ type RepoView struct {
 	Workflows bool  `json:"workflows"`
 }
 
+// ReportMachineRequest defines model for ReportMachineRequest.
+type ReportMachineRequest struct {
+	Agents []MachineAgent `json:"agents"`
+}
+
 // Review defines model for Review.
 type Review struct {
 	Author    Actor     `json:"author"`
@@ -1602,10 +1633,14 @@ type StackPull struct {
 
 // Start defines model for Start.
 type Start struct {
+	// Agent The agent to start; without it, the machine's default.
+	Agent     *string   `json:"agent,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	Effort    *string   `json:"effort,omitempty"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Id        int64     `json:"id"`
 	Machine   string    `json:"machine"`
+	Model     *string   `json:"model,omitempty"`
 
 	// Reason Why it failed.
 	Reason string `json:"reason"`
@@ -1616,11 +1651,20 @@ type Start struct {
 
 // StartTerms defines model for StartTerms.
 type StartTerms struct {
+	// Agent An agent the machine offers; without it, the machine's default.
+	Agent *string `json:"agent,omitempty"`
+
 	// Body The text that was read.
 	Body string `json:"body"`
 
+	// Effort One of the model's efforts; needs model.
+	Effort *string `json:"effort,omitempty"`
+
 	// Machine The machine the issue is assigned to.
 	Machine string `json:"machine"`
+
+	// Model One of the agent's models; without it, the agent's default.
+	Model *string `json:"model,omitempty"`
 
 	// Title The title that was read.
 	Title string `json:"title"`
@@ -2093,6 +2137,9 @@ type EditArtifactJSONRequestBody = EditArtifactRequest
 // CreateKeyJSONRequestBody defines body for CreateKey for application/json ContentType.
 type CreateKeyJSONRequestBody = CreateKeyRequest
 
+// ReportMachineJSONRequestBody defines body for ReportMachine for application/json ContentType.
+type ReportMachineJSONRequestBody = ReportMachineRequest
+
 // RenderMarkdownJSONRequestBody defines body for RenderMarkdown for application/json ContentType.
 type RenderMarkdownJSONRequestBody = MarkdownRequest
 
@@ -2437,6 +2484,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 	DeleteKey(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMachineWithBody Say which agents a machine can start
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMachine Say which agents a machine can start
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenderMarkdownWithBody Preview sanitized Markdown
 	//
@@ -3979,6 +4044,44 @@ func (c *Client) CreateKey(ctx context.Context, body CreateKeyJSONRequestBody, r
 // Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 func (c *Client) DeleteKey(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteKeyRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMachineWithBody Say which agents a machine can start
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *Client) ReportMachineWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMachineRequestWithBody(c.Server, machine, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMachine Say which agents a machine can start
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *Client) ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMachineRequest(c.Server, machine, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7657,6 +7760,53 @@ func NewDeleteKeyRequest(server string, id int64) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReportMachineRequest calls the generic ReportMachine builder with application/json body
+func NewReportMachineRequest(server string, machine string, body ReportMachineJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportMachineRequestWithBody(server, machine, "application/json", bodyReader)
+}
+
+// NewReportMachineRequestWithBody constructs an http.Request for the ReportMachine method, with any body, and a specified content type
+func NewReportMachineRequestWithBody(server string, machine string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13890,6 +14040,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 	DeleteKeyWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DeleteKeyResponse, error)
 
+	// ReportMachineWithBodyWithResponse Say which agents a machine can start
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error)
+
+	// ReportMachineWithResponse Say which agents a machine can start
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithResponse(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error)
+
 	// RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 	//
 	// Scope: any. This read-only operation remains available during maintenance.
@@ -16090,6 +16258,54 @@ func (r DeleteKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportMachineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Machine
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportMachineResponse) GetJSON200() *Machine {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReportMachineResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportMachineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportMachineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportMachineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportMachineResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21789,6 +22005,36 @@ func (c *ClientWithResponses) DeleteKeyWithResponse(ctx context.Context, id int6
 	return ParseDeleteKeyResponse(rsp)
 }
 
+// ReportMachineWithBodyWithResponse Say which agents a machine can start
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *ClientWithResponses) ReportMachineWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error) {
+	rsp, err := c.ReportMachineWithBody(ctx, machine, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMachineResponse(rsp)
+}
+
+// ReportMachineWithResponse Say which agents a machine can start
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *ClientWithResponses) ReportMachineWithResponse(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error) {
+	rsp, err := c.ReportMachine(ctx, machine, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMachineResponse(rsp)
+}
+
 // RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 //
 // Scope: any. This read-only operation remains available during maintenance.
@@ -24568,6 +24814,39 @@ func ParseDeleteKeyResponse(rsp *http.Response) (*DeleteKeyResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DeletedID
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportMachineResponse parses an HTTP response from a ReportMachineWithResponse call
+func ParseReportMachineResponse(rsp *http.Response) (*ReportMachineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportMachineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Machine
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

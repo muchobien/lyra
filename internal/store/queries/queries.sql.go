@@ -1799,6 +1799,17 @@ func (q *Queries) GetLabel(ctx context.Context, arg GetLabelParams) (Label, erro
 	return i, err
 }
 
+const getMachine = `-- name: GetMachine :one
+SELECT name, agents, seen_at FROM machines WHERE name = ?
+`
+
+func (q *Queries) GetMachine(ctx context.Context, name string) (Machine, error) {
+	row := q.db.QueryRowContext(ctx, getMachine, name)
+	var i Machine
+	err := row.Scan(&i.Name, &i.Agents, &i.SeenAt)
+	return i, err
+}
+
 const getOwner = `-- name: GetOwner :one
 SELECT name, description, user, created_at FROM owners WHERE name = ?
 `
@@ -2240,7 +2251,7 @@ func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (Arti
 }
 
 const getStart = `-- name: GetStart :one
-SELECT id, item_id, machine, reason, created_at, expires_at FROM item_starts WHERE item_id = ?
+SELECT id, item_id, machine, reason, created_at, expires_at, agent, model, effort FROM item_starts WHERE item_id = ?
 `
 
 func (q *Queries) GetStart(ctx context.Context, itemID int64) (ItemStart, error) {
@@ -2253,6 +2264,9 @@ func (q *Queries) GetStart(ctx context.Context, itemID int64) (ItemStart, error)
 		&i.Reason,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Agent,
+		&i.Model,
+		&i.Effort,
 	)
 	return i, err
 }
@@ -4772,6 +4786,25 @@ func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
 	return err
 }
 
+const saveMachine = `-- name: SaveMachine :one
+INSERT INTO machines (name, agents, seen_at) VALUES (?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET agents = excluded.agents, seen_at = excluded.seen_at
+RETURNING name, agents, seen_at
+`
+
+type SaveMachineParams struct {
+	Name   string    `json:"name"`
+	Agents string    `json:"agents"`
+	SeenAt time.Time `json:"seen_at"`
+}
+
+func (q *Queries) SaveMachine(ctx context.Context, arg SaveMachineParams) (Machine, error) {
+	row := q.db.QueryRowContext(ctx, saveMachine, arg.Name, arg.Agents, arg.SeenAt)
+	var i Machine
+	err := row.Scan(&i.Name, &i.Agents, &i.SeenAt)
+	return i, err
+}
+
 const savePushDevice = `-- name: SavePushDevice :one
 INSERT INTO push_devices (user, name, endpoint, p256dh, auth, repos, events, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -5090,8 +5123,9 @@ func (q *Queries) SetSecret(ctx context.Context, arg SetSecretParams) error {
 }
 
 const setStart = `-- name: SetStart :one
-INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_starts
+	(item_id, machine, reason, agent, model, effort, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -5099,6 +5133,9 @@ type SetStartParams struct {
 	ItemID    int64     `json:"item_id"`
 	Machine   string    `json:"machine"`
 	Reason    string    `json:"reason"`
+	Agent     string    `json:"agent"`
+	Model     string    `json:"model"`
+	Effort    string    `json:"effort"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -5108,6 +5145,9 @@ func (q *Queries) SetStart(ctx context.Context, arg SetStartParams) (int64, erro
 		arg.ItemID,
 		arg.Machine,
 		arg.Reason,
+		arg.Agent,
+		arg.Model,
+		arg.Effort,
 		arg.CreatedAt,
 		arg.ExpiresAt,
 	)

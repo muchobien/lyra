@@ -270,6 +270,7 @@ export function ItemDetail({ kind, number }: DetailProps) {
               repo={repo}
               item={item}
               machine={workspace.data.start_on}
+              agents={workspace.data.agents}
               hasPasskey={workspace.data.has_passkey}
             />
           )}

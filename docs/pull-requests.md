@@ -36,8 +36,13 @@ asks that machine to start the work, and every press needs a
 under that [machine name](authentication.md#agents-sessions-and-machines); other assignees don't
 count.
 
-- **What is signed:** one request, for that issue, machine, title and text. If any of them
-  changed after the page was read, the request is refused (HTTP 409). The page can show the
+- **Agent, model and effort:** can be chosen before pressing Start, from the ones the machine
+  reports. `lyra machine watch` reports the agents of its Orca that are signed in, when it starts
+  and every hour. Without a choice, and for issues that start by themselves, it's Claude with
+  Orca's defaults.
+- **What is signed:** one request, for that issue, machine, title, text, agent, model and effort.
+  If the issue changed after the page was read, or the machine no longer offers that agent or
+  model, the request is refused (HTTP 409). The page can show the
   exact text, which includes HTML and comments that rendered Markdown leaves out; it's open when
   the text may contain some.
 - **Answering it:** the request is recorded as `issue.start_requested`, with its id in `start`
