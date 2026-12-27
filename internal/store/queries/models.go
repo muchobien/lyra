@@ -189,6 +189,7 @@ type ItemMessage struct {
 	Reason    string    `json:"reason"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Review    int64     `json:"review"`
 }
 
 type ItemStart struct {

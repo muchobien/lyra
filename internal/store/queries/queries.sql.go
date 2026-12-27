@@ -1872,7 +1872,7 @@ func (q *Queries) GetMachine(ctx context.Context, name string) (Machine, error) 
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, item_id, machine, chat, kind, body, state, reason, created_at, expires_at FROM item_messages WHERE item_id = ?
+SELECT id, item_id, machine, chat, kind, body, state, reason, created_at, expires_at, review FROM item_messages WHERE item_id = ?
 `
 
 func (q *Queries) GetMessage(ctx context.Context, itemID int64) (ItemMessage, error) {
@@ -1889,6 +1889,7 @@ func (q *Queries) GetMessage(ctx context.Context, itemID int64) (ItemMessage, er
 		&i.Reason,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Review,
 	)
 	return i, err
 }
@@ -2396,6 +2397,25 @@ func (q *Queries) GetUpstream(ctx context.Context, repo string) (Upstream, error
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const hasReviewText = `-- name: HasReviewText :one
+SELECT EXISTS (
+	SELECT 1 FROM reviews LEFT JOIN comments ON comments.review_id = reviews.id
+	WHERE reviews.item_id = ? AND reviews.id = ? AND (reviews.body != '' OR comments.id IS NOT NULL)
+)
+`
+
+type HasReviewTextParams struct {
+	ItemID int64 `json:"item_id"`
+	ID     int64 `json:"id"`
+}
+
+func (q *Queries) HasReviewText(ctx context.Context, arg HasReviewTextParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasReviewText, arg.ItemID, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertLogRow = `-- name: InsertLogRow :exec
@@ -5145,8 +5165,8 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 }
 
 const setMessage = `-- name: SetMessage :one
-INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, body, state, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, review, body, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -5155,6 +5175,7 @@ type SetMessageParams struct {
 	Machine   string    `json:"machine"`
 	Chat      string    `json:"chat"`
 	Kind      string    `json:"kind"`
+	Review    int64     `json:"review"`
 	Body      string    `json:"body"`
 	State     string    `json:"state"`
 	CreatedAt time.Time `json:"created_at"`
@@ -5167,6 +5188,7 @@ func (q *Queries) SetMessage(ctx context.Context, arg SetMessageParams) (int64, 
 		arg.Machine,
 		arg.Chat,
 		arg.Kind,
+		arg.Review,
 		arg.Body,
 		arg.State,
 		arg.CreatedAt,

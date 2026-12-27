@@ -1812,13 +1812,17 @@ components:
           format: int64
           type: integer
         kind:
-          description: message or stop
+          description: message or stop on an issue, review on a pull request
           type: string
         machine:
           type: string
         reason:
           description: Why it failed.
           type: string
+        review:
+          description: The review it is about, on a pull request.
+          format: int64
+          type: integer
         state:
           description: waiting, sent, failed or expired
           type: string
@@ -2799,6 +2803,23 @@ components:
           type: string
       required:
         - state
+      type: object
+    ReviewTerms:
+      additionalProperties: false
+      properties:
+        body:
+          description: The review's text, as the chat gets it.
+          maxLength: 10000
+          minLength: 1
+          type: string
+        review:
+          description: The review it is about.
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - review
+        - body
       type: object
     ReviewWrite:
       additionalProperties: false
@@ -6989,6 +7010,137 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Merge a pull request
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/message:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it."
+      operationId: sendReviewMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Send a review to the chat that opened a pull request
+      tags:
+        - Pull requests
+    put:
+      description: "Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices."
+      operationId: answerReviewMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Take a waiting review to deliver it, or say why it failed
+      tags:
+        - Pull requests
+  /api/repos/{owner}/{repo}/pulls/{number}/message/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting."
+      operationId: challengeReviewMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that sending a review to an agent needs
       tags:
         - Pull requests
   /api/repos/{owner}/{repo}/pulls/{number}/patch:

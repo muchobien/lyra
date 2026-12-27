@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	messageStop = "stop"
-	messageSent = "sent"
+	messageStop   = "stop"
+	messageReview = "review"
+	messageSent   = "sent"
 )
 
 type MessageTerms struct {
@@ -22,11 +23,17 @@ type MessageTerms struct {
 	Body string `json:"body,omitzero" maxLength:"10000" doc:"What to tell the chat; empty with stop."`
 }
 
+type ReviewTerms struct {
+	Review int64  `json:"review" minimum:"1" doc:"The review it is about."`
+	Body   string `json:"body" minLength:"1" maxLength:"10000" doc:"The review's text, as the chat gets it."`
+}
+
 type Message struct {
 	ID        int64     `json:"id"`
 	Machine   string    `json:"machine"`
 	Chat      string    `json:"chat"`
-	Kind      string    `json:"kind" doc:"message or stop"`
+	Kind      string    `json:"kind" doc:"message or stop on an issue, review on a pull request"`
+	Review    int64     `json:"review,omitzero" doc:"The review it is about, on a pull request."`
 	Body      string    `json:"body"`
 	State     string    `json:"state" doc:"waiting, sent, failed or expired"`
 	Reason    string    `json:"reason" doc:"Why it failed."`
@@ -41,6 +48,7 @@ type messageEvent struct {
 	Message int64  `json:"message"`
 	Number  int64  `json:"number"`
 	Reason  string `json:"reason,omitzero"`
+	Review  int64  `json:"review,omitzero"`
 	State   string `json:"state"`
 }
 
@@ -57,6 +65,7 @@ func loadMessage(ctx context.Context, q *queries.Queries, itemID int64) (*Messag
 		Machine:   row.Machine,
 		Chat:      row.Chat,
 		Kind:      row.Kind,
+		Review:    row.Review,
 		Body:      row.Body,
 		State:     row.State,
 		Reason:    row.Reason,
@@ -112,25 +121,63 @@ func (s *Store) CheckMessage(ctx context.Context, repo string, number int64, ter
 	})
 }
 
+func checkReview(ctx context.Context, q *queries.Queries, row queries.Item, terms ReviewTerms) error {
+	if row.State != "open" {
+		return InvalidError(fmt.Sprintf("#%d is %s", row.Number, row.State))
+	}
+	if row.Machine == "" {
+		return InvalidError(fmt.Sprintf("#%d wasn't opened from a machine", row.Number))
+	}
+	found, err := q.HasReviewText(ctx, queries.HasReviewTextParams{ItemID: row.ID, ID: terms.Review})
+	if err != nil {
+		return err
+	}
+	if !found || strings.TrimSpace(terms.Body) == "" {
+		return InvalidError(fmt.Sprintf("#%d has no review %d with text to send", row.Number, terms.Review))
+	}
+	waiting, err := loadMessage(ctx, q, row.ID)
+	if err != nil {
+		return err
+	}
+	if waiting != nil && waiting.State == startWaiting {
+		return InvalidError(fmt.Sprintf("a review of #%d is still waiting for %s", row.Number, waiting.Machine))
+	}
+	return nil
+}
+
+func (s *Store) CheckReview(ctx context.Context, repo string, number int64, terms ReviewTerms) error {
+	return s.inTx(ctx, func(q *queries.Queries) error {
+		row, err := getItem(ctx, q, "pr", repo, number)
+		if err != nil {
+			return err
+		}
+		return checkReview(ctx, q, row, terms)
+	})
+}
+
 func (s *Store) changeMessage(
 	ctx context.Context,
-	repo string,
+	kind, repo string,
 	number int64,
 	actor Actor,
-	change func(q *queries.Queries, row queries.Item) (string, messageEvent, error),
+	change func(q *queries.Queries, row queries.Item) (messageEvent, error),
 ) (Item, int64, error) {
 	var item Item
 	var eventID int64
 	err := s.inTx(ctx, func(q *queries.Queries) error {
-		row, err := getItem(ctx, q, "issue", repo, number)
+		row, err := getItem(ctx, q, kind, repo, number)
 		if err != nil {
 			return err
 		}
-		action, data, err := change(q, row)
+		data, err := change(q, row)
 		if err != nil {
 			return err
 		}
 		data.Number = number
+		action := kind + ".message_" + data.State
+		if data.State == startWaiting {
+			action = kind + ".message_requested"
+		}
 		if eventID, err = addEvent(ctx, q, action, repo, number, actor, data); err != nil {
 			return err
 		}
@@ -147,16 +194,16 @@ func (s *Store) RequestMessage(
 	actor Actor,
 	terms MessageTerms,
 ) (Item, int64, error) {
-	return s.changeMessage(ctx, repo, number, actor, func(
+	return s.changeMessage(ctx, "issue", repo, number, actor, func(
 		q *queries.Queries,
 		row queries.Item,
-	) (string, messageEvent, error) {
+	) (messageEvent, error) {
 		claim, err := loadClaim(ctx, q, row.ID)
 		if err != nil {
-			return "", messageEvent{}, err
+			return messageEvent{}, err
 		}
 		if err := checkMessage(ctx, q, row, claim, terms); err != nil {
-			return "", messageEvent{}, err
+			return messageEvent{}, err
 		}
 		at := now()
 		id, err := q.SetMessage(ctx, queries.SetMessageParams{
@@ -169,40 +216,74 @@ func (s *Store) RequestMessage(
 			CreatedAt: at,
 			ExpiresAt: at.Add(startTTL),
 		})
-		return "issue.message_requested", messageEvent{
+		return messageEvent{
 			Body: terms.Body, Kind: terms.Kind, Machine: claim.Holder.Machine, Message: id, State: startWaiting,
+		}, err
+	})
+}
+
+func (s *Store) RequestReview(
+	ctx context.Context,
+	repo string,
+	number int64,
+	actor Actor,
+	terms ReviewTerms,
+) (Item, int64, error) {
+	return s.changeMessage(ctx, "pr", repo, number, actor, func(
+		q *queries.Queries,
+		row queries.Item,
+	) (messageEvent, error) {
+		if err := checkReview(ctx, q, row, terms); err != nil {
+			return messageEvent{}, err
+		}
+		at := now()
+		id, err := q.SetMessage(ctx, queries.SetMessageParams{
+			ItemID:    row.ID,
+			Machine:   row.Machine,
+			Chat:      row.Chat,
+			Kind:      messageReview,
+			Review:    terms.Review,
+			Body:      terms.Body,
+			State:     startWaiting,
+			CreatedAt: at,
+			ExpiresAt: at.Add(startTTL),
+		})
+		return messageEvent{
+			Body: terms.Body, Kind: messageReview, Machine: row.Machine, Message: id, Review: terms.Review,
+			State: startWaiting,
 		}, err
 	})
 }
 
 func (s *Store) AnswerMessage(
 	ctx context.Context,
-	repo string,
+	kind, repo string,
 	number, id int64,
 	actor Actor,
 	reason string,
 ) (Item, int64, error) {
-	return s.changeMessage(ctx, repo, number, actor, func(
+	return s.changeMessage(ctx, kind, repo, number, actor, func(
 		q *queries.Queries,
 		row queries.Item,
-	) (string, messageEvent, error) {
+	) (messageEvent, error) {
 		message, err := loadMessage(ctx, q, row.ID)
 		if err != nil {
-			return "", messageEvent{}, err
+			return messageEvent{}, err
 		}
 		from, state := startWaiting, messageSent
 		if reason != "" {
 			from, state = messageSent, startFailed
 		}
 		if message == nil || message.ID != id || message.State != from {
-			return "", messageEvent{}, InvalidError(fmt.Sprintf("message %d is no longer %s", id, from))
+			return messageEvent{}, InvalidError(fmt.Sprintf("message %d is no longer %s", id, from))
 		}
 		if message.Machine != actor.Machine {
-			return "", messageEvent{}, InvalidError(fmt.Sprintf("message %d is for %s", id, message.Machine))
+			return messageEvent{}, InvalidError(fmt.Sprintf("message %d is for %s", id, message.Machine))
 		}
 		err = q.AnswerMessage(ctx, queries.AnswerMessageParams{State: state, Reason: reason, ID: id})
-		return "issue.message_" + state, messageEvent{
-			Kind: message.Kind, Machine: message.Machine, Message: id, Reason: reason, State: state,
+		return messageEvent{
+			Kind: message.Kind, Machine: message.Machine, Message: id, Reason: reason, Review: message.Review,
+			State: state,
 		}, err
 	})
 }

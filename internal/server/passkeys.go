@@ -58,6 +58,7 @@ type ceremony struct {
 	first   bool
 	terms   store.StartTerms
 	message store.MessageTerms
+	review  store.ReviewTerms
 }
 
 type passkeyOptions struct {

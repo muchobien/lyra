@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,12 +34,14 @@ type reviewOptions struct {
 
 func (app *app) prCommand() *cobra.Command {
 	pr := app.itemCommand(itemKind{
-		use:            "pr",
-		noun:           "pull request",
-		target:         "[<number> | <branch>]",
-		states:         "open, closed, merged or all",
-		prefix:         "pr.",
-		actions:        append([]string{"review", "checks", "merged", "push", "conflicted"}, itemActions...),
+		use:    "pr",
+		noun:   "pull request",
+		target: "[<number> | <branch>]",
+		states: "open, closed, merged or all",
+		prefix: "pr.",
+		actions: slices.Concat([]string{"review", "checks", "merged", "push", "conflicted"}, itemActions, []string{
+			"message_requested", "message_sent", "message_failed",
+		}),
 		defaultActions: []string{"review", "comment", "checks", "merged", "closed", "conflicted"},
 	})
 	pr.Long = `Manage pull requests.

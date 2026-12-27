@@ -33,6 +33,7 @@ import { itemDetailPaths } from "@/routing/paths";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
 import { useConnect, type DetailProps } from "./connect";
+import { SendReview } from "./SendReview";
 import { StartPanel } from "./StartPanel";
 
 type TimelineEntry = {
@@ -324,6 +325,18 @@ export function ItemDetail({ kind, number }: DetailProps) {
                       <RichText source={reviewComment.body} />
                     </section>
                   ))}
+                  {canWrite &&
+                    item.state === "open" &&
+                    item.author.machine &&
+                    (entry.review.body || entry.review.comments.length > 0) && (
+                      <SendReview
+                        owner={owner}
+                        repo={repo}
+                        item={item}
+                        review={entry.review}
+                        machine={item.author.machine}
+                      />
+                    )}
                 </>
               )}
             </article>

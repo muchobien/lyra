@@ -7,9 +7,16 @@ import (
 	"github.com/muchobien/lyra/internal/store"
 )
 
+const reviewFailed = "pr.message_failed"
+
 type challengeMessageInput struct {
 	ItemPath
 	Body store.MessageTerms
+}
+
+type challengeReviewInput struct {
+	ItemPath
+	Body store.ReviewTerms
 }
 
 type sendMessageInput struct {
@@ -53,15 +60,51 @@ func (s *Server) handleSendMessage(r *http.Request, input *sendMessageInput) (*b
 	))
 }
 
-func (s *Server) handleAnswerMessage(r *http.Request, input *answerMessageInput) (*body[itemWrite], error) {
+func (s *Server) handleChallengeReview(r *http.Request, input *challengeReviewInput) (*body[passkeyOptions], error) {
 	repo, err := s.lookupRepo(r, scopeWrite, input.fullName())
 	if err != nil {
 		return nil, err
 	}
-	if len(input.Body.Reason) > maxClaimNote {
-		return nil, badRequest("reason must be at most 1 KiB")
+	if err := s.store.CheckReview(r.Context(), repo.Name, input.Number, input.Body); err != nil {
+		return nil, missing(invalidAsConflict(err), "pull request not found")
 	}
-	return claimReply(s.store.AnswerMessage(
-		r.Context(), repo.Name, input.Number, input.Body.ID, identityFrom(r).actor, input.Body.Reason,
-	))
+	purpose := fmt.Sprintf("review %s#%d", repo.Name, input.Number)
+	return s.challenge(r, ceremony{purpose: purpose, review: input.Body})
+}
+
+func (s *Server) handleSendReview(r *http.Request, input *sendMessageInput) (*body[itemWrite], error) {
+	repo, err := s.lookupRepo(r, scopeWrite, input.fullName())
+	if err != nil {
+		return nil, err
+	}
+	signed, err := s.verifyPasskey(r, input.Body.Credential, fmt.Sprintf("review %s#%d", repo.Name, input.Number))
+	if err != nil {
+		return nil, err
+	}
+	item, eventID, err := s.store.RequestReview(
+		r.Context(), repo.Name, input.Number, identityFrom(r).actor, signed.review,
+	)
+	if err != nil {
+		return nil, missing(invalidAsConflict(err), "pull request not found")
+	}
+	return reply(itemWrite{Item: item, EventID: eventID})
+}
+
+func (s *Server) handleAnswerMessage(kind string) func(*http.Request, *answerMessageInput) (*body[itemWrite], error) {
+	return func(r *http.Request, input *answerMessageInput) (*body[itemWrite], error) {
+		repo, err := s.lookupRepo(r, scopeWrite, input.fullName())
+		if err != nil {
+			return nil, err
+		}
+		if len(input.Body.Reason) > maxClaimNote {
+			return nil, badRequest("reason must be at most 1 KiB")
+		}
+		item, eventID, err := s.store.AnswerMessage(
+			r.Context(), kind, repo.Name, input.Number, input.Body.ID, identityFrom(r).actor, input.Body.Reason,
+		)
+		if err != nil {
+			return nil, missing(invalidAsConflict(err), "issue or pull request not found")
+		}
+		return reply(itemWrite{Item: item, EventID: eventID})
+	}
 }

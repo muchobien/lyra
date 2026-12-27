@@ -308,6 +308,9 @@ func (s *Store) MarkPullMerged(
 		if _, err := q.UpdateItem(ctx, update); err != nil {
 			return err
 		}
+		if err := q.DeleteMessage(ctx, row.Item.ID); err != nil {
+			return err
+		}
 		eventID, err = addEvent(ctx, q, "pr.merged", repo, number, actor, pullMergedEvent{
 			Base:   row.Pull.Base,
 			Method: method,

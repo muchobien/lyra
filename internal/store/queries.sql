@@ -217,6 +217,12 @@ RETURNING *;
 -- name: ListReviews :many
 SELECT * FROM reviews WHERE item_id = ? ORDER BY id;
 
+-- name: HasReviewText :one
+SELECT EXISTS (
+	SELECT 1 FROM reviews LEFT JOIN comments ON comments.review_id = reviews.id
+	WHERE reviews.item_id = ? AND reviews.id = ? AND (reviews.body != '' OR comments.id IS NOT NULL)
+);
+
 -- name: ListItemEvents :many
 SELECT * FROM events WHERE repo = ? AND item = ? ORDER BY id;
 
@@ -653,8 +659,8 @@ SELECT * FROM item_starts WHERE item_id = ?;
 SELECT * FROM item_messages WHERE item_id = ?;
 
 -- name: SetMessage :one
-INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, body, state, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, review, body, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: AnswerMessage :exec

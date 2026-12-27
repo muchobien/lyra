@@ -119,6 +119,7 @@ import type {
   ReportMachineRequest,
   RerunRunParams,
   ReviewRequest,
+  ReviewTerms,
   ReviewWrite,
   RevokedID,
   Rule,
@@ -8747,6 +8748,291 @@ export const useMergePull = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getMergePullMutationOptions(options), queryClient);
+    }
+
+export const getSendReviewMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+ * @summary Send a review to the chat that opened a pull request
+ */
+export const sendReviewMessage = async (owner: string,
+    repo: string,
+    number: number,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getSendReviewMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getSendReviewMessageMutationKey = () => ['sendReviewMessage'] as const;
+
+export const getSendReviewMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendReviewMessage>>, TError,SendReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendReviewMessage>>, TError,SendReviewMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendReviewMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendReviewMessage>>, SendReviewMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  sendReviewMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendReviewMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendReviewMessage>>>
+    export type SendReviewMessageMutationBody = SignedRequest
+    export type SendReviewMessageMutationError = ErrorType<ErrorBody>
+    export type SendReviewMessageMutationVariables = {owner: string;repo: string;number: number;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. The machine that opened the pull request delivers it, to a new chat when that one can't continue; after 10 minutes it expires. Closing or merging the pull request cancels it.
+ * @summary Send a review to the chat that opened a pull request
+ */
+export const useSendReviewMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendReviewMessage>>, TError,SendReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendReviewMessage>>,
+        TError,
+        SendReviewMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendReviewMessageMutationOptions(options), queryClient);
+    }
+
+export const getAnswerReviewMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+ * @summary Take a waiting review to deliver it, or say why it failed
+ */
+export const answerReviewMessage = async (owner: string,
+    repo: string,
+    number: number,
+    answerMessageRequest: AnswerMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getAnswerReviewMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(answerMessageRequest)
+  }
+);}
+
+
+
+
+
+export const getAnswerReviewMessageMutationKey = () => ['answerReviewMessage'] as const;
+
+export const getAnswerReviewMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerReviewMessage>>, TError,AnswerReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerReviewMessage>>, TError,AnswerReviewMessageMutationVariables, TContext> => {
+
+const mutationKey = getAnswerReviewMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerReviewMessage>>, AnswerReviewMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  answerReviewMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerReviewMessageMutationResult = NonNullable<Awaited<ReturnType<typeof answerReviewMessage>>>
+    export type AnswerReviewMessageMutationBody = AnswerMessageRequest
+    export type AnswerReviewMessageMutationError = ErrorType<ErrorBody>
+    export type AnswerReviewMessageMutationVariables = {owner: string;repo: string;number: number;data: AnswerMessageRequest}
+
+    /**
+ * Scope: write, from the pull request's machine. A review can be taken once, and is sent from then on. With reason, a taken one is marked as failed, which notifies the login's devices.
+ * @summary Take a waiting review to deliver it, or say why it failed
+ */
+export const useAnswerReviewMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerReviewMessage>>, TError,AnswerReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerReviewMessage>>,
+        TError,
+        AnswerReviewMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerReviewMessageMutationOptions(options), queryClient);
+    }
+
+export const getChallengeReviewMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/pulls/${encodeURIComponent(String(number))}/message/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+ * @summary Ask for the signature that sending a review to an agent needs
+ */
+export const challengeReviewMessage = async (owner: string,
+    repo: string,
+    number: number,
+    reviewTerms: ReviewTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeReviewMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reviewTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeReviewMessageMutationKey = () => ['challengeReviewMessage'] as const;
+
+export const getChallengeReviewMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeReviewMessage>>, TError,ChallengeReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeReviewMessage>>, TError,ChallengeReviewMessageMutationVariables, TContext> => {
+
+const mutationKey = getChallengeReviewMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeReviewMessage>>, ChallengeReviewMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  challengeReviewMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeReviewMessageMutationResult = NonNullable<Awaited<ReturnType<typeof challengeReviewMessage>>>
+    export type ChallengeReviewMessageMutationBody = ReviewTerms
+    export type ChallengeReviewMessageMutationError = ErrorType<ErrorBody>
+    export type ChallengeReviewMessageMutationVariables = {owner: string;repo: string;number: number;data: ReviewTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this review and text. Returns 409 when the pull request isn't open or wasn't opened from a machine, the review has no text, or another one is waiting.
+ * @summary Ask for the signature that sending a review to an agent needs
+ */
+export const useChallengeReviewMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeReviewMessage>>, TError,ChallengeReviewMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeReviewMessage>>,
+        TError,
+        ChallengeReviewMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeReviewMessageMutationOptions(options), queryClient);
     }
 
 export const getGetPullPatchUrl = (owner: string,

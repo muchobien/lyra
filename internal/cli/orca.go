@@ -14,6 +14,18 @@ import (
 
 const orcaTimeout = 2 * time.Minute
 
+var errChatRefused = errors.New("the chat can't continue; its worktree may have been removed")
+
+type orcaError struct {
+	command string
+	code    string
+	message string
+}
+
+func (failure orcaError) Error() string {
+	return fmt.Sprintf("orca %s failed: %s", failure.command, failure.message)
+}
+
 type orcaAgent struct {
 	ID      string `json:"orcaSessionId"`
 	State   string `json:"state"`
@@ -24,6 +36,7 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	var answer struct {
 		OK    bool `json:"ok"`
 		Error struct {
+			Code    string `json:"code"`
 			Message string `json:"message"`
 		} `json:"error"`
 		Result T `json:"result"`
@@ -43,7 +56,7 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 		err = json.Unmarshal(output, &answer)
 	}
 	if err == nil && !answer.OK {
-		err = errors.New(answer.Error.Message)
+		return answer.Result, orcaError{args[0] + " " + args[1], answer.Error.Code, answer.Error.Message}
 	}
 	if err != nil {
 		return answer.Result, fmt.Errorf("orca %s %s failed: %w", args[0], args[1], err)
@@ -67,6 +80,19 @@ func startChat(ctx context.Context, folder, name, prompt string, options []strin
 		} `json:"launch"`
 	}](ctx, append(args, options...)...)
 	return created.Launch.Outcome.SessionID, err
+}
+
+func startChatIn(ctx context.Context, folder, worktree, prompt string) (string, error) {
+	if _, err := orca[any](ctx, "repo", "add", "--path", folder); err != nil {
+		return "", err
+	}
+	launched, err := orca[struct {
+		Outcome struct {
+			SessionID string `json:"sessionId"`
+		} `json:"outcome"`
+	}](ctx, "agent", "launch", "--agent", "claude",
+		"--worktree", "path:"+worktree, "--surface", "chat", "--prompt", prompt)
+	return launched.Outcome.SessionID, err
 }
 
 func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
@@ -99,8 +125,29 @@ func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
 }
 
 func sendToChat(ctx context.Context, chat, text string, options ...string) error {
-	_, err := orca[any](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
-	return err
+	sent, err := orca[struct {
+		Receipt struct {
+			RequestID string `json:"requestId"`
+		} `json:"receipt"`
+	}](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
+	if err != nil {
+		return err
+	}
+	waited, err := orca[struct {
+		Status string `json:"status"`
+	}](ctx, "agent", "wait", sent.Receipt.RequestID, "--timeout", "5")
+	if err == nil && waited.Status == "refused" {
+		return errChatRefused
+	}
+	return nil
+}
+
+func chatEnded(err error) bool {
+	if errors.Is(err, errChatRefused) {
+		return true
+	}
+	failure, ok := errors.AsType[orcaError](err)
+	return ok && (failure.code == "agent_unknown" || failure.code == "agent_terminal_unsupported")
 }
 
 func listChats(ctx context.Context) (map[string]orcaAgent, error) {
