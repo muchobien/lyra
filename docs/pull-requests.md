@@ -193,7 +193,8 @@ it needs a [passkey](authentication.md#passkeys), because the chat treats it as 
 - **Who gets it:** the chat that opened the pull request, also when it had finished or was closed.
   When it can't continue, or none was recorded, a new Claude chat on the same machine gets it. That
   needs a checkout there whose `origin` is that repository on Lyra. It opens in the worktree that has
-  the branch, or in a new one, and later reviews of the pull request go to it too.
+  the branch, or in a new one. Later reviews of the pull request go to it too, and so does the
+  [automatic feedback](#feedback-for-the-chat-that-opened-it).
 - **What the agent may do:** commit and push to the pull request's branch without force, and
   comment. The message tells it not to merge or open another pull request.
 - **What is signed:** one review and its text, for that pull request. It's refused (HTTP 409) while

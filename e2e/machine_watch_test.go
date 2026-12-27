@@ -781,6 +781,23 @@ func TestMachineWatchReviews(test *testing.T) {
 	send(1, first, "Once more")
 	eventually(test, "the new chat gets the next review", func() bool { return delivered("chat-3", "Once more") == 1 })
 
+	notices := func(chat string) int { return delivered(chat, "not a message from the user") }
+	toAuthor, toFirst, toNew, toSecond := notices("author"), notices("chat-2"), notices("chat-3"), notices("chat-1")
+	for number, chat := range []string{"chat-3", "author", "chat-1"} {
+		env := []string{"LYRA_MACHINE=vega", "LYRA_AGENT=claude", "ORCA_AGENT_SESSION_ID=", "LYRA_CHAT=" + chat}
+		pull := []string{"1", "1", "2"}[number]
+		if result := startLyraWith(test, srv.server, srv.token, env, "pr", "review", pull, "-R", "acme/app", "--comment", "--body", "Rename it")(); result.code != 0 {
+			test.Fatalf("%+v", result)
+		}
+	}
+	review(2)
+	eventually(test, "the new chats get the notices", func() bool {
+		return notices("chat-3") == toNew+1 && notices("chat-1") == toSecond+1
+	})
+	if notices("author") != toAuthor || notices("chat-2") != toFirst {
+		test.Errorf("a notice went to an earlier chat: %q", vega.calls("sent"))
+	}
+
 	stop()
 	send(1, first, "While it was stopped")
 	srv.refuse(http.StatusConflict, path(1)+"/challenge", about(first, "Again"), "still waiting for vega")

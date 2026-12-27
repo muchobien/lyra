@@ -154,6 +154,7 @@ stops merging cleanly. The notice says where to look and that it isn't an approv
 from the pull request. After 5 notices about one pull request, only a review without an agent name
 sends more. A person can also send one of its reviews to that chat, with their passkey. If the chat
 can't continue, a new Claude chat gets it, in the branch's worktree or a new one, review-<number>.
+From then on, the new chat gets the notices too.
 
 "autostart" decides where a chat starts, not what it can reach on this machine. The chats have
 the permissions Orca gives them.
@@ -607,13 +608,17 @@ func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) e
 		return watcher.deliverReview(ctx, event.Repo, pull)
 	}
 	author := pull.Author
-	if pull.State != "open" || author.Chat == nil || author.Machine == nil ||
-		*author.Machine != watcher.client.machine {
+	name := fmt.Sprintf("%s#%d", event.Repo, event.Item)
+	chat := watcher.state.Chats["pull "+name]
+	if chat == "" && author.Chat != nil {
+		chat = *author.Chat
+	}
+	if pull.State != "open" || chat == "" || author.Machine == nil || *author.Machine != watcher.client.machine {
 		return nil
 	}
 	happened := ""
 	switch {
-	case event.Action == "pr.review" && (event.Actor.Chat == nil || *event.Actor.Chat != *author.Chat):
+	case event.Action == "pr.review" && (event.Actor.Chat == nil || *event.Actor.Chat != chat):
 		happened = "A review left comments"
 		if event.Data.State == "changes_requested" {
 			happened = "A review requested changes"
@@ -625,7 +630,6 @@ func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) e
 	default:
 		return nil
 	}
-	name := fmt.Sprintf("%s#%d", event.Repo, event.Item)
 	if event.Action == "pr.review" && event.Actor.Agent == nil {
 		delete(watcher.state.Notices, name)
 	}
@@ -637,7 +641,7 @@ func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) e
 	if err := watcher.save(); err != nil {
 		return err
 	}
-	if err := sendToChat(ctx, *author.Chat, fmt.Sprintf(`%[1]s on the pull request you opened, %[2]s. Read it with:
+	if err := sendToChat(ctx, chat, fmt.Sprintf(`%[1]s on your pull request, %[2]s. Read it with:
   lyra pr view %[3]d --repo %[4]s
 Fix it on the same branch and push, or do nothing if you already did.
 
