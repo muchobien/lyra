@@ -30,6 +30,40 @@ components:
         - name
         - credential
       type: object
+    AgentModel:
+      additionalProperties: false
+      properties:
+        efforts:
+          description: The reasoning efforts it takes.
+          items:
+            pattern: ^[a-z]+$
+            type: string
+          type: array
+        id:
+          maxLength: 100
+          pattern: ^[A-Za-z0-9]
+          type: string
+        label:
+          maxLength: 100
+          type: string
+      required:
+        - id
+        - label
+        - efforts
+      type: object
+    AnswerMessageRequest:
+      additionalProperties: false
+      properties:
+        id:
+          format: int64
+          minimum: 1
+          type: integer
+        reason:
+          description: Why it couldn't be sent; at most 1 KiB.
+          type: string
+      required:
+        - id
+      type: object
     Artifact:
       additionalProperties: false
       properties:
@@ -405,6 +439,49 @@ components:
           format: int64
           minimum: 1
           type: integer
+      type: object
+    Chat:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        machine:
+          type: string
+        message:
+          description: The last thing its agent said.
+          type: string
+        state:
+          description: working, waiting, done, or gone when the machine no longer has it.
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - machine
+        - state
+        - message
+        - updated_at
+      type: object
+    ChatReport:
+      additionalProperties: false
+      properties:
+        id:
+          maxLength: 200
+          minLength: 1
+          type: string
+        message:
+          description: The last thing its agent said.
+          maxLength: 1000
+          type: string
+        state:
+          description: working, waiting, done or gone
+          pattern: ^(working|waiting|done|gone)$
+          type: string
+      required:
+        - id
+        - state
+        - message
       type: object
     Check:
       additionalProperties: false
@@ -1160,6 +1237,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1223,6 +1303,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1256,8 +1339,18 @@ components:
     ItemWorkspace:
       additionalProperties: false
       properties:
+        agents:
+          description: The agents the machine in start_on offers.
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          type: array
         can_write:
           type: boolean
+        chat:
+          anyOf:
+            - $ref: "#/components/schemas/Chat"
+              description: The chat working on the issue, or that opened the pull request.
+            - type: "null"
         checks:
           anyOf:
             - $ref: "#/components/schemas/Checks"
@@ -1307,6 +1400,7 @@ components:
       required:
         - item
         - pull
+        - chat
         - html
         - comments
         - reviews
@@ -1319,6 +1413,7 @@ components:
         - can_write
         - is_author
         - start_on
+        - agents
         - has_passkey
       type: object
     ItemWrite:
@@ -1354,6 +1449,9 @@ components:
           items:
             type: string
           type: array
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1559,6 +1657,65 @@ components:
       required:
         - body
       type: object
+    Machine:
+      additionalProperties: false
+      properties:
+        agents:
+          description: The agents it can start, and their models.
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          type: array
+        inbox:
+          description: The repository whose issues it starts, as owner/name.
+          type: string
+        name:
+          type: string
+        repos:
+          description: The repositories it has a checkout of.
+          items:
+            $ref: "#/components/schemas/MachineRepo"
+          type: array
+        seen_at:
+          description: When it last reported.
+          format: date-time
+          type: string
+      required:
+        - name
+        - inbox
+        - agents
+        - repos
+        - seen_at
+      type: object
+    MachineAgent:
+      additionalProperties: false
+      properties:
+        models:
+          items:
+            $ref: "#/components/schemas/AgentModel"
+          type: array
+        name:
+          maxLength: 50
+          pattern: ^[a-z0-9]
+          type: string
+      required:
+        - name
+        - models
+      type: object
+    MachineRepo:
+      additionalProperties: false
+      properties:
+        checkout:
+          description: "The name a task's repo: line uses for it."
+          maxLength: 200
+          type: string
+        repo:
+          description: The repository on Lyra, as owner/name.
+          maxLength: 200
+          type: string
+      required:
+        - repo
+        - checkout
+      type: object
     MarkdownRequest:
       additionalProperties: false
       properties:
@@ -1637,6 +1794,64 @@ components:
           type: string
       required:
         - method
+      type: object
+    Message:
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+        chat:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        kind:
+          description: message or stop
+          type: string
+        machine:
+          type: string
+        reason:
+          description: Why it failed.
+          type: string
+        state:
+          description: waiting, sent, failed or expired
+          type: string
+      required:
+        - id
+        - machine
+        - chat
+        - kind
+        - body
+        - state
+        - reason
+        - created_at
+        - expires_at
+      type: object
+    MessageTerms:
+      additionalProperties: false
+      properties:
+        body:
+          description: What to tell the chat; empty with stop.
+          maxLength: 10000
+          type: string
+        chat:
+          description: The chat that holds the issue's claim.
+          type: string
+        kind:
+          description: stop asks the chat to stop and releases its claim.
+          enum:
+            - message
+            - stop
+          type: string
+      required:
+        - chat
+        - kind
       type: object
     NameRequest:
       additionalProperties: false
@@ -1801,6 +2016,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -1910,6 +2128,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -2016,6 +2237,9 @@ components:
           type:
             - string
             - "null"
+        message:
+          $ref: "#/components/schemas/Message"
+          description: The last message sent to the chat that works on it.
         number:
           format: int64
           type: integer
@@ -2501,6 +2725,28 @@ components:
         - created_at
         - created_by
         - workflows
+      type: object
+    ReportMachineRequest:
+      additionalProperties: false
+      properties:
+        agents:
+          items:
+            $ref: "#/components/schemas/MachineAgent"
+          maxItems: 50
+          type: array
+        inbox:
+          description: The repository whose issues it starts.
+          maxLength: 200
+          type: string
+        repos:
+          items:
+            $ref: "#/components/schemas/MachineRepo"
+          maxItems: 1000
+          type: array
+      required:
+        - inbox
+        - agents
+        - repos
       type: object
     Review:
       additionalProperties: false
@@ -3217,8 +3463,13 @@ components:
     Start:
       additionalProperties: false
       properties:
+        agent:
+          description: The agent to start; without it, the machine's default.
+          type: string
         created_at:
           format: date-time
+          type: string
+        effort:
           type: string
         expires_at:
           format: date-time
@@ -3227,6 +3478,8 @@ components:
           format: int64
           type: integer
         machine:
+          type: string
+        model:
           type: string
         reason:
           description: Why it failed.
@@ -3245,11 +3498,20 @@ components:
     StartTerms:
       additionalProperties: false
       properties:
+        agent:
+          description: An agent the machine offers; without it, the machine's default.
+          type: string
         body:
           description: The text that was read.
           type: string
+        effort:
+          description: One of the model's efforts; needs model.
+          type: string
         machine:
           description: The machine the issue is assigned to.
+          type: string
+        model:
+          description: One of the agent's models; without it, the agent's default.
           type: string
         title:
           description: The title that was read.
@@ -4345,6 +4607,123 @@ paths:
       summary: Delete an SSH key
       tags:
         - Account
+  /api/machines:
+    get:
+      description: "Scope: read, unrestricted."
+      operationId: listMachines
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Machine"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the machines that start issues
+      tags:
+        - Machines
+  /api/machines/{machine}:
+    put:
+      description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there."
+      operationId: reportMachine
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportMachineRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Machine"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Say which agents a machine can start, and for which repositories
+      tags:
+        - Machines
+  /api/machines/{machine}/chats:
+    get:
+      description: "Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open."
+      operationId: listWantedChats
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the machine's chats that Lyra shows
+      tags:
+        - Machines
+    put:
+      description: "Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped."
+      operationId: reportChats
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              items:
+                $ref: "#/components/schemas/ChatReport"
+              type: array
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Say what the machine's chats are doing
+      tags:
+        - Machines
   /api/markdown:
     post:
       description: "Scope: any. This read-only operation remains available during maintenance."
@@ -5827,6 +6206,137 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Comment on an issue
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/message:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires."
+      operationId: sendMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Send a message to the chat that works on an issue, or stop it
+      tags:
+        - Issues
+    put:
+      description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed."
+      operationId: answerMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Take a waiting message to deliver it, or say why it failed
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/issues/{number}/message/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces."
+      operationId: challengeMessage
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: number
+          required: true
+          schema:
+            format: int64
+            minimum: 1
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that a message to an issue's chat needs
       tags:
         - Issues
   /api/repos/{owner}/{repo}/issues/{number}/start:
@@ -7745,6 +8255,80 @@ paths:
       summary: List tags
       tags:
         - Repositories
+  /api/repos/{owner}/{repo}/tasks:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes."
+      operationId: createTask
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Open an issue for a machine and ask it to start
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/tasks/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues."
+      operationId: challengeTask
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that opening and starting an issue at once needs
+      tags:
+        - Issues
   /api/repos/{owner}/{repo}/tree:
     get:
       description: "Scope: read."

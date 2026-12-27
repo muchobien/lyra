@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/muchobien/lyra/internal/store"
 )
 
 const fakeOrca = `#!/bin/sh
@@ -20,10 +22,21 @@ case "$1 $2" in
     exit 1
   fi
   echo '{"ok":true,"result":{}}' ;;
-"agent launch")
+"worktree create")
   number=$(($(ls "$FAKE_ORCA" | grep -c '^launch-') + 1))
   printf '%s\n' "$@" > "$FAKE_ORCA/launch-$number"
-  echo '{"ok":true,"result":{"outcome":{"sessionId":"chat-'$number'"}}}' ;;
+  echo '{"ok":true,"result":{"launch":{"outcome":{"sessionId":"chat-'$number'"}}}}' ;;
+"agent send")
+  if [ -e "$FAKE_ORCA/gone" ]; then
+    echo '{"ok":false,"error":{"message":"No such chat"}}'
+    exit 1
+  fi
+  number=$(($(ls "$FAKE_ORCA" | grep -c '^sent-') + 1))
+  printf '%s\n' "$@" > "$FAKE_ORCA/sent-$number"
+  echo '{"ok":true,"result":{"status":"accepted"}}' ;;
+"agent models")
+  echo '{"ok":true,"result":[{"agent":"claude","models":[{"id":"opus","label":"Opus","efforts":[{"value":"high"}]},'
+  echo '{"id":"haiku","label":"Haiku"}]},{"agent":"codex","error":"Signed out","models":[]}]}' ;;
 "agent list") cat "$FAKE_ORCA/agents" ;;
 "agent read") cat "$FAKE_ORCA/question" ;;
 esac
@@ -77,7 +90,10 @@ func (machine *watchedMachine) agents(state string) {
 	machine.test.Helper()
 	list := []map[string]string{}
 	for number := range 9 {
-		list = append(list, map[string]string{"orcaSessionId": fmt.Sprintf("chat-%d", number+1), "state": state})
+		list = append(list, map[string]string{
+			"orcaSessionId": fmt.Sprintf("chat-%d", number+1), "state": state,
+			"lastAssistantMessage": "Now " + state + " with password=hunter2hunter2",
+		})
 	}
 	encoded, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"agents": list}})
 	machine.write("orca/agents", string(encoded))
@@ -109,16 +125,21 @@ func (machine *watchedMachine) watch() func() {
 
 func (machine *watchedMachine) launches() []string {
 	machine.test.Helper()
-	files, _ := filepath.Glob(filepath.Join(machine.home, "orca", "launch-*"))
-	launches := []string{}
+	return machine.calls("launch")
+}
+
+func (machine *watchedMachine) calls(kind string) []string {
+	machine.test.Helper()
+	files, _ := filepath.Glob(filepath.Join(machine.home, "orca", kind+"-*"))
+	calls := []string{}
 	for _, file := range files {
-		launch, err := os.ReadFile(file)
+		call, err := os.ReadFile(file)
 		if err != nil {
 			machine.test.Fatal(err)
 		}
-		launches = append(launches, string(launch))
+		calls = append(calls, string(call))
 	}
-	return launches
+	return calls
 }
 
 func (machine *watchedMachine) state() (state struct {
@@ -150,10 +171,33 @@ func (srv inboxServer) view(number int64) issueResult {
 	return srv.succeed(srv.on("mac", "view", fmt.Sprint(number)))
 }
 
+func (srv inboxServer) chat(path, state string) *store.Chat {
+	srv.test.Helper()
+	var workspace struct {
+		Chat *store.Chat `json:"chat"`
+	}
+	eventually(srv.test, path+" shows a chat that is "+state, func() bool {
+		status, body := call(srv.test, http.MethodGet, srv.url+"/api/repos/acme/"+path+"/view", bearer(srv.token), "")
+		workspace.Chat = nil
+		if status != http.StatusOK || json.Unmarshal(body, &workspace) != nil {
+			srv.test.Fatalf("GET %s: HTTP %d, %s", path, status, body)
+		}
+		return workspace.Chat != nil && workspace.Chat.State == state
+	})
+	return workspace.Chat
+}
+
 func (srv inboxServer) pressStart(passkey *softPasskey, number int64) {
 	srv.test.Helper()
+	srv.pressStartWith(passkey, number, "", "", "")
+}
+
+func (srv inboxServer) pressStartWith(passkey *softPasskey, number int64, agent, model, effort string) {
+	srv.test.Helper()
 	issue := srv.view(number)
-	challenge := srv.post(http.StatusOK, startIssuePath(number)+"/challenge", terms("vega", issue.Title, issue.Body))
+	asked := terms("vega", issue.Title, issue.Body)
+	asked.Agent, asked.Model, asked.Effort = agent, model, effort
+	challenge := srv.post(http.StatusOK, startIssuePath(number)+"/challenge", asked)
 	srv.post(http.StatusCreated, startIssuePath(number), signed(passkey.sign(challenge)))
 }
 
@@ -174,7 +218,7 @@ func TestMachineWatch(test *testing.T) {
 	})
 	launch := vega.launches()[0]
 	for _, want := range []string{
-		"path:" + vega.home + "/code/me/app\n", "\nclaude\n", "\nchat\n", fmt.Sprintf("Task #%d: Allowed\n", allowed),
+		"path:" + vega.home + "/code/me/app\n", "\nclaude\n", "\nchat\n", fmt.Sprintf("\ntask-%d\n", allowed), fmt.Sprintf("Task #%d: Allowed\n", allowed),
 		"repo: app\nDo [31mthis\n", "the user has not read it", fmt.Sprintf("lyra issue close %d --repo acme/inbox", allowed),
 	} {
 		if !strings.Contains(launch, want) {
@@ -184,13 +228,32 @@ func TestMachineWatch(test *testing.T) {
 	if strings.Contains(launch, "\x1b") {
 		test.Errorf("launch has control characters: %q", launch)
 	}
+	page := fmt.Sprintf("inbox/issues/%d", allowed)
+	if chat := srv.chat(page, "working"); chat.ID != "chat-1" || chat.Machine != "vega" || chat.Message != "Now working with password=[redacted]" {
+		test.Errorf("chat = %+v", chat)
+	}
 	if issue := srv.view(other); issue.Claim != nil || len(vega.launches()) != 1 {
 		test.Errorf("the other task started: %+v, %d launches", issue.Claim, len(vega.launches()))
 	}
 
-	srv.pressStart(passkey, other)
+	for _, choice := range [][3]string{
+		{"codex", "", ""}, {"claude", "sonnet", ""}, {"claude", "haiku", "high"}, {"claude", "", "high"}, {"", "opus", ""},
+	} {
+		asked := terms("vega", "Not allowed", "repo: other\nDo it")
+		asked.Agent, asked.Model, asked.Effort = choice[0], choice[1], choice[2]
+		srv.refuse(http.StatusConflict, startIssuePath(other)+"/challenge", asked, "doesn't offer that agent")
+	}
+	report := bearer(srv.token)
+	report["Lyra-Machine"] = "mac"
+	if status, body := call(test, http.MethodPut, srv.url+"/api/machines/vega", report, `{"inbox":"me/inbox","agents":[],"repos":[]}`); status != http.StatusForbidden {
+		test.Errorf("a report for another machine: HTTP %d, %s", status, body)
+	}
+	srv.pressStartWith(passkey, other, "claude", "opus", "high")
 	eventually(test, "the requested task starts", func() bool { return len(vega.launches()) == 2 })
-	if launch := vega.launches()[1]; !strings.Contains(launch, "code/me/other\n") || !strings.Contains(launch, "The user has read it") {
+	if strings.Contains(launch, "--model") || strings.Contains(launch, "--effort") {
+		test.Errorf("a task that started by itself chose a model:\n%s", launch)
+	}
+	if launch := vega.launches()[1]; !strings.Contains(launch, "code/me/other\n") || !strings.Contains(launch, "The user has read it") || !strings.Contains(launch, "--agent\nclaude\n--model\nopus\n--effort\nhigh\n") {
 		test.Errorf("requested launch:\n%s", launch)
 	}
 
@@ -223,6 +286,7 @@ func TestMachineWatch(test *testing.T) {
 
 	vega.agents("done")
 	checked := time.Now()
+	srv.chat(page, "done")
 	afterChecks := func(what string) {
 		test.Helper()
 		for range 2 {
@@ -306,6 +370,255 @@ func TestMachineWatchRecovers(test *testing.T) {
 	}
 	if count := launched(); count != tasks {
 		test.Errorf("%d launches for %d tasks", count, tasks)
+	}
+}
+
+func TestMachineWatchPulls(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	createRepo(test, srv.server, srv.token, "acme/app")
+	auth := "http.extraHeader=Authorization: Bearer " + srv.token
+	src := newSource(test)
+	push := func(ref string) {
+		test.Helper()
+		mustGit(test, src, "-c", auth, "push", "-q", srv.url+"/acme/app.git", ref)
+	}
+	if err := os.MkdirAll(filepath.Join(src, ".forgejo/workflows"), 0o755); err != nil {
+		test.Fatal(err)
+	}
+	commitFile(test, src, ".forgejo/workflows/pr.yaml", pullWorkflow, "Add the workflow")
+	commitFile(test, src, "app.txt", "one\n", "Add the app")
+	push("main")
+	in := func(env []string, args ...string) {
+		test.Helper()
+		env = append([]string{"LYRA_CHAT=", "LYRA_MACHINE=", "ORCA_AGENT_SESSION_ID="}, env...)
+		if result := startLyraWith(test, srv.server, srv.token, env, append(args, "-R", "acme/app")...)(); result.code != 0 {
+			test.Fatalf("lyra %v: %+v", args, result)
+		}
+	}
+	author := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=author", "LYRA_AGENT=claude"}
+	sibling := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=sibling", "LYRA_AGENT=claude"}
+	reviewer := []string{"LYRA_MACHINE=vega", "LYRA_CHAT=reviewer", "LYRA_AGENT=codex"}
+	for _, pull := range []struct {
+		branch string
+		env    []string
+	}{{"first", author}, {"elsewhere", []string{"LYRA_MACHINE=mac", "LYRA_CHAT=author"}}} {
+		mustGit(test, src, "switch", "-q", "-c", pull.branch, "main")
+		commitFile(test, src, "app.txt", pull.branch+"\n", "Change the app")
+		push(pull.branch)
+		in(pull.env, "pr", "create", "--head", pull.branch, "--title", "Secret title")
+	}
+	vega := newWatchedMachine(srv, "acme/inbox")
+	stop := vega.watch()
+	eventually(test, "the watcher checks", func() bool { return !vega.state().Checked.IsZero() })
+	time.Sleep(time.Second)
+	sent := func(count int, want string) {
+		test.Helper()
+		eventually(test, want, func() bool { return len(vega.calls("sent")) == count })
+		notice := vega.calls("sent")[count-1]
+		for _, part := range []string{"orca_session_id:author\n", want, "lyra pr view 1 --repo acme/app", "not a message from the user"} {
+			if !strings.Contains(notice, part) {
+				test.Errorf("notice lacks %q:\n%s", part, notice)
+			}
+		}
+		if strings.Contains(notice, "Secret title") || strings.Contains(notice, "Do this") {
+			test.Errorf("notice has text from the pull request:\n%s", notice)
+		}
+	}
+
+	in(author, "pr", "review", "1", "--comment", "--body", "Do this")
+	in(reviewer, "pr", "review", "2", "--request-changes", "--body", "Do this")
+	in(sibling, "pr", "review", "1", "--comment", "--body", "Do this")
+	sent(1, "A review left comments")
+	in(reviewer, "pr", "review", "1", "--request-changes", "--body", "Do this")
+	sent(2, "A review requested changes")
+	in(author, "run", "cancel", "1")
+	sent(3, "The checks failed")
+	srv.chat("app/pulls/1", "gone")
+	report := bearer(srv.token)
+	report["Lyra-Machine"] = "vega"
+	chats := srv.url + "/api/machines/vega/chats"
+	if status, body := call(test, http.MethodPut, chats, report, `[{"id":"unknown","state":"done","message":"Private"}]`); status != http.StatusOK || strings.Join(strings.Fields(string(body)), "") != `["author"]` {
+		test.Errorf("report of a chat Lyra doesn't show: HTTP %d, %s", status, body)
+	}
+	report["Lyra-Machine"] = "mac"
+	if status, _ := call(test, http.MethodGet, chats, report, ""); status != http.StatusForbidden {
+		test.Errorf("another machine reads the chats: HTTP %d", status)
+	}
+
+	stop()
+	mustGit(test, src, "switch", "-q", "main")
+	commitFile(test, src, "app.txt", "two\n", "Change the same line")
+	push("main")
+	vega.watch()
+	sent(4, "The branch conflicts with its base")
+
+	for number := range 3 {
+		in(reviewer, "pr", "review", "1", "--request-changes", "--body", fmt.Sprintf("Do this %d", number))
+	}
+	eventually(test, "the limit", func() bool { return strings.Contains(vega.logs.String(), "reached its limit") })
+	if count := len(vega.calls("sent")); count != 5 {
+		test.Errorf("%d notices, want 5", count)
+	}
+	if status, body := call(test, http.MethodPost, srv.url+"/api/repos/acme/app/pulls/1/reviews", tailnet(), `{"state":"request_changes","body":"Do this"}`); status != http.StatusCreated {
+		test.Fatalf("review by a person: HTTP %d, %s", status, body)
+	}
+	sent(6, "A review requested changes")
+	vega.write("orca/gone", "")
+	in(reviewer, "pr", "review", "1", "--request-changes", "--body", "Do this")
+	eventually(test, "the missing chat is logged", func() bool {
+		return strings.Contains(vega.logs.String(), "its chat wasn't told: orca agent send failed: No such chat")
+	})
+}
+
+func TestMachineWatchMessages(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	passkey := newSoftPasskey(test, srv.origin)
+	challenge := srv.post(http.StatusOK, "/api/passkeys/options", map[string]any{})
+	srv.post(http.StatusCreated, "/api/passkeys", map[string]any{"name": "phone", "credential": passkey.create(challenge)})
+	vega := newWatchedMachine(srv, "acme/inbox")
+	vega.watch()
+	task := srv.task("Task", "repo: app\nDo it")
+	path := fmt.Sprintf("/api/repos/acme/inbox/issues/%d/message", task)
+	message := func(chat, kind, body string) store.MessageTerms {
+		return store.MessageTerms{Chat: chat, Kind: kind, Body: body}
+	}
+	idle := srv.succeed(srv.on("mac", "create", "--title", "Idle")).Number
+	srv.refuse(http.StatusConflict, fmt.Sprintf("/api/repos/acme/inbox/issues/%d/message/challenge", idle), message("chat-1", "stop", ""), "no chat is working")
+	eventually(test, "the task holds its chat", func() bool {
+		claim := srv.view(task).Claim
+		return claim != nil && claim.Holder.Chat == "chat-1"
+	})
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-2", "message", "Hello"), "another chat works on")
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-1", "message", " "), "needs a body")
+	srv.refuse(http.StatusConflict, path+"/challenge", message("chat-1", "stop", "Hello"), "stop has none")
+	if status, body := call(test, http.MethodPost, srv.origin+path, tailnet(), "{}"); status != http.StatusUnprocessableEntity && status != http.StatusBadRequest {
+		test.Errorf("a message without a signature: HTTP %d, %s", status, body)
+	}
+	send := func(kind, body string) {
+		test.Helper()
+		challenge := srv.post(http.StatusOK, path+"/challenge", message("chat-1", kind, body))
+		srv.post(http.StatusCreated, path, signed(passkey.sign(challenge)))
+	}
+	started := srv.post(http.StatusOK, path+"/challenge", message("chat-1", "message", "Hello"))
+	srv.refuse(http.StatusForbidden, startIssuePath(task), signed(passkey.sign(started)), "for something else")
+
+	send("message", "Use \x1b[31mport 8080")
+	eventually(test, "the message is sent", func() bool { return len(vega.calls("sent")) == 1 })
+	if sent := vega.calls("sent")[0]; !strings.Contains(sent, "orca_session_id:chat-1\n") || !strings.Contains(sent, "confirmed it with their passkey:\n\nUse [31mport 8080\n") || strings.Contains(sent, "--now") {
+		test.Errorf("sent = %q", sent)
+	}
+	state := func() string {
+		status, body := call(test, http.MethodGet, srv.url+strings.TrimSuffix(path, "/message"), bearer(srv.token), "")
+		var issue struct {
+			Message *store.Message `json:"message"`
+		}
+		if status != http.StatusOK || json.Unmarshal(body, &issue) != nil {
+			test.Fatalf("issue: HTTP %d, %s", status, body)
+		}
+		if issue.Message == nil {
+			return "none"
+		}
+		return strings.TrimSpace(issue.Message.Kind + " " + issue.Message.State + " " + issue.Message.Reason)
+	}
+	if got := state(); got != "message sent" {
+		test.Errorf("message = %q", got)
+	}
+	answer := func(machine, body, reason string) {
+		test.Helper()
+		headers := bearer(srv.token)
+		headers["Lyra-Machine"] = machine
+		if status, data := call(test, http.MethodPut, srv.url+path, headers, body); status != http.StatusConflict || !strings.Contains(string(data), reason) {
+			test.Errorf("answer from %s: HTTP %d, %s, want %q", machine, status, data, reason)
+		}
+	}
+	answer("vega", `{"id":1}`, "no longer waiting")
+	answer("mac", `{"id":1,"reason":"No"}`, "is for vega")
+
+	vega.write("orca/gone", "")
+	send("message", "Anyone there?")
+	eventually(test, "the message fails", func() bool { return state() == "message failed orca agent send failed: No such chat" })
+	if claim := srv.view(task).Claim; claim == nil {
+		test.Error("a failed message released the claim")
+	}
+	if err := os.Remove(filepath.Join(vega.home, "orca/gone")); err != nil {
+		test.Fatal(err)
+	}
+
+	send("stop", "")
+	eventually(test, "the claim is released", func() bool { return srv.view(task).Claim == nil })
+	if sent := vega.calls("sent")[1]; !strings.Contains(sent, "The user stopped this task") || !strings.Contains(sent, "\n--now\n") {
+		test.Errorf("stop = %q", sent)
+	}
+	if got := state(); got != "stop sent" {
+		test.Errorf("stop = %q", got)
+	}
+	stopped := time.Now()
+	eventually(test, "another check", func() bool { return vega.state().Checked.After(stopped.Add(time.Second)) })
+	if issue := srv.view(task); issue.Claim != nil || issue.Start != nil || len(vega.launches()) != 1 {
+		test.Errorf("after stop: %+v, %d launches", issue, len(vega.launches()))
+	}
+	srv.pressStart(passkey, task)
+	eventually(test, "the stopped task starts again", func() bool { return len(vega.launches()) == 2 })
+	if got := state(); got != "none" {
+		test.Errorf("message after a new start = %q", got)
+	}
+}
+
+func TestMachineWatchTasks(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	passkey := newSoftPasskey(test, srv.origin)
+	challenge := srv.post(http.StatusOK, "/api/passkeys/options", map[string]any{})
+	srv.post(http.StatusCreated, "/api/passkeys", map[string]any{"name": "phone", "credential": passkey.create(challenge)})
+	vega := newWatchedMachine(srv, "acme/inbox")
+	for checkout, origin := range map[string]string{
+		"me/app": srv.url + "/acme/app.git", "me/other": "https://github.com/acme/private.git",
+		"zz/app": srv.url + "/acme/shadowed.git", "zz/tool": srv.url + "/acme/tool.git",
+	} {
+		folder := filepath.Join(vega.home, "code", checkout)
+		if err := os.RemoveAll(filepath.Join(folder, ".git")); err != nil {
+			test.Fatal(err)
+		}
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			test.Fatal(err)
+		}
+		mustGit(test, folder, "init", "-q")
+		mustGit(test, folder, "remote", "add", "origin", origin)
+	}
+	path := "/api/repos/acme/inbox/tasks"
+	asked := terms("vega", "Fix run #3", "repo: tool\n\nFix it")
+	srv.refuse(http.StatusConflict, path+"/challenge", asked, "doesn't start the issues of acme/inbox")
+	vega.watch()
+	var machines []store.Machine
+	eventually(test, "the machine reports", func() bool {
+		status, body := call(test, http.MethodGet, srv.url+"/api/machines", bearer(srv.token), "")
+		if status != http.StatusOK || json.Unmarshal(body, &machines) != nil {
+			test.Fatalf("machines: HTTP %d, %s", status, body)
+		}
+		return len(machines) == 1
+	})
+	if machine := machines[0]; machine.Name != "vega" || machine.Inbox != "acme/inbox" || len(machine.Agents) != 1 || fmt.Sprint(machine.Repos) != "[{acme/app app} {acme/tool tool}]" {
+		test.Errorf("machine = %+v", machine)
+	}
+	asked.Model = "sonnet"
+	srv.refuse(http.StatusConflict, path+"/challenge", asked, "doesn't offer that agent")
+	asked.Agent, asked.Model = "claude", "opus"
+	srv.refuse(http.StatusNotFound, strings.Replace(path, "inbox", "app", 1)+"/challenge", asked, "not found")
+	signature := signed(passkey.sign(srv.post(http.StatusOK, path+"/challenge", asked)))
+	body := srv.post(http.StatusCreated, path, signature)
+	srv.refuse(http.StatusForbidden, path, signature, "already used")
+	var task issueResult
+	if err := json.Unmarshal([]byte(body), &task); err != nil || task.Start == nil || task.Start.Machine != "vega" {
+		test.Fatalf("task = %s", body)
+	}
+	eventually(test, "the task starts", func() bool { return len(vega.launches()) == 1 })
+	if launch := vega.launches()[0]; !strings.Contains(launch, "code/zz/tool\n") || !strings.Contains(launch, "The user has read it") || !strings.Contains(launch, "--model\nopus\n") {
+		test.Errorf("launch:\n%s", launch)
+	}
+	asked = terms("vega", "Allowed anyway", "repo: app\n\nReview it")
+	srv.post(http.StatusCreated, path, signed(passkey.sign(srv.post(http.StatusOK, path+"/challenge", asked))))
+	eventually(test, "the second task starts", func() bool { return len(vega.launches()) == 2 })
+	if launch := vega.launches()[1]; !strings.Contains(launch, "The user has read it") {
+		test.Errorf("a signed task in an autostart checkout counts as unread:\n%s", launch)
 	}
 }
 

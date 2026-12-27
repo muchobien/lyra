@@ -310,6 +310,13 @@
 }
 
 @media (width <= 800px) {
+  .lyra-workspace-heading {
+    flex-wrap: wrap;
+  }
+  .lyra-workspace-headingActions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
   .lyra-workspace-columns {
     grid-template-columns: minmax(0, 1fr);
   }

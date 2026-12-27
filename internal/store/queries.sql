@@ -649,9 +649,51 @@ DELETE FROM push_devices WHERE user = ? AND id = ?;
 -- name: GetStart :one
 SELECT * FROM item_starts WHERE item_id = ?;
 
+-- name: GetMessage :one
+SELECT * FROM item_messages WHERE item_id = ?;
+
+-- name: SetMessage :one
+INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, body, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: AnswerMessage :exec
+UPDATE item_messages SET state = ?, reason = ? WHERE id = ?;
+
+-- name: DeleteMessage :exec
+DELETE FROM item_messages WHERE item_id = ?;
+
+-- name: ListWantedChats :many
+SELECT chat FROM items WHERE kind = 'pr' AND state = 'open' AND chat != '' AND items.machine = ?
+UNION
+SELECT item_claims.chat FROM item_claims JOIN items ON items.id = item_claims.item_id
+WHERE items.state = 'open' AND item_claims.chat != '' AND item_claims.machine = ?;
+
+-- name: GetChat :one
+SELECT * FROM chats WHERE machine = ? AND id = ?;
+
+-- name: DeleteChats :exec
+DELETE FROM chats WHERE machine = ?;
+
+-- name: SaveChat :exec
+INSERT OR REPLACE INTO chats (machine, id, state, message, updated_at) VALUES (?, ?, ?, ?, ?);
+
+-- name: GetMachine :one
+SELECT * FROM machines WHERE name = ?;
+
+-- name: ListMachines :many
+SELECT * FROM machines ORDER BY name;
+
+-- name: SaveMachine :one
+INSERT INTO machines (name, inbox, agents, repos, seen_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET
+	inbox = excluded.inbox, agents = excluded.agents, repos = excluded.repos, seen_at = excluded.seen_at
+RETURNING *;
+
 -- name: SetStart :one
-INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_starts
+	(item_id, machine, reason, agent, model, effort, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: DeleteStart :exec

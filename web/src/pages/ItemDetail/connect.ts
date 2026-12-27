@@ -40,11 +40,18 @@ export function useConnect({ kind, number }: Pick<DetailProps, "kind" | "number"
   const issueWorkspace = useGetIssueWorkspace(owner, repo, number, {
     query: {
       enabled: kind === "issues",
-      refetchInterval: ({ state }) => (state.data?.item.start?.state === "waiting" ? 15000 : false),
+      refetchInterval: ({ state }) =>
+        state.data?.item.claim ||
+        [state.data?.item.start?.state, state.data?.item.message?.state].includes("waiting")
+          ? 15000
+          : false,
     },
   });
   const pullWorkspace = useGetPullWorkspace(owner, repo, number, {
-    query: { enabled: kind === "pulls" },
+    query: {
+      enabled: kind === "pulls",
+      refetchInterval: ({ state }) => (state.data?.chat ? 15000 : false),
+    },
   });
   const workspace = kind === "pulls" ? pullWorkspace : issueWorkspace;
   const labels = useListLabels(owner, repo);

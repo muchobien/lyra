@@ -57,6 +57,7 @@ type ceremony struct {
 	purpose string
 	first   bool
 	terms   store.StartTerms
+	message store.MessageTerms
 }
 
 type passkeyOptions struct {
@@ -172,7 +173,7 @@ func refusedPasskey(err error) error {
 	return forbidden("the passkey wasn't accepted")
 }
 
-func (s *Server) challenge(r *http.Request, purpose string, terms store.StartTerms) (*body[passkeyOptions], error) {
+func (s *Server) challenge(r *http.Request, started ceremony) (*body[passkeyOptions], error) {
 	user, err := s.passkeyUser(r.Context(), identityFrom(r).actor.User)
 	if err != nil {
 		return nil, err
@@ -188,7 +189,7 @@ func (s *Server) challenge(r *http.Request, purpose string, terms store.StartTer
 	if err != nil {
 		return nil, err
 	}
-	started := ceremony{session: *session, user: user.name, purpose: purpose, terms: terms}
+	started.session, started.user = *session, user.name
 	return s.beginCeremony(started, options.Response)
 }
 
@@ -251,7 +252,7 @@ func (s *Server) handleChallengePasskey(
 	if input.Body.Remove != 0 {
 		purpose = fmt.Sprintf("remove %d", input.Body.Remove)
 	}
-	return s.challenge(r, purpose, store.StartTerms{})
+	return s.challenge(r, ceremony{purpose: purpose})
 }
 
 func (s *Server) handleBeginPasskey(
@@ -358,7 +359,8 @@ func (s *Server) handleChallengeStart(r *http.Request, input *challengeStartInpu
 	if err := s.store.CheckStart(r.Context(), repo.Name, input.Number, input.Body); err != nil {
 		return nil, missing(invalidAsConflict(err), "issue not found")
 	}
-	return s.challenge(r, fmt.Sprintf("start %s#%d", repo.Name, input.Number), input.Body)
+	purpose := fmt.Sprintf("start %s#%d", repo.Name, input.Number)
+	return s.challenge(r, ceremony{purpose: purpose, terms: input.Body})
 }
 
 func (s *Server) handleStartIssue(r *http.Request, input *startIssueInput) (*body[itemWrite], error) {

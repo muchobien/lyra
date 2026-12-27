@@ -154,6 +154,85 @@ export interface DeletedID {
   deleted: number;
 }
 
+export interface AgentModel {
+  /**
+     * The reasoning efforts it takes.
+     * @items.pattern ^[a-z]+$
+     */
+  efforts: string[];
+  /**
+     * @maxLength 100
+     * @pattern ^[A-Za-z0-9]
+     */
+  id: string;
+  /** @maxLength 100 */
+  label: string;
+}
+
+export interface MachineAgent {
+  models: AgentModel[];
+  /**
+     * @maxLength 50
+     * @pattern ^[a-z0-9]
+     */
+  name: string;
+}
+
+export interface MachineRepo {
+  /**
+     * The name a task's repo: line uses for it.
+     * @maxLength 200
+     */
+  checkout: string;
+  /**
+     * The repository on Lyra, as owner/name.
+     * @maxLength 200
+     */
+  repo: string;
+}
+
+export interface Machine {
+  /** The agents it can start, and their models. */
+  agents: MachineAgent[];
+  /** The repository whose issues it starts, as owner/name. */
+  inbox: string;
+  name: string;
+  /** The repositories it has a checkout of. */
+  repos: MachineRepo[];
+  /** When it last reported. */
+  seen_at: string;
+}
+
+export interface ReportMachineRequest {
+  /** @maxItems 50 */
+  agents: MachineAgent[];
+  /**
+     * The repository whose issues it starts.
+     * @maxLength 200
+     */
+  inbox: string;
+  /** @maxItems 1000 */
+  repos: MachineRepo[];
+}
+
+export interface ChatReport {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  /**
+     * The last thing its agent said.
+     * @maxLength 1000
+     */
+  message: string;
+  /**
+     * working, waiting, done or gone
+     * @pattern ^(working|waiting|done|gone)$
+     */
+  state: string;
+}
+
 export interface MarkdownRequest {
   body: string;
 }
@@ -522,11 +601,30 @@ export interface Claim {
   state: string;
 }
 
-export interface Start {
+export interface Message {
+  body: string;
+  chat: string;
   created_at: string;
   expires_at: string;
   id: number;
+  /** message or stop */
+  kind: string;
   machine: string;
+  /** Why it failed. */
+  reason: string;
+  /** waiting, sent, failed or expired */
+  state: string;
+}
+
+export interface Start {
+  /** The agent to start; without it, the machine's default. */
+  agent?: string;
+  created_at: string;
+  effort?: string;
+  expires_at: string;
+  id: number;
+  machine: string;
+  model?: string;
   /** Why it failed. */
   reason: string;
   /** waiting, expired or failed */
@@ -544,6 +642,8 @@ export interface Item {
   created_at: string;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -573,6 +673,8 @@ export interface ItemWrite {
   event_id?: number;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -593,6 +695,8 @@ export interface ItemView {
   created_at: string;
   kind: string;
   labels: string[];
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -718,13 +822,59 @@ export interface CommentWrite {
   side?: string;
 }
 
+export interface AnswerMessageRequest {
+  /** @minimum 1 */
+  id: number;
+  /** Why it couldn't be sent; at most 1 KiB. */
+  reason?: string;
+}
+
+/**
+ * stop asks the chat to stop and releases its claim.
+ */
+export type MessageTermsKind = typeof MessageTermsKind[keyof typeof MessageTermsKind];
+
+
+export const MessageTermsKind = {
+  message: 'message',
+  stop: 'stop',
+} as const;
+
+export interface MessageTerms {
+  /**
+     * What to tell the chat; empty with stop.
+     * @maxLength 10000
+     */
+  body?: string;
+  /** The chat that holds the issue's claim. */
+  chat: string;
+  /** stop asks the chat to stop and releases its claim. */
+  kind: MessageTermsKind;
+}
+
 export interface StartTerms {
+  /** An agent the machine offers; without it, the machine's default. */
+  agent?: string;
   /** The text that was read. */
   body: string;
+  /** One of the model's efforts; needs model. */
+  effort?: string;
   /** The machine the issue is assigned to. */
   machine: string;
+  /** One of the agent's models; without it, the agent's default. */
+  model?: string;
   /** The title that was read. */
   title: string;
+}
+
+export interface Chat {
+  id: string;
+  machine: string;
+  /** The last thing its agent said. */
+  message: string;
+  /** working, waiting, done, or gone when the machine no longer has it. */
+  state: string;
+  updated_at: string;
 }
 
 export interface RenderedComment {
@@ -774,6 +924,8 @@ export interface Pull {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -808,7 +960,10 @@ export interface StackPull {
 }
 
 export interface ItemWorkspace {
+  /** The agents the machine in start_on offers. */
+  agents: MachineAgent[];
   can_write: boolean;
+  chat: Chat | null;
   checks: Checks | null;
   comments: RenderedComment[];
   /** Commits the pull request adds, up to 250. */
@@ -888,6 +1043,8 @@ export interface PullWrite {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   start?: Start;
@@ -932,6 +1089,8 @@ export interface PullView {
   merge_sha?: string;
   /** @nullable */
   merged_at: string | null;
+  /** The last message sent to the chat that works on it. */
+  message?: Message;
   number: number;
   repo: string;
   reviews: Review[];

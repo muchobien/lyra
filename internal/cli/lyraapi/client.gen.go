@@ -108,6 +108,24 @@ func (e MergeRequestMethod) Valid() bool {
 	}
 }
 
+// Defines values for MessageTermsKind.
+const (
+	MessageTermsKindMessage MessageTermsKind = "message"
+	MessageTermsKindStop    MessageTermsKind = "stop"
+)
+
+// Valid indicates whether the value is a known member of the MessageTermsKind enum.
+func (e MessageTermsKind) Valid() bool {
+	switch e {
+	case MessageTermsKindMessage:
+		return true
+	case MessageTermsKindStop:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RenewClaimRequestState.
 const (
 	RenewClaimRequestStateRunning RenewClaimRequestState = "running"
@@ -201,6 +219,22 @@ type AddPasskeyRequest struct {
 	// Credential The credential the browser created, as JSON.
 	Credential any    `json:"credential"`
 	Name       string `json:"name"`
+}
+
+// AgentModel defines model for AgentModel.
+type AgentModel struct {
+	// Efforts The reasoning efforts it takes.
+	Efforts []string `json:"efforts"`
+	Id      string   `json:"id"`
+	Label   string   `json:"label"`
+}
+
+// AnswerMessageRequest defines model for AnswerMessageRequest.
+type AnswerMessageRequest struct {
+	Id int64 `json:"id"`
+
+	// Reason Why it couldn't be sent; at most 1 KiB.
+	Reason *string `json:"reason,omitempty"`
 }
 
 // Artifact defines model for Artifact.
@@ -380,6 +414,30 @@ type BuildInfo struct {
 type ChallengePasskeyRequest struct {
 	// Remove The passkey to remove; without it, to add one.
 	Remove *int64 `json:"remove,omitempty"`
+}
+
+// Chat defines model for Chat.
+type Chat struct {
+	Id      string `json:"id"`
+	Machine string `json:"machine"`
+
+	// Message The last thing its agent said.
+	Message string `json:"message"`
+
+	// State working, waiting, done, or gone when the machine no longer has it.
+	State     string    `json:"state"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ChatReport defines model for ChatReport.
+type ChatReport struct {
+	Id string `json:"id"`
+
+	// Message The last thing its agent said.
+	Message string `json:"message"`
+
+	// State working, waiting, done or gone
+	State string `json:"state"`
 }
 
 // Check defines model for Check.
@@ -765,6 +823,7 @@ type Item struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	Kind         string     `json:"kind"`
 	Labels       []string   `json:"labels"`
+	Message      *Message   `json:"message,omitempty"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
 	Start        *Start     `json:"start,omitempty"`
@@ -785,6 +844,7 @@ type ItemView struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	Kind         string     `json:"kind"`
 	Labels       []string   `json:"labels"`
+	Message      *Message   `json:"message,omitempty"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
 	Start        *Start     `json:"start,omitempty"`
@@ -795,7 +855,10 @@ type ItemView struct {
 
 // ItemWorkspace defines model for ItemWorkspace.
 type ItemWorkspace struct {
+	// Agents The agents the machine in start_on offers.
+	Agents   []MachineAgent    `json:"agents"`
 	CanWrite bool              `json:"can_write"`
+	Chat     Chat              `json:"chat"`
 	Checks   Checks            `json:"checks"`
 	Comments []RenderedComment `json:"comments"`
 
@@ -832,6 +895,7 @@ type ItemWrite struct {
 	EventId      *int64     `json:"event_id,omitempty"`
 	Kind         string     `json:"kind"`
 	Labels       []string   `json:"labels"`
+	Message      *Message   `json:"message,omitempty"`
 	Number       int64      `json:"number"`
 	Repo         string     `json:"repo"`
 	Start        *Start     `json:"start,omitempty"`
@@ -905,6 +969,37 @@ type LineComment struct {
 	Side      *string `json:"side,omitempty"`
 }
 
+// Machine defines model for Machine.
+type Machine struct {
+	// Agents The agents it can start, and their models.
+	Agents []MachineAgent `json:"agents"`
+
+	// Inbox The repository whose issues it starts, as owner/name.
+	Inbox string `json:"inbox"`
+	Name  string `json:"name"`
+
+	// Repos The repositories it has a checkout of.
+	Repos []MachineRepo `json:"repos"`
+
+	// SeenAt When it last reported.
+	SeenAt time.Time `json:"seen_at"`
+}
+
+// MachineAgent defines model for MachineAgent.
+type MachineAgent struct {
+	Models []AgentModel `json:"models"`
+	Name   string       `json:"name"`
+}
+
+// MachineRepo defines model for MachineRepo.
+type MachineRepo struct {
+	// Checkout The name a task's repo: line uses for it.
+	Checkout string `json:"checkout"`
+
+	// Repo The repository on Lyra, as owner/name.
+	Repo string `json:"repo"`
+}
+
 // MarkdownRequest defines model for MarkdownRequest.
 type MarkdownRequest struct {
 	Body string `json:"body"`
@@ -947,6 +1042,40 @@ type MergeRequest struct {
 
 // MergeRequestMethod defines model for MergeRequest.Method.
 type MergeRequestMethod string
+
+// Message defines model for Message.
+type Message struct {
+	Body      string    `json:"body"`
+	Chat      string    `json:"chat"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Id        int64     `json:"id"`
+
+	// Kind message or stop
+	Kind    string `json:"kind"`
+	Machine string `json:"machine"`
+
+	// Reason Why it failed.
+	Reason string `json:"reason"`
+
+	// State waiting, sent, failed or expired
+	State string `json:"state"`
+}
+
+// MessageTerms defines model for MessageTerms.
+type MessageTerms struct {
+	// Body What to tell the chat; empty with stop.
+	Body *string `json:"body,omitempty"`
+
+	// Chat The chat that holds the issue's claim.
+	Chat string `json:"chat"`
+
+	// Kind stop asks the chat to stop and releases its claim.
+	Kind MessageTermsKind `json:"kind"`
+}
+
+// MessageTermsKind stop asks the chat to stop and releases its claim.
+type MessageTermsKind string
 
 // NameRequest defines model for NameRequest.
 type NameRequest struct {
@@ -1022,6 +1151,7 @@ type Pull struct {
 	Labels    []string   `json:"labels"`
 	MergeSha  *string    `json:"merge_sha,omitempty"`
 	MergedAt  *time.Time `json:"merged_at"`
+	Message   *Message   `json:"message,omitempty"`
 	Number    int64      `json:"number"`
 	Repo      string     `json:"repo"`
 	Start     *Start     `json:"start,omitempty"`
@@ -1063,6 +1193,7 @@ type PullView struct {
 	MergeError *string    `json:"merge_error,omitempty"`
 	MergeSha   *string    `json:"merge_sha,omitempty"`
 	MergedAt   *time.Time `json:"merged_at"`
+	Message    *Message   `json:"message,omitempty"`
 	Number     int64      `json:"number"`
 	Repo       string     `json:"repo"`
 	Reviews    []Review   `json:"reviews"`
@@ -1100,6 +1231,7 @@ type PullWrite struct {
 	Labels    []string   `json:"labels"`
 	MergeSha  *string    `json:"merge_sha,omitempty"`
 	MergedAt  *time.Time `json:"merged_at"`
+	Message   *Message   `json:"message,omitempty"`
 	Number    int64      `json:"number"`
 	Repo      string     `json:"repo"`
 	Start     *Start     `json:"start,omitempty"`
@@ -1295,6 +1427,15 @@ type RepoView struct {
 	// OpenPulls Open pull requests.
 	OpenPulls int64 `json:"open_pulls"`
 	Workflows bool  `json:"workflows"`
+}
+
+// ReportMachineRequest defines model for ReportMachineRequest.
+type ReportMachineRequest struct {
+	Agents []MachineAgent `json:"agents"`
+
+	// Inbox The repository whose issues it starts.
+	Inbox string        `json:"inbox"`
+	Repos []MachineRepo `json:"repos"`
 }
 
 // Review defines model for Review.
@@ -1602,10 +1743,14 @@ type StackPull struct {
 
 // Start defines model for Start.
 type Start struct {
+	// Agent The agent to start; without it, the machine's default.
+	Agent     *string   `json:"agent,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	Effort    *string   `json:"effort,omitempty"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Id        int64     `json:"id"`
 	Machine   string    `json:"machine"`
+	Model     *string   `json:"model,omitempty"`
 
 	// Reason Why it failed.
 	Reason string `json:"reason"`
@@ -1616,11 +1761,20 @@ type Start struct {
 
 // StartTerms defines model for StartTerms.
 type StartTerms struct {
+	// Agent An agent the machine offers; without it, the machine's default.
+	Agent *string `json:"agent,omitempty"`
+
 	// Body The text that was read.
 	Body string `json:"body"`
 
+	// Effort One of the model's efforts; needs model.
+	Effort *string `json:"effort,omitempty"`
+
 	// Machine The machine the issue is assigned to.
 	Machine string `json:"machine"`
+
+	// Model One of the agent's models; without it, the agent's default.
+	Model *string `json:"model,omitempty"`
 
 	// Title The title that was read.
 	Title string `json:"title"`
@@ -1870,6 +2024,9 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ReportChatsJSONBody defines body for ReportChats for application/json ContentType.
+type ReportChatsJSONBody = []ChatReport
+
 // UploadAttachmentParams defines parameters for UploadAttachment.
 type UploadAttachmentParams struct {
 	// Name File name, shown in the attachment's URL.
@@ -2093,6 +2250,12 @@ type EditArtifactJSONRequestBody = EditArtifactRequest
 // CreateKeyJSONRequestBody defines body for CreateKey for application/json ContentType.
 type CreateKeyJSONRequestBody = CreateKeyRequest
 
+// ReportMachineJSONRequestBody defines body for ReportMachine for application/json ContentType.
+type ReportMachineJSONRequestBody = ReportMachineRequest
+
+// ReportChatsJSONRequestBody defines body for ReportChats for application/json ContentType.
+type ReportChatsJSONRequestBody = ReportChatsJSONBody
+
 // RenderMarkdownJSONRequestBody defines body for RenderMarkdown for application/json ContentType.
 type RenderMarkdownJSONRequestBody = MarkdownRequest
 
@@ -2135,6 +2298,15 @@ type ClaimIssueJSONRequestBody = ClaimRequest
 // CommentIssueJSONRequestBody defines body for CommentIssue for application/json ContentType.
 type CommentIssueJSONRequestBody = CommentRequest
 
+// SendMessageJSONRequestBody defines body for SendMessage for application/json ContentType.
+type SendMessageJSONRequestBody = SignedRequest
+
+// AnswerMessageJSONRequestBody defines body for AnswerMessage for application/json ContentType.
+type AnswerMessageJSONRequestBody = AnswerMessageRequest
+
+// ChallengeMessageJSONRequestBody defines body for ChallengeMessage for application/json ContentType.
+type ChallengeMessageJSONRequestBody = MessageTerms
+
 // StartIssueJSONRequestBody defines body for StartIssue for application/json ContentType.
 type StartIssueJSONRequestBody = SignedRequest
 
@@ -2173,6 +2345,12 @@ type SetRuleJSONRequestBody = SetRuleRequest
 
 // SetSecretJSONRequestBody defines body for SetSecret for application/json ContentType.
 type SetSecretJSONRequestBody = ValueRequest
+
+// CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
+type CreateTaskJSONRequestBody = SignedRequest
+
+// ChallengeTaskJSONRequestBody defines body for ChallengeTask for application/json ContentType.
+type ChallengeTaskJSONRequestBody = StartTerms
 
 // SetUpstreamJSONRequestBody defines body for SetUpstream for application/json ContentType.
 type SetUpstreamJSONRequestBody = SetUpstreamRequest
@@ -2437,6 +2615,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 	DeleteKey(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMachines List the machines that start issues
+	//
+	// Scope: read, unrestricted.
+	//
+	// Corresponds with GET /api/machines (the `ListMachines` operationId).
+	ListMachines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMachineWithBody Say which agents a machine can start, and for which repositories
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMachine Say which agents a machine can start, and for which repositories
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWantedChats List the machine's chats that Lyra shows
+	//
+	// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+	//
+	// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+	ListWantedChats(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportChatsWithBody Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportChats Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChats(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenderMarkdownWithBody Preview sanitized Markdown
 	//
@@ -2887,6 +3115,60 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 	CommentIssue(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendMessageWithBody Send a message to the chat that works on an issue, or stop it
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+	SendMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendMessage Send a message to the chat that works on an issue, or stop it
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+	SendMessage(ctx context.Context, owner string, repo string, number int64, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerMessageWithBody Take a waiting message to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+	AnswerMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerMessage Take a waiting message to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+	AnswerMessage(ctx context.Context, owner string, repo string, number int64, body AnswerMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeMessageWithBody Ask for the signature that a message to an issue's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+	ChallengeMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeMessage Ask for the signature that a message to an issue's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+	ChallengeMessage(ctx context.Context, owner string, repo string, number int64, body ChallengeMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartIssueWithBody Ask the assigned machine to start an issue
 	//
@@ -3354,6 +3636,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tags (the `ListTags` operationId).
 	ListTags(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTaskWithBody Open an issue for a machine and ask it to start
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+	CreateTaskWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTask Open an issue for a machine and ask it to start
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+	CreateTask(ctx context.Context, owner string, repo string, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeTaskWithBody Ask for the signature that opening and starting an issue at once needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+	ChallengeTaskWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeTask Ask for the signature that opening and starting an issue at once needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+	ChallengeTask(ctx context.Context, owner string, repo string, body ChallengeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRepositoryTree Browse repository files and rendered README
 	//
@@ -3979,6 +4297,116 @@ func (c *Client) CreateKey(ctx context.Context, body CreateKeyJSONRequestBody, r
 // Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 func (c *Client) DeleteKey(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteKeyRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMachines List the machines that start issues
+//
+// Scope: read, unrestricted.
+//
+// Corresponds with GET /api/machines (the `ListMachines` operationId).
+func (c *Client) ListMachines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMachinesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMachineWithBody Say which agents a machine can start, and for which repositories
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *Client) ReportMachineWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMachineRequestWithBody(c.Server, machine, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMachine Say which agents a machine can start, and for which repositories
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *Client) ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMachineRequest(c.Server, machine, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWantedChats List the machine's chats that Lyra shows
+//
+// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+//
+// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+func (c *Client) ListWantedChats(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWantedChatsRequest(c.Server, machine)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportChatsWithBody Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *Client) ReportChatsWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportChatsRequestWithBody(c.Server, machine, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportChats Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *Client) ReportChats(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportChatsRequest(c.Server, machine, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4989,6 +5417,120 @@ func (c *Client) CommentIssueWithBody(ctx context.Context, owner string, repo st
 // Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 func (c *Client) CommentIssue(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommentIssueRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendMessageWithBody Send a message to the chat that works on an issue, or stop it
+//
+// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+func (c *Client) SendMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendMessage Send a message to the chat that works on an issue, or stop it
+//
+// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+func (c *Client) SendMessage(ctx context.Context, owner string, repo string, number int64, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendMessageRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerMessageWithBody Take a waiting message to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+func (c *Client) AnswerMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerMessage Take a waiting message to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+func (c *Client) AnswerMessage(ctx context.Context, owner string, repo string, number int64, body AnswerMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerMessageRequest(c.Server, owner, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeMessageWithBody Ask for the signature that a message to an issue's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+func (c *Client) ChallengeMessageWithBody(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeMessageRequestWithBody(c.Server, owner, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeMessage Ask for the signature that a message to an issue's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+func (c *Client) ChallengeMessage(ctx context.Context, owner string, repo string, number int64, body ChallengeMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeMessageRequest(c.Server, owner, repo, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6046,6 +6588,82 @@ func (c *Client) SetSecret(ctx context.Context, owner string, repo string, name 
 // Corresponds with GET /api/repos/{owner}/{repo}/tags (the `ListTags` operationId).
 func (c *Client) ListTags(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListTagsRequest(c.Server, owner, repo)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTaskWithBody Open an issue for a machine and ask it to start
+//
+// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+func (c *Client) CreateTaskWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTaskRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTask Open an issue for a machine and ask it to start
+//
+// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+func (c *Client) CreateTask(ctx context.Context, owner string, repo string, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTaskRequest(c.Server, owner, repo, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeTaskWithBody Ask for the signature that opening and starting an issue at once needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+func (c *Client) ChallengeTaskWithBody(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeTaskRequestWithBody(c.Server, owner, repo, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeTask Ask for the signature that opening and starting an issue at once needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+func (c *Client) ChallengeTask(ctx context.Context, owner string, repo string, body ChallengeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeTaskRequest(c.Server, owner, repo, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7657,6 +8275,161 @@ func NewDeleteKeyRequest(server string, id int64) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListMachinesRequest constructs an http.Request for the ListMachines method
+func NewListMachinesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportMachineRequest calls the generic ReportMachine builder with application/json body
+func NewReportMachineRequest(server string, machine string, body ReportMachineJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportMachineRequestWithBody(server, machine, "application/json", bodyReader)
+}
+
+// NewReportMachineRequestWithBody constructs an http.Request for the ReportMachine method, with any body, and a specified content type
+func NewReportMachineRequestWithBody(server string, machine string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListWantedChatsRequest constructs an http.Request for the ListWantedChats method
+func NewListWantedChatsRequest(server string, machine string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0 + "/chats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportChatsRequest calls the generic ReportChats builder with application/json body
+func NewReportChatsRequest(server string, machine string, body ReportChatsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportChatsRequestWithBody(server, machine, "application/json", bodyReader)
+}
+
+// NewReportChatsRequestWithBody constructs an http.Request for the ReportChats method, with any body, and a specified content type
+func NewReportChatsRequestWithBody(server string, machine string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0 + "/chats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -9844,6 +10617,189 @@ func NewCommentIssueRequestWithBody(server string, owner string, repo string, nu
 	}
 
 	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendMessageRequest calls the generic SendMessage builder with application/json body
+func NewSendMessageRequest(server string, owner string, repo string, number int64, body SendMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewSendMessageRequestWithBody constructs an http.Request for the SendMessage method, with any body, and a specified content type
+func NewSendMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAnswerMessageRequest calls the generic AnswerMessage builder with application/json body
+func NewAnswerMessageRequest(server string, owner string, repo string, number int64, body AnswerMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewAnswerMessageRequestWithBody constructs an http.Request for the AnswerMessage method, with any body, and a specified content type
+func NewAnswerMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengeMessageRequest calls the generic ChallengeMessage builder with application/json body
+func NewChallengeMessageRequest(server string, owner string, repo string, number int64, body ChallengeMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengeMessageRequestWithBody(server, owner, repo, number, "application/json", bodyReader)
+}
+
+// NewChallengeMessageRequestWithBody constructs an http.Request for the ChallengeMessage method, with any body, and a specified content type
+func NewChallengeMessageRequestWithBody(server string, owner string, repo string, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/issues/" + pathParam2 + "/message/challenge"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -12544,6 +13500,114 @@ func NewListTagsRequest(server string, owner string, repo string) (*http.Request
 	return req, nil
 }
 
+// NewCreateTaskRequest calls the generic CreateTask builder with application/json body
+func NewCreateTaskRequest(server string, owner string, repo string, body CreateTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTaskRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewCreateTaskRequestWithBody constructs an http.Request for the CreateTask method, with any body, and a specified content type
+func NewCreateTaskRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengeTaskRequest calls the generic ChallengeTask builder with application/json body
+func NewChallengeTaskRequest(server string, owner string, repo string, body ChallengeTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengeTaskRequestWithBody(server, owner, repo, "application/json", bodyReader)
+}
+
+// NewChallengeTaskRequestWithBody constructs an http.Request for the ChallengeTask method, with any body, and a specified content type
+func NewChallengeTaskRequestWithBody(server string, owner string, repo string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/repos/" + pathParam0 + "/" + pathParam1 + "/tasks/challenge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRepositoryTreeRequest constructs an http.Request for the GetRepositoryTree method
 func NewGetRepositoryTreeRequest(server string, owner string, repo string, params *GetRepositoryTreeParams) (*http.Request, error) {
 	var err error
@@ -13890,6 +14954,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/keys/{id} (the `DeleteKey` operationId).
 	DeleteKeyWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DeleteKeyResponse, error)
 
+	// ListMachinesWithResponse List the machines that start issues
+	//
+	// Scope: read, unrestricted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/machines (the `ListMachines` operationId).
+	ListMachinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMachinesResponse, error)
+
+	// ReportMachineWithBodyWithResponse Say which agents a machine can start, and for which repositories
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error)
+
+	// ReportMachineWithResponse Say which agents a machine can start, and for which repositories
+	//
+	// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+	ReportMachineWithResponse(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error)
+
+	// ListWantedChatsWithResponse List the machine's chats that Lyra shows
+	//
+	// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+	ListWantedChatsWithResponse(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*ListWantedChatsResponse, error)
+
+	// ReportChatsWithBodyWithResponse Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error)
+
+	// ReportChatsWithResponse Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithResponse(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error)
+
 	// RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 	//
 	// Scope: any. This read-only operation remains available during maintenance.
@@ -14393,6 +15511,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/comments (the `CommentIssue` operationId).
 	CommentIssueWithResponse(ctx context.Context, owner string, repo string, number int64, body CommentIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentIssueResponse, error)
+
+	// SendMessageWithBodyWithResponse Send a message to the chat that works on an issue, or stop it
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+	SendMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendMessageResponse, error)
+
+	// SendMessageWithResponse Send a message to the chat that works on an issue, or stop it
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+	SendMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMessageResponse, error)
+
+	// AnswerMessageWithBodyWithResponse Take a waiting message to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+	AnswerMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerMessageResponse, error)
+
+	// AnswerMessageWithResponse Take a waiting message to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+	AnswerMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body AnswerMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerMessageResponse, error)
+
+	// ChallengeMessageWithBodyWithResponse Ask for the signature that a message to an issue's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+	ChallengeMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeMessageResponse, error)
+
+	// ChallengeMessageWithResponse Ask for the signature that a message to an issue's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+	ChallengeMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeMessageResponse, error)
 
 	// StartIssueWithBodyWithResponse Ask the assigned machine to start an issue
 	//
@@ -14924,6 +16096,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/repos/{owner}/{repo}/tags (the `ListTags` operationId).
 	ListTagsWithResponse(ctx context.Context, owner string, repo string, reqEditors ...RequestEditorFn) (*ListTagsResponse, error)
+
+	// CreateTaskWithBodyWithResponse Open an issue for a machine and ask it to start
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+	CreateTaskWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error)
+
+	// CreateTaskWithResponse Open an issue for a machine and ask it to start
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+	CreateTaskWithResponse(ctx context.Context, owner string, repo string, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error)
+
+	// ChallengeTaskWithBodyWithResponse Ask for the signature that opening and starting an issue at once needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+	ChallengeTaskWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeTaskResponse, error)
+
+	// ChallengeTaskWithResponse Ask for the signature that opening and starting an issue at once needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+	ChallengeTaskWithResponse(ctx context.Context, owner string, repo string, body ChallengeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeTaskResponse, error)
 
 	// GetRepositoryTreeWithResponse Browse repository files and rendered README
 	//
@@ -16090,6 +17298,198 @@ func (r DeleteKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMachinesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Machine
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMachinesResponse) GetJSON200() *[]Machine {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMachinesResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMachinesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMachinesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMachinesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMachinesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportMachineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Machine
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportMachineResponse) GetJSON200() *Machine {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReportMachineResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportMachineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportMachineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportMachineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportMachineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWantedChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWantedChatsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWantedChatsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWantedChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWantedChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWantedChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWantedChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportChatsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReportChatsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportChatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18106,6 +19506,150 @@ func (r CommentIssueResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentIssueResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendMessageResponse) GetJSON201() *ItemWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerMessageResponse) GetJSON200() *ItemWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AnswerMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengeMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengeMessageResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengeMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengeMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengeMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengeMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengeMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20294,6 +21838,102 @@ func (r ListTagsResponse) ContentType() string {
 	return ""
 }
 
+type CreateTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ItemWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateTaskResponse) GetJSON201() *ItemWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateTaskResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengeTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengeTaskResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengeTaskResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengeTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengeTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengeTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengeTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRepositoryTreeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21789,6 +23429,96 @@ func (c *ClientWithResponses) DeleteKeyWithResponse(ctx context.Context, id int6
 	return ParseDeleteKeyResponse(rsp)
 }
 
+// ListMachinesWithResponse List the machines that start issues
+//
+// Scope: read, unrestricted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/machines (the `ListMachines` operationId).
+func (c *ClientWithResponses) ListMachinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMachinesResponse, error) {
+	rsp, err := c.ListMachines(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMachinesResponse(rsp)
+}
+
+// ReportMachineWithBodyWithResponse Say which agents a machine can start, and for which repositories
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *ClientWithResponses) ReportMachineWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error) {
+	rsp, err := c.ReportMachineWithBody(ctx, machine, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMachineResponse(rsp)
+}
+
+// ReportMachineWithResponse Say which agents a machine can start, and for which repositories
+//
+// Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
+func (c *ClientWithResponses) ReportMachineWithResponse(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error) {
+	rsp, err := c.ReportMachine(ctx, machine, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMachineResponse(rsp)
+}
+
+// ListWantedChatsWithResponse List the machine's chats that Lyra shows
+//
+// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+func (c *ClientWithResponses) ListWantedChatsWithResponse(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*ListWantedChatsResponse, error) {
+	rsp, err := c.ListWantedChats(ctx, machine, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWantedChatsResponse(rsp)
+}
+
+// ReportChatsWithBodyWithResponse Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *ClientWithResponses) ReportChatsWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error) {
+	rsp, err := c.ReportChatsWithBody(ctx, machine, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportChatsResponse(rsp)
+}
+
+// ReportChatsWithResponse Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *ClientWithResponses) ReportChatsWithResponse(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error) {
+	rsp, err := c.ReportChats(ctx, machine, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportChatsResponse(rsp)
+}
+
 // RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 //
 // Scope: any. This read-only operation remains available during maintenance.
@@ -22627,6 +24357,96 @@ func (c *ClientWithResponses) CommentIssueWithResponse(ctx context.Context, owne
 		return nil, err
 	}
 	return ParseCommentIssueResponse(rsp)
+}
+
+// SendMessageWithBodyWithResponse Send a message to the chat that works on an issue, or stop it
+//
+// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+func (c *ClientWithResponses) SendMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendMessageResponse, error) {
+	rsp, err := c.SendMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendMessageResponse(rsp)
+}
+
+// SendMessageWithResponse Send a message to the chat that works on an issue, or stop it
+//
+// Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message (the `SendMessage` operationId).
+func (c *ClientWithResponses) SendMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMessageResponse, error) {
+	rsp, err := c.SendMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendMessageResponse(rsp)
+}
+
+// AnswerMessageWithBodyWithResponse Take a waiting message to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+func (c *ClientWithResponses) AnswerMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerMessageResponse, error) {
+	rsp, err := c.AnswerMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerMessageResponse(rsp)
+}
+
+// AnswerMessageWithResponse Take a waiting message to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/repos/{owner}/{repo}/issues/{number}/message (the `AnswerMessage` operationId).
+func (c *ClientWithResponses) AnswerMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body AnswerMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerMessageResponse, error) {
+	rsp, err := c.AnswerMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerMessageResponse(rsp)
+}
+
+// ChallengeMessageWithBodyWithResponse Ask for the signature that a message to an issue's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+func (c *ClientWithResponses) ChallengeMessageWithBodyWithResponse(ctx context.Context, owner string, repo string, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeMessageResponse, error) {
+	rsp, err := c.ChallengeMessageWithBody(ctx, owner, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeMessageResponse(rsp)
+}
+
+// ChallengeMessageWithResponse Ask for the signature that a message to an issue's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/issues/{number}/message/challenge (the `ChallengeMessage` operationId).
+func (c *ClientWithResponses) ChallengeMessageWithResponse(ctx context.Context, owner string, repo string, number int64, body ChallengeMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeMessageResponse, error) {
+	rsp, err := c.ChallengeMessage(ctx, owner, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeMessageResponse(rsp)
 }
 
 // StartIssueWithBodyWithResponse Ask the assigned machine to start an issue
@@ -23512,6 +25332,66 @@ func (c *ClientWithResponses) ListTagsWithResponse(ctx context.Context, owner st
 		return nil, err
 	}
 	return ParseListTagsResponse(rsp)
+}
+
+// CreateTaskWithBodyWithResponse Open an issue for a machine and ask it to start
+//
+// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+func (c *ClientWithResponses) CreateTaskWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error) {
+	rsp, err := c.CreateTaskWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTaskResponse(rsp)
+}
+
+// CreateTaskWithResponse Open an issue for a machine and ask it to start
+//
+// Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks (the `CreateTask` operationId).
+func (c *ClientWithResponses) CreateTaskWithResponse(ctx context.Context, owner string, repo string, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error) {
+	rsp, err := c.CreateTask(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTaskResponse(rsp)
+}
+
+// ChallengeTaskWithBodyWithResponse Ask for the signature that opening and starting an issue at once needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+func (c *ClientWithResponses) ChallengeTaskWithBodyWithResponse(ctx context.Context, owner string, repo string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeTaskResponse, error) {
+	rsp, err := c.ChallengeTaskWithBody(ctx, owner, repo, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeTaskResponse(rsp)
+}
+
+// ChallengeTaskWithResponse Ask for the signature that opening and starting an issue at once needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/repos/{owner}/{repo}/tasks/challenge (the `ChallengeTask` operationId).
+func (c *ClientWithResponses) ChallengeTaskWithResponse(ctx context.Context, owner string, repo string, body ChallengeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeTaskResponse, error) {
+	rsp, err := c.ChallengeTask(ctx, owner, repo, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeTaskResponse(rsp)
 }
 
 // GetRepositoryTreeWithResponse Browse repository files and rendered README
@@ -24568,6 +26448,138 @@ func ParseDeleteKeyResponse(rsp *http.Response) (*DeleteKeyResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DeletedID
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMachinesResponse parses an HTTP response from a ListMachinesWithResponse call
+func ParseListMachinesResponse(rsp *http.Response) (*ListMachinesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMachinesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Machine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportMachineResponse parses an HTTP response from a ReportMachineWithResponse call
+func ParseReportMachineResponse(rsp *http.Response) (*ReportMachineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportMachineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Machine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWantedChatsResponse parses an HTTP response from a ListWantedChatsWithResponse call
+func ParseListWantedChatsResponse(rsp *http.Response) (*ListWantedChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWantedChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportChatsResponse parses an HTTP response from a ReportChatsWithResponse call
+func ParseReportChatsResponse(rsp *http.Response) (*ReportChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -25964,6 +27976,105 @@ func ParseCommentIssueResponse(rsp *http.Response) (*CommentIssueResponse, error
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendMessageResponse parses an HTTP response from a SendMessageWithResponse call
+func ParseSendMessageResponse(rsp *http.Response) (*SendMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerMessageResponse parses an HTTP response from a AnswerMessageWithResponse call
+func ParseAnswerMessageResponse(rsp *http.Response) (*AnswerMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengeMessageResponse parses an HTTP response from a ChallengeMessageWithResponse call
+func ParseChallengeMessageResponse(rsp *http.Response) (*ChallengeMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengeMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody
@@ -27476,6 +29587,72 @@ func ParseListTagsResponse(rsp *http.Response) (*ListTagsResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Tag
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateTaskResponse parses an HTTP response from a CreateTaskWithResponse call
+func ParseCreateTaskResponse(rsp *http.Response) (*CreateTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ItemWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengeTaskResponse parses an HTTP response from a ChallengeTaskWithResponse call
+func ParseChallengeTaskResponse(rsp *http.Response) (*ChallengeTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengeTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

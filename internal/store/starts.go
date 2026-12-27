@@ -19,6 +19,9 @@ const (
 type Start struct {
 	ID        int64     `json:"id"`
 	Machine   string    `json:"machine"`
+	Agent     string    `json:"agent,omitzero" doc:"The agent to start; without it, the machine's default."`
+	Model     string    `json:"model,omitzero"`
+	Effort    string    `json:"effort,omitzero"`
 	State     string    `json:"state" doc:"waiting, expired or failed"`
 	Reason    string    `json:"reason" doc:"Why it failed."`
 	CreatedAt time.Time `json:"created_at"`
@@ -29,6 +32,9 @@ type StartTerms struct {
 	Machine string `json:"machine" doc:"The machine the issue is assigned to."`
 	Title   string `json:"title" doc:"The title that was read."`
 	Body    string `json:"body" doc:"The text that was read."`
+	Agent   string `json:"agent,omitzero" doc:"An agent the machine offers; without it, the machine's default."`
+	Model   string `json:"model,omitzero" doc:"One of the agent's models; without it, the agent's default."`
+	Effort  string `json:"effort,omitzero" doc:"One of the model's efforts; needs model."`
 }
 
 func loadStart(ctx context.Context, q *queries.Queries, itemID int64) (*Start, error) {
@@ -42,6 +48,9 @@ func loadStart(ctx context.Context, q *queries.Queries, itemID int64) (*Start, e
 	start := &Start{
 		ID:        row.ID,
 		Machine:   row.Machine,
+		Agent:     row.Agent,
+		Model:     row.Model,
+		Effort:    row.Effort,
 		State:     startWaiting,
 		Reason:    row.Reason,
 		CreatedAt: row.CreatedAt,
@@ -96,10 +105,10 @@ func checkStart(ctx context.Context, q *queries.Queries, row queries.Item, claim
 	if machine == "" {
 		return InvalidError(fmt.Sprintf("#%d isn't assigned to exactly one machine", row.Number))
 	}
-	if terms != (StartTerms{Machine: machine, Title: row.Title, Body: row.Body}) {
+	if terms.Machine != machine || terms.Title != row.Title || terms.Body != row.Body {
 		return InvalidError(fmt.Sprintf("#%d changed after it was read; read it again", row.Number))
 	}
-	return nil
+	return checkAgent(ctx, q, terms)
 }
 
 func (s *Store) CheckStart(ctx context.Context, repo string, number int64, terms StartTerms) error {
@@ -135,11 +144,71 @@ func (s *Store) RequestStart(
 		id, err := q.SetStart(ctx, queries.SetStartParams{
 			ItemID:    row.ID,
 			Machine:   terms.Machine,
+			Agent:     terms.Agent,
+			Model:     terms.Model,
+			Effort:    terms.Effort,
 			CreatedAt: at,
 			ExpiresAt: at.Add(startTTL),
 		})
 		return "issue.start_requested", claimEvent{Machine: terms.Machine, Start: id, State: startWaiting}, err
 	})
+}
+
+func checkTask(ctx context.Context, q *queries.Queries, repo string, terms StartTerms) error {
+	machine, err := loadMachine(ctx, q, terms.Machine)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if machine.Inbox != repo {
+		return InvalidError(fmt.Sprintf("%s doesn't start the issues of %s", terms.Machine, repo))
+	}
+	return checkAgent(ctx, q, terms)
+}
+
+func (s *Store) CheckTask(ctx context.Context, repo string, terms StartTerms) error {
+	return s.inTx(ctx, func(q *queries.Queries) error {
+		return checkTask(ctx, q, repo, terms)
+	})
+}
+
+func (s *Store) CreateTask(ctx context.Context, repo string, actor Actor, terms StartTerms) (Item, int64, error) {
+	var item Item
+	var eventID int64
+	err := s.inTx(ctx, func(q *queries.Queries) error {
+		if err := checkTask(ctx, q, repo, terms); err != nil {
+			return err
+		}
+		assignees := []string{terms.Machine}
+		row, err := createItem(ctx, q, "issue", repo, actor, terms.Title, terms.Body, nil, assignees)
+		if err != nil {
+			return err
+		}
+		at := now()
+		start, err := q.SetStart(ctx, queries.SetStartParams{
+			ItemID:    row.ID,
+			Machine:   terms.Machine,
+			Agent:     terms.Agent,
+			Model:     terms.Model,
+			Effort:    terms.Effort,
+			CreatedAt: at,
+			ExpiresAt: at.Add(startTTL),
+		})
+		if err != nil {
+			return err
+		}
+		if item, err = loadItem(ctx, q, row); err != nil {
+			return err
+		}
+		opened := itemOpenedEvent{Assignees: item.Assignees, Labels: item.Labels, Number: row.Number, Title: row.Title}
+		if _, err := addEvent(ctx, q, "issue.opened", repo, row.Number, actor, opened); err != nil {
+			return err
+		}
+		eventID, err = addEvent(ctx, q, "issue.start_requested", repo, row.Number, actor, claimEvent{
+			Machine: terms.Machine, Number: row.Number, Start: start, State: startWaiting,
+		})
+		return err
+	})
+	return item, eventID, err
 }
 
 func useStart(ctx context.Context, q *queries.Queries, row queries.Item, id int64, machine string) error {

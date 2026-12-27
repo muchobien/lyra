@@ -45,6 +45,21 @@ func (q *Queries) AddItemLabel(ctx context.Context, arg AddItemLabelParams) (int
 	return result.RowsAffected()
 }
 
+const answerMessage = `-- name: AnswerMessage :exec
+UPDATE item_messages SET state = ?, reason = ? WHERE id = ?
+`
+
+type AnswerMessageParams struct {
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	ID     int64  `json:"id"`
+}
+
+func (q *Queries) AnswerMessage(ctx context.Context, arg AnswerMessageParams) error {
+	_, err := q.db.ExecContext(ctx, answerMessage, arg.State, arg.Reason, arg.ID)
+	return err
+}
+
 const countArtifactFiles = `-- name: CountArtifactFiles :one
 SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?
 `
@@ -1269,6 +1284,15 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deleteChats = `-- name: DeleteChats :exec
+DELETE FROM chats WHERE machine = ?
+`
+
+func (q *Queries) DeleteChats(ctx context.Context, machine string) error {
+	_, err := q.db.ExecContext(ctx, deleteChats, machine)
+	return err
+}
+
 const deleteClaim = `-- name: DeleteClaim :exec
 DELETE FROM item_claims WHERE item_id = ?
 `
@@ -1382,6 +1406,15 @@ DELETE FROM log_rows WHERE task_id = ?
 
 func (q *Queries) DeleteLogRows(ctx context.Context, taskID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteLogRows, taskID)
+	return err
+}
+
+const deleteMessage = `-- name: DeleteMessage :exec
+DELETE FROM item_messages WHERE item_id = ?
+`
+
+func (q *Queries) DeleteMessage(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteMessage, itemID)
 	return err
 }
 
@@ -1693,6 +1726,28 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 	return i, err
 }
 
+const getChat = `-- name: GetChat :one
+SELECT machine, id, state, message, updated_at FROM chats WHERE machine = ? AND id = ?
+`
+
+type GetChatParams struct {
+	Machine string `json:"machine"`
+	ID      string `json:"id"`
+}
+
+func (q *Queries) GetChat(ctx context.Context, arg GetChatParams) (Chat, error) {
+	row := q.db.QueryRowContext(ctx, getChat, arg.Machine, arg.ID)
+	var i Chat
+	err := row.Scan(
+		&i.Machine,
+		&i.ID,
+		&i.State,
+		&i.Message,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getClaim = `-- name: GetClaim :one
 SELECT item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at, expired, chat FROM item_claims WHERE item_id = ?
 `
@@ -1795,6 +1850,45 @@ func (q *Queries) GetLabel(ctx context.Context, arg GetLabelParams) (Label, erro
 		&i.Name,
 		&i.Color,
 		&i.Description,
+	)
+	return i, err
+}
+
+const getMachine = `-- name: GetMachine :one
+SELECT name, agents, seen_at, inbox, repos FROM machines WHERE name = ?
+`
+
+func (q *Queries) GetMachine(ctx context.Context, name string) (Machine, error) {
+	row := q.db.QueryRowContext(ctx, getMachine, name)
+	var i Machine
+	err := row.Scan(
+		&i.Name,
+		&i.Agents,
+		&i.SeenAt,
+		&i.Inbox,
+		&i.Repos,
+	)
+	return i, err
+}
+
+const getMessage = `-- name: GetMessage :one
+SELECT id, item_id, machine, chat, kind, body, state, reason, created_at, expires_at FROM item_messages WHERE item_id = ?
+`
+
+func (q *Queries) GetMessage(ctx context.Context, itemID int64) (ItemMessage, error) {
+	row := q.db.QueryRowContext(ctx, getMessage, itemID)
+	var i ItemMessage
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.Machine,
+		&i.Chat,
+		&i.Kind,
+		&i.Body,
+		&i.State,
+		&i.Reason,
+		&i.CreatedAt,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -2240,7 +2334,7 @@ func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (Arti
 }
 
 const getStart = `-- name: GetStart :one
-SELECT id, item_id, machine, reason, created_at, expires_at FROM item_starts WHERE item_id = ?
+SELECT id, item_id, machine, reason, created_at, expires_at, agent, model, effort FROM item_starts WHERE item_id = ?
 `
 
 func (q *Queries) GetStart(ctx context.Context, itemID int64) (ItemStart, error) {
@@ -2253,6 +2347,9 @@ func (q *Queries) GetStart(ctx context.Context, itemID int64) (ItemStart, error)
 		&i.Reason,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Agent,
+		&i.Model,
+		&i.Effort,
 	)
 	return i, err
 }
@@ -3520,6 +3617,39 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 	return items, nil
 }
 
+const listMachines = `-- name: ListMachines :many
+SELECT name, agents, seen_at, inbox, repos FROM machines ORDER BY name
+`
+
+func (q *Queries) ListMachines(ctx context.Context) ([]Machine, error) {
+	rows, err := q.db.QueryContext(ctx, listMachines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Machine
+	for rows.Next() {
+		var i Machine
+		if err := rows.Scan(
+			&i.Name,
+			&i.Agents,
+			&i.SeenAt,
+			&i.Inbox,
+			&i.Repos,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwners = `-- name: ListOwners :many
 SELECT name, description, user, created_at FROM owners ORDER BY name
 `
@@ -4632,6 +4762,41 @@ func (q *Queries) ListWaitingJobs(ctx context.Context) ([]Job, error) {
 	return items, nil
 }
 
+const listWantedChats = `-- name: ListWantedChats :many
+SELECT chat FROM items WHERE kind = 'pr' AND state = 'open' AND chat != '' AND items.machine = ?
+UNION
+SELECT item_claims.chat FROM item_claims JOIN items ON items.id = item_claims.item_id
+WHERE items.state = 'open' AND item_claims.chat != '' AND item_claims.machine = ?
+`
+
+type ListWantedChatsParams struct {
+	Machine   string `json:"machine"`
+	Machine_2 string `json:"machine_2"`
+}
+
+func (q *Queries) ListWantedChats(ctx context.Context, arg ListWantedChatsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listWantedChats, arg.Machine, arg.Machine_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var chat string
+		if err := rows.Scan(&chat); err != nil {
+			return nil, err
+		}
+		items = append(items, chat)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markClaimExpired = `-- name: MarkClaimExpired :exec
 UPDATE item_claims SET expired = 1 WHERE item_id = ?
 `
@@ -4770,6 +4935,63 @@ func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
 		arg.ItemID,
 	)
 	return err
+}
+
+const saveChat = `-- name: SaveChat :exec
+INSERT OR REPLACE INTO chats (machine, id, state, message, updated_at) VALUES (?, ?, ?, ?, ?)
+`
+
+type SaveChatParams struct {
+	Machine   string    `json:"machine"`
+	ID        string    `json:"id"`
+	State     string    `json:"state"`
+	Message   string    `json:"message"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) SaveChat(ctx context.Context, arg SaveChatParams) error {
+	_, err := q.db.ExecContext(ctx, saveChat,
+		arg.Machine,
+		arg.ID,
+		arg.State,
+		arg.Message,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const saveMachine = `-- name: SaveMachine :one
+INSERT INTO machines (name, inbox, agents, repos, seen_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET
+	inbox = excluded.inbox, agents = excluded.agents, repos = excluded.repos, seen_at = excluded.seen_at
+RETURNING name, agents, seen_at, inbox, repos
+`
+
+type SaveMachineParams struct {
+	Name   string    `json:"name"`
+	Inbox  string    `json:"inbox"`
+	Agents string    `json:"agents"`
+	Repos  string    `json:"repos"`
+	SeenAt time.Time `json:"seen_at"`
+}
+
+func (q *Queries) SaveMachine(ctx context.Context, arg SaveMachineParams) (Machine, error) {
+	row := q.db.QueryRowContext(ctx, saveMachine,
+		arg.Name,
+		arg.Inbox,
+		arg.Agents,
+		arg.Repos,
+		arg.SeenAt,
+	)
+	var i Machine
+	err := row.Scan(
+		&i.Name,
+		&i.Agents,
+		&i.SeenAt,
+		&i.Inbox,
+		&i.Repos,
+	)
+	return i, err
 }
 
 const savePushDevice = `-- name: SavePushDevice :one
@@ -4920,6 +5142,39 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 		&i.Chat,
 	)
 	return i, err
+}
+
+const setMessage = `-- name: SetMessage :one
+INSERT OR REPLACE INTO item_messages (item_id, machine, chat, kind, body, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type SetMessageParams struct {
+	ItemID    int64     `json:"item_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	Kind      string    `json:"kind"`
+	Body      string    `json:"body"`
+	State     string    `json:"state"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) SetMessage(ctx context.Context, arg SetMessageParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, setMessage,
+		arg.ItemID,
+		arg.Machine,
+		arg.Chat,
+		arg.Kind,
+		arg.Body,
+		arg.State,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const setPullBase = `-- name: SetPullBase :exec
@@ -5090,8 +5345,9 @@ func (q *Queries) SetSecret(ctx context.Context, arg SetSecretParams) error {
 }
 
 const setStart = `-- name: SetStart :one
-INSERT OR REPLACE INTO item_starts (item_id, machine, reason, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO item_starts
+	(item_id, machine, reason, agent, model, effort, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -5099,6 +5355,9 @@ type SetStartParams struct {
 	ItemID    int64     `json:"item_id"`
 	Machine   string    `json:"machine"`
 	Reason    string    `json:"reason"`
+	Agent     string    `json:"agent"`
+	Model     string    `json:"model"`
+	Effort    string    `json:"effort"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -5108,6 +5367,9 @@ func (q *Queries) SetStart(ctx context.Context, arg SetStartParams) (int64, erro
 		arg.ItemID,
 		arg.Machine,
 		arg.Reason,
+		arg.Agent,
+		arg.Model,
+		arg.Effort,
 		arg.CreatedAt,
 		arg.ExpiresAt,
 	)

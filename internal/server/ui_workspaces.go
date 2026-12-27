@@ -28,21 +28,23 @@ type renderedReview struct {
 }
 
 type itemWorkspace struct {
-	Item       store.Item        `json:"item"`
-	Pull       *store.Pull       `json:"pull"`
-	HTML       string            `json:"html"`
-	Comments   []renderedComment `json:"comments"`
-	Reviews    []renderedReview  `json:"reviews"`
-	Merge      *mergePlan        `json:"merge"`
-	MergeError string            `json:"merge_error"`
-	Checks     *store.Checks     `json:"checks"`
-	Stack      []stackPull       `json:"stack"`
-	Commits    int               `json:"commits" doc:"Commits the pull request adds, up to 250."`
-	Files      int               `json:"files" doc:"Files the pull request changes."`
-	CanWrite   bool              `json:"can_write"`
-	IsAuthor   bool              `json:"is_author"`
-	StartOn    string            `json:"start_on" doc:"The one machine an issue is assigned to."`
-	HasPasskey bool              `json:"has_passkey" doc:"Whether the caller can sign a start request."`
+	Item       store.Item           `json:"item"`
+	Pull       *store.Pull          `json:"pull"`
+	Chat       *store.Chat          `json:"chat" doc:"The chat working on the issue, or that opened the pull request."`
+	HTML       string               `json:"html"`
+	Comments   []renderedComment    `json:"comments"`
+	Reviews    []renderedReview     `json:"reviews"`
+	Merge      *mergePlan           `json:"merge"`
+	MergeError string               `json:"merge_error"`
+	Checks     *store.Checks        `json:"checks"`
+	Stack      []stackPull          `json:"stack"`
+	Commits    int                  `json:"commits" doc:"Commits the pull request adds, up to 250."`
+	Files      int                  `json:"files" doc:"Files the pull request changes."`
+	CanWrite   bool                 `json:"can_write"`
+	IsAuthor   bool                 `json:"is_author"`
+	StartOn    string               `json:"start_on" doc:"The one machine an issue is assigned to."`
+	Agents     []store.MachineAgent `json:"agents" doc:"The agents the machine in start_on offers."`
+	HasPasskey bool                 `json:"has_passkey" doc:"Whether the caller can sign a start request."`
 }
 
 type pullPatch struct {
@@ -65,7 +67,7 @@ type commitWorkspace struct {
 }
 
 func (itemWorkspace) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
-	for _, field := range []string{"pull", "merge", "checks"} {
+	for _, field := range []string{"pull", "merge", "checks", "chat"} {
 		schema.Properties[field] = &huma.Schema{AnyOf: []*huma.Schema{
 			schema.Properties[field], {Type: "null"},
 		}}
@@ -116,13 +118,20 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 			return nil, err
 		}
 		reviews := []store.Review{}
+		chat, err := s.store.ItemChat(r.Context(), item)
+		if err != nil {
+			return nil, err
+		}
 		workspace := itemWorkspace{
-			Item: item, HTML: string(renderMarkdown(item.Body)),
+			Item: item, HTML: string(renderMarkdown(item.Body)), Chat: chat,
 			Comments: []renderedComment{}, Reviews: []renderedReview{}, Stack: []stackPull{},
 			CanWrite: identityFrom(r).can(scopeWrite, repo.Name),
 		}
 		if kind == kindIssue {
 			if workspace.StartOn, err = s.store.StartMachine(r.Context(), item); err != nil {
+				return nil, err
+			}
+			if workspace.Agents, err = s.store.MachineAgents(r.Context(), workspace.StartOn); err != nil {
 				return nil, err
 			}
 			passkeys, err := s.store.Passkeys(r.Context(), identityFrom(r).actor.User)

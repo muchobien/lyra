@@ -142,6 +142,9 @@ func (s *Store) ClaimIssue(
 		if err := q.DeleteStart(ctx, row.ID); err != nil {
 			return "", claimEvent{}, err
 		}
+		if err := q.DeleteMessage(ctx, row.ID); err != nil {
+			return "", claimEvent{}, err
+		}
 		at := now()
 		err := q.SetClaim(ctx, queries.SetClaimParams{
 			ItemID:    row.ID,

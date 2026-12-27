@@ -32,6 +32,9 @@ export function Status({ value, issue, children }: StatusProps) {
     pending: ClockIcon,
     skipped: SkipIcon,
     stale: AlertIcon,
+    working: ClockIcon,
+    done: CheckIcon,
+    gone: AlertIcon,
   };
   const Icon =
     (issue && value === "open" ? IssueOpenedIcon : icons[value as keyof typeof icons]) ||

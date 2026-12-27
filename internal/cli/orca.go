@@ -8,13 +8,16 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/muchobien/lyra/internal/cli/lyraapi"
 )
 
-const orcaTimeout = 30 * time.Second
+const orcaTimeout = 2 * time.Minute
 
 type orcaAgent struct {
-	ID    string `json:"orcaSessionId"`
-	State string `json:"state"`
+	ID      string `json:"orcaSessionId"`
+	State   string `json:"state"`
+	Message string `json:"lastAssistantMessage"`
 }
 
 func orca[T any](ctx context.Context, args ...string) (T, error) {
@@ -35,7 +38,7 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		err = errors.New("no answer after 30 seconds")
+		err = errors.New("no answer after 2 minutes")
 	} else if len(output) > 0 {
 		err = json.Unmarshal(output, &answer)
 	}
@@ -48,17 +51,56 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	return answer.Result, nil
 }
 
-func startChat(ctx context.Context, folder, prompt string) (string, error) {
+func startChat(ctx context.Context, folder, name, prompt string, options []string) (string, error) {
 	if _, err := orca[any](ctx, "repo", "add", "--path", folder); err != nil {
 		return "", err
 	}
-	launched, err := orca[struct {
-		Outcome struct {
-			SessionID string `json:"sessionId"`
-		} `json:"outcome"`
-	}](ctx, "agent", "launch", "--agent", "claude",
-		"--worktree", "path:"+folder, "--surface", "chat", "--prompt", prompt)
-	return launched.Outcome.SessionID, err
+	args := []string{
+		"worktree", "create", "--repo", "path:" + folder, "--name", name, "--no-parent",
+		"--surface", "chat", "--prompt", prompt,
+	}
+	created, err := orca[struct {
+		Launch struct {
+			Outcome struct {
+				SessionID string `json:"sessionId"`
+			} `json:"outcome"`
+		} `json:"launch"`
+	}](ctx, append(args, options...)...)
+	return created.Launch.Outcome.SessionID, err
+}
+
+func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
+	listed, err := orca[[]struct {
+		Agent  string `json:"agent"`
+		Models []struct {
+			ID      string `json:"id"`
+			Label   string `json:"label"`
+			Efforts []struct {
+				Value string `json:"value"`
+			} `json:"efforts"`
+		} `json:"models"`
+	}](ctx, "agent", "models")
+	agents := []lyraapi.MachineAgent{}
+	for _, found := range listed {
+		if len(found.Models) == 0 {
+			continue
+		}
+		agent := lyraapi.MachineAgent{Name: found.Agent, Models: []lyraapi.AgentModel{}}
+		for _, model := range found.Models {
+			efforts := []string{}
+			for _, effort := range model.Efforts {
+				efforts = append(efforts, effort.Value)
+			}
+			agent.Models = append(agent.Models, lyraapi.AgentModel{Id: model.ID, Label: model.Label, Efforts: efforts})
+		}
+		agents = append(agents, agent)
+	}
+	return agents, err
+}
+
+func sendToChat(ctx context.Context, chat, text string, options ...string) error {
+	_, err := orca[any](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
+	return err
 }
 
 func listChats(ctx context.Context) (map[string]orcaAgent, error) {

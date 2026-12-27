@@ -20,6 +20,7 @@ import type {
 import type {
   AddArtifactVersionParams,
   AddPasskeyRequest,
+  AnswerMessageRequest,
   Artifact,
   ArtifactWrite,
   AssetWrite,
@@ -30,6 +31,7 @@ import type {
   BranchView,
   BuildInfo,
   ChallengePasskeyRequest,
+  ChatReport,
   ClaimRequest,
   CommentRequest,
   CommentWrite,
@@ -85,9 +87,11 @@ import type {
   ListRepositoryFilesParams,
   ListRunsParams,
   ListWorkflowsParams,
+  Machine,
   MarkdownRequest,
   MeView,
   MergeRequest,
+  MessageTerms,
   NameRequest,
   OwnerGroup,
   OwnerWrite,
@@ -112,6 +116,7 @@ import type {
   RenewClaimRequest,
   RepoSummary,
   RepoView,
+  ReportMachineRequest,
   RerunRunParams,
   ReviewRequest,
   ReviewWrite,
@@ -1822,6 +1827,416 @@ export const useDeleteKey = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getDeleteKeyMutationOptions(options), queryClient);
+    }
+
+export const getListMachinesUrl = () => {
+
+
+
+
+  return `/api/machines`
+}
+
+/**
+ * Scope: read, unrestricted.
+ * @summary List the machines that start issues
+ */
+export const listMachines = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<Machine[]> => {
+
+  return orvalFetch<Machine[]>(getListMachinesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMachinesQueryKey = () => {
+    return [
+    `/api/machines`
+    ] as const;
+    }
+
+
+export const getListMachinesQueryOptions = <TData = Awaited<ReturnType<typeof listMachines>>, TError = ErrorType<ErrorBody>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMachinesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMachines>>> = ({ signal }) => listMachines({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMachinesQueryResult = NonNullable<Awaited<ReturnType<typeof listMachines>>>
+export type ListMachinesQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read, unrestricted.
+ * @summary List the machines that start issues
+ */
+export function useListMachines<TData = Awaited<ReturnType<typeof listMachines>>, TError = ErrorType<ErrorBody>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMachines>>,
+          TError,
+          Awaited<ReturnType<typeof listMachines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read, unrestricted.
+ * @summary List the machines that start issues
+ */
+export function useListMachines<TData = Awaited<ReturnType<typeof listMachines>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMachines>>,
+          TError,
+          Awaited<ReturnType<typeof listMachines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read, unrestricted.
+ * @summary List the machines that start issues
+ */
+export function useListMachines<TData = Awaited<ReturnType<typeof listMachines>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read, unrestricted.
+ * @summary List the machines that start issues
+ */
+export function useListMachines<TData = Awaited<ReturnType<typeof listMachines>>, TError = ErrorType<ErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMachines>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMachinesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReportMachineUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+ * @summary Say which agents a machine can start, and for which repositories
+ */
+export const reportMachine = async (machine: string,
+    reportMachineRequest: ReportMachineRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<Machine> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<Machine>(getReportMachineUrl(machine),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reportMachineRequest)
+  }
+);}
+
+
+
+
+
+export const getReportMachineMutationKey = () => ['reportMachine'] as const;
+
+export const getReportMachineMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext> => {
+
+const mutationKey = getReportMachineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportMachine>>, ReportMachineMutationVariables> = (props) => {
+          const {machine,data} = props ?? {};
+
+          return  reportMachine(machine,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportMachineMutationResult = NonNullable<Awaited<ReturnType<typeof reportMachine>>>
+    export type ReportMachineMutationBody = ReportMachineRequest
+    export type ReportMachineMutationError = ErrorType<ErrorBody>
+    export type ReportMachineMutationVariables = {machine: string;data: ReportMachineRequest}
+
+    /**
+ * Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there.
+ * @summary Say which agents a machine can start, and for which repositories
+ */
+export const useReportMachine = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMachine>>, TError,ReportMachineMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportMachine>>,
+        TError,
+        ReportMachineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportMachineMutationOptions(options), queryClient);
+    }
+
+export const getListWantedChatsUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}/chats`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export const listWantedChats = async (machine: string, options?: Parameters<typeof orvalFetch>[1]): Promise<string[]> => {
+
+  return orvalFetch<string[]>(getListWantedChatsUrl(machine),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWantedChatsQueryKey = (machine: string,) => {
+    return [
+    `/api/machines/${machine}/chats`
+    ] as const;
+    }
+
+
+export const getListWantedChatsQueryOptions = <TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWantedChatsQueryKey(machine);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWantedChats>>> = ({ signal }) => listWantedChats(machine, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: machine !== null && machine !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWantedChatsQueryResult = NonNullable<Awaited<ReturnType<typeof listWantedChats>>>
+export type ListWantedChatsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWantedChats>>,
+          TError,
+          Awaited<ReturnType<typeof listWantedChats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWantedChats>>,
+          TError,
+          Awaited<ReturnType<typeof listWantedChats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWantedChatsQueryOptions(machine,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReportChatsUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}/chats`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+ * @summary Say what the machine's chats are doing
+ */
+export const reportChats = async (machine: string,
+    chatReport: ChatReport[], options?: Parameters<typeof orvalFetch>[1]): Promise<string[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<string[]>(getReportChatsUrl(machine),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatReport)
+  }
+);}
+
+
+
+
+
+export const getReportChatsMutationKey = () => ['reportChats'] as const;
+
+export const getReportChatsMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext> => {
+
+const mutationKey = getReportChatsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportChats>>, ReportChatsMutationVariables> = (props) => {
+          const {machine,data} = props ?? {};
+
+          return  reportChats(machine,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportChatsMutationResult = NonNullable<Awaited<ReturnType<typeof reportChats>>>
+    export type ReportChatsMutationBody = ChatReport[]
+    export type ReportChatsMutationError = ErrorType<ErrorBody>
+    export type ReportChatsMutationVariables = {machine: string;data: ChatReport[]}
+
+    /**
+ * Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+ * @summary Say what the machine's chats are doing
+ */
+export const useReportChats = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportChats>>,
+        TError,
+        ReportChatsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportChatsMutationOptions(options), queryClient);
     }
 
 export const getRenderMarkdownUrl = () => {
@@ -6389,6 +6804,291 @@ export const useCommentIssue = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getCommentIssueMutationOptions(options), queryClient);
+    }
+
+export const getSendMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a message to the chat that works on an issue, or stop it
+ */
+export const sendMessage = async (owner: string,
+    repo: string,
+    number: number,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getSendMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getSendMessageMutationKey = () => ['sendMessage'] as const;
+
+export const getSendMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMessage>>, SendMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  sendMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendMessage>>>
+    export type SendMessageMutationBody = SignedRequest
+    export type SendMessageMutationError = ErrorType<ErrorBody>
+    export type SendMessageMutationVariables = {owner: string;repo: string;number: number;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a message to the chat that works on an issue, or stop it
+ */
+export const useSendMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMessage>>, TError,SendMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendMessage>>,
+        TError,
+        SendMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendMessageMutationOptions(options), queryClient);
+    }
+
+export const getAnswerMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message`
+}
+
+/**
+ * Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+ * @summary Take a waiting message to deliver it, or say why it failed
+ */
+export const answerMessage = async (owner: string,
+    repo: string,
+    number: number,
+    answerMessageRequest: AnswerMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getAnswerMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(answerMessageRequest)
+  }
+);}
+
+
+
+
+
+export const getAnswerMessageMutationKey = () => ['answerMessage'] as const;
+
+export const getAnswerMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext> => {
+
+const mutationKey = getAnswerMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerMessage>>, AnswerMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  answerMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerMessageMutationResult = NonNullable<Awaited<ReturnType<typeof answerMessage>>>
+    export type AnswerMessageMutationBody = AnswerMessageRequest
+    export type AnswerMessageMutationError = ErrorType<ErrorBody>
+    export type AnswerMessageMutationVariables = {owner: string;repo: string;number: number;data: AnswerMessageRequest}
+
+    /**
+ * Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. With reason, a taken message is marked as failed.
+ * @summary Take a waiting message to deliver it, or say why it failed
+ */
+export const useAnswerMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerMessage>>, TError,AnswerMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerMessage>>,
+        TError,
+        AnswerMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerMessageMutationOptions(options), queryClient);
+    }
+
+export const getChallengeMessageUrl = (owner: string,
+    repo: string,
+    number: number,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/issues/${encodeURIComponent(String(number))}/message/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+ * @summary Ask for the signature that a message to an issue's chat needs
+ */
+export const challengeMessage = async (owner: string,
+    repo: string,
+    number: number,
+    messageTerms: MessageTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeMessageUrl(owner,repo,number),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeMessageMutationKey = () => ['challengeMessage'] as const;
+
+export const getChallengeMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext> => {
+
+const mutationKey = getChallengeMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeMessage>>, ChallengeMessageMutationVariables> = (props) => {
+          const {owner,repo,number,data} = props ?? {};
+
+          return  challengeMessage(owner,repo,number,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeMessageMutationResult = NonNullable<Awaited<ReturnType<typeof challengeMessage>>>
+    export type ChallengeMessageMutationBody = MessageTerms
+    export type ChallengeMessageMutationError = ErrorType<ErrorBody>
+    export type ChallengeMessageMutationVariables = {owner: string;repo: string;number: number;data: MessageTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or another message is waiting, which stop replaces.
+ * @summary Ask for the signature that a message to an issue's chat needs
+ */
+export const useChallengeMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeMessage>>, TError,ChallengeMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeMessage>>,
+        TError,
+        ChallengeMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeMessageMutationOptions(options), queryClient);
     }
 
 export const getStartIssueUrl = (owner: string,
@@ -11537,6 +12237,192 @@ export function useListTags<TData = Awaited<ReturnType<typeof listTags>>, TError
 
 
 
+
+export const getCreateTaskUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/tasks`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+ * @summary Open an issue for a machine and ask it to start
+ */
+export const createTask = async (owner: string,
+    repo: string,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ItemWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ItemWrite>(getCreateTaskUrl(owner,repo),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateTaskMutationKey = () => ['createTask'] as const;
+
+export const getCreateTaskMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTask>>, CreateTaskMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  createTask(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMutationResult = NonNullable<Awaited<ReturnType<typeof createTask>>>
+    export type CreateTaskMutationBody = SignedRequest
+    export type CreateTaskMutationError = ErrorType<ErrorBody>
+    export type CreateTaskMutationVariables = {owner: string;repo: string;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes.
+ * @summary Open an issue for a machine and ask it to start
+ */
+export const useCreateTask = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTask>>, TError,CreateTaskMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTask>>,
+        TError,
+        CreateTaskMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMutationOptions(options), queryClient);
+    }
+
+export const getChallengeTaskUrl = (owner: string,
+    repo: string,) => {
+
+
+
+
+  return `/api/repos/${encodeURIComponent(String(owner))}/${encodeURIComponent(String(repo))}/tasks/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+ * @summary Ask for the signature that opening and starting an issue at once needs
+ */
+export const challengeTask = async (owner: string,
+    repo: string,
+    startTerms: StartTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeTaskUrl(owner,repo),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(startTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeTaskMutationKey = () => ['challengeTask'] as const;
+
+export const getChallengeTaskMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeTask>>, TError,ChallengeTaskMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeTask>>, TError,ChallengeTaskMutationVariables, TContext> => {
+
+const mutationKey = getChallengeTaskMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeTask>>, ChallengeTaskMutationVariables> = (props) => {
+          const {owner,repo,data} = props ?? {};
+
+          return  challengeTask(owner,repo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeTaskMutationResult = NonNullable<Awaited<ReturnType<typeof challengeTask>>>
+    export type ChallengeTaskMutationBody = StartTerms
+    export type ChallengeTaskMutationError = ErrorType<ErrorBody>
+    export type ChallengeTaskMutationVariables = {owner: string;repo: string;data: StartTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues.
+ * @summary Ask for the signature that opening and starting an issue at once needs
+ */
+export const useChallengeTask = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeTask>>, TError,ChallengeTaskMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeTask>>,
+        TError,
+        ChallengeTaskMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeTaskMutationOptions(options), queryClient);
+    }
 
 export const getGetRepositoryTreeUrl = (owner: string,
     repo: string,

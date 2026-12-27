@@ -73,6 +73,7 @@ func (app *app) issueCommand() *cobra.Command {
 		prefix: "issue.",
 		actions: slices.Concat(itemActions, []string{
 			"claimed", "claim_changed", "released", "claim_expired", "start_requested", "start_failed",
+			"message_requested", "message_sent", "message_failed",
 		}),
 		defaultActions: itemActions,
 	})

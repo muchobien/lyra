@@ -36,8 +36,13 @@ asks that machine to start the work, and every press needs a
 under that [machine name](authentication.md#agents-sessions-and-machines); other assignees don't
 count.
 
-- **What is signed:** one request, for that issue, machine, title and text. If any of them
-  changed after the page was read, the request is refused (HTTP 409). The page can show the
+- **Agent, model and effort:** can be chosen before pressing Start, from the ones the machine
+  reports. `lyra machine watch` reports the agents of its Orca that are signed in, when it starts
+  and every hour. Without a choice, and for issues that start by themselves, it's Claude with
+  Orca's defaults.
+- **What is signed:** one request, for that issue, machine, title, text, agent, model and effort.
+  If the issue changed after the page was read, or the machine no longer offers that agent or
+  model, the request is refused (HTTP 409). The page can show the
   exact text, which includes HTML and comments that rendered Markdown leaves out; it's open when
   the text may contain some.
 - **Answering it:** the request is recorded as `issue.start_requested`, with its id in `start`
@@ -50,6 +55,41 @@ count.
   changing its title, text or assignees, cancels it, and a new request replaces it.
 - **Failing:** `lyra issue release <n> --reason "…"` shows the reason on the issue and
   [notifies](notifications.md).
+
+## Messages to the chat that works on an issue
+
+While a [chat](authentication.md#agents-sessions-and-machines) holds an issue's claim, the web UI
+can send it a message or stop it. Both need a [passkey](authentication.md#passkeys), because the
+chat treats them as the user's own words; a comment on the issue isn't sent to it.
+
+- **Message:** the chat reads it after its current turn.
+- **Stop:** asks the chat to end its work at once, and releases the claim. The chat and its files
+  stay. A stopped issue doesn't start again by itself.
+- **Open questions:** a chat that waits for an answer reads either one after it's answered.
+- **What is signed:** one message, with its text, for that issue and chat. It's refused (HTTP 409)
+  when another chat holds the claim, or while an earlier message waits; Stop replaces that one.
+- **Delivery:** `lyra machine watch` on the chat's machine sends it. The issue's `message` field
+  is `waiting`, then `sent`, or `failed` with the reason. After 10 minutes without an answer from
+  the machine it's `expired`. Another program can take a message with
+  `PUT …/issues/<n>/message` and deliver it itself. Each one can be taken once.
+- **Events:** `issue.message_requested`, which includes the text, `issue.message_sent` and
+  `issue.message_failed`.
+
+## Asking an agent about a pull request or a run
+
+The web UI offers to ask an agent for a review of an open pull request, to resolve its conflicts,
+or to fix a failed run. The dialog shows the task, which can be edited, and the machine, agent and
+model. Confirming with a [passkey](authentication.md#passkeys) opens an issue in the machine's
+inbox, the repository its `lyra machine watch` follows, and starts it as above. The report arrives
+there as a comment.
+
+- **Which machines:** the ones that report a checkout whose `origin` is that repository on Lyra.
+  Without any, the buttons aren't shown. `GET /api/machines` lists them.
+- **One step:** the issue and its start request are created together, so nothing is left behind
+  when the passkey isn't confirmed.
+- **Reviews:** an agent with the same name as the pull request's author can't approve it or
+  request changes, so the task asks for a comment review. The chat that opened the pull request
+  [is told about it](#feedback-for-the-chat-that-opened-it).
 
 ## Pull requests
 
@@ -135,6 +175,14 @@ bottom one's base, bottom first:
   `path`, `line`, `side` and `commit_sha`.
 - Each review is recorded as `pr.review`, and each line comment as `pr.comment` with its
   position.
+
+## Feedback for the chat that opened it
+
+A pull request records the [machine and chat](authentication.md#agents-sessions-and-machines)
+that opened it. When another chat or a person reviews it without approving it, the checks of its
+head fail, or it stops merging cleanly, `lyra machine watch` on that machine tells the chat where
+to look, so it can push a fix. The notice has no text from the pull request and says that it isn't
+an approval from the user. `lyra machine watch --help` has the rules and the limit.
 
 ## Branch rules
 

@@ -69,6 +69,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerRepos(api)
 	s.registerEvents(api)
 	s.registerIssues(api)
+	s.registerMachines(api)
 	s.registerPulls(api)
 	s.registerReviews(api)
 	s.registerGitea(api)
@@ -362,6 +363,68 @@ func (s *Server) registerClaims(api huma.API) {
 		Description: "Scope: write, with the signature of one of the caller's passkeys. The request expires after 10 " +
 			"minutes, and is cancelled when the issue is closed or its title, text or assignees change.",
 	}, s.handleStartIssue)
+	message := "/api/repos/{owner}/{repo}/issues/{number}/message"
+	register(api, huma.Operation{
+		OperationID: "challengeMessage", Method: http.MethodPost, Path: message + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that a message to an issue's chat needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this message. Returns 409 when that chat doesn't hold the issue's claim, or " +
+			"another message is waiting, which stop replaces.",
+	}, s.handleChallengeMessage)
+	register(api, huma.Operation{
+		OperationID: "sendMessage", Method: http.MethodPost, Path: message, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Send a message to the chat that works on an issue, or stop it",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The chat's machine delivers " +
+			"it; after 10 minutes it expires.",
+	}, s.handleSendMessage)
+	register(api, huma.Operation{
+		OperationID: "answerMessage", Method: http.MethodPut, Path: message, Tags: tags,
+		Summary: "Take a waiting message to deliver it, or say why it failed",
+		Description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. " +
+			"With reason, a taken message is marked as failed.",
+	}, s.handleAnswerMessage)
+	tasks := "/api/repos/{owner}/{repo}/tasks"
+	register(api, huma.Operation{
+		OperationID: "challengeTask", Method: http.MethodPost, Path: tasks + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that opening and starting an issue at once needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start " +
+			"this repository's issues.",
+	}, s.handleChallengeTask)
+	register(api, huma.Operation{
+		OperationID: "createTask", Method: http.MethodPost, Path: tasks, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Open an issue for a machine and ask it to start",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the " +
+			"machine, and its start request expires after 10 minutes.",
+	}, s.handleCreateTask)
+}
+
+func (s *Server) registerMachines(api huma.API) {
+	tags := []string{"Machines"}
+	machine := "/api/machines/{machine}"
+	register(api, huma.Operation{
+		OperationID: "listMachines", Method: http.MethodGet, Path: "/api/machines", Tags: tags,
+		Summary: "List the machines that start issues", Description: "Scope: read, unrestricted.",
+	}, s.handleListMachines)
+	register(api, huma.Operation{
+		OperationID: "reportMachine", Method: http.MethodPut, Path: machine, Tags: tags,
+		Summary: "Say which agents a machine can start, and for which repositories",
+		Description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue " +
+			"there can then choose one of the agents and models, and the pages of those repositories offer to ask " +
+			"an agent there.",
+	}, s.handleReportMachine)
+	register(api, huma.Operation{
+		OperationID: "listWantedChats", Method: http.MethodGet, Path: machine + "/chats", Tags: tags,
+		Summary: "List the machine's chats that Lyra shows",
+		Description: "Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened " +
+			"pull requests that are still open.",
+	}, s.handleWantedChats)
+	register(api, huma.Operation{
+		OperationID: "reportChats", Method: http.MethodPut, Path: machine + "/chats", Tags: tags,
+		Summary: "Say what the machine's chats are doing",
+		Description: "Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra " +
+			"doesn't show are dropped.",
+	}, s.handleReportChats)
 }
 
 func (s *Server) registerPulls(api huma.API) {

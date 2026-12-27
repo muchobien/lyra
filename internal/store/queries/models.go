@@ -75,6 +75,14 @@ type BranchRule struct {
 	AllowDeletion   bool      `json:"allow_deletion"`
 }
 
+type Chat struct {
+	Machine   string    `json:"machine"`
+	ID        string    `json:"id"`
+	State     string    `json:"state"`
+	Message   string    `json:"message"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type Comment struct {
 	ID        int64         `json:"id"`
 	ItemID    int64         `json:"item_id"`
@@ -170,6 +178,19 @@ type ItemLabel struct {
 	LabelID int64 `json:"label_id"`
 }
 
+type ItemMessage struct {
+	ID        int64     `json:"id"`
+	ItemID    int64     `json:"item_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	Kind      string    `json:"kind"`
+	Body      string    `json:"body"`
+	State     string    `json:"state"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 type ItemStart struct {
 	ID        int64     `json:"id"`
 	ItemID    int64     `json:"item_id"`
@@ -177,6 +198,9 @@ type ItemStart struct {
 	Reason    string    `json:"reason"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Agent     string    `json:"agent"`
+	Model     string    `json:"model"`
+	Effort    string    `json:"effort"`
 }
 
 type Job struct {
@@ -219,6 +243,14 @@ type LogRow struct {
 	Idx     int64     `json:"idx"`
 	At      time.Time `json:"at"`
 	Content string    `json:"content"`
+}
+
+type Machine struct {
+	Name   string    `json:"name"`
+	Agents string    `json:"agents"`
+	SeenAt time.Time `json:"seen_at"`
+	Inbox  string    `json:"inbox"`
+	Repos  string    `json:"repos"`
 }
 
 type Owner struct {

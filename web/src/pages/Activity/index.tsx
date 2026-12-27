@@ -53,6 +53,9 @@ const itemActions: Record<string, Description> = {
   claim_expired: { icon: AlertIcon, verb: "expired the claim on" },
   start_requested: { icon: PlayIcon, verb: "asked to start" },
   start_failed: { icon: AlertIcon, verb: "couldn't start" },
+  message_requested: { icon: CommentIcon, verb: "wrote to the chat of" },
+  message_sent: { icon: CommentIcon, verb: "delivered a message about" },
+  message_failed: { icon: AlertIcon, verb: "couldn't deliver a message about" },
 };
 
 const actions: Record<string, Description> = {
