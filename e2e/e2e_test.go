@@ -186,7 +186,7 @@ func startLyraWith(test *testing.T, srv server, token string, env []string, args
 	test.Helper()
 	cmd := exec.Command(lyraBinary, args...)
 	cmd.Dir = srv.directory
-	cmd.Env = append(append(os.Environ(), "LYRA_URL="+srv.url, "LYRA_TOKEN="+token, "LYRA_AGENT=e2e-agent", "LYRA_SESSION=session-123", "LYRA_MACHINE=e2e-machine"), env...)
+	cmd.Env = append(append(os.Environ(), "LYRA_URL="+srv.url, "LYRA_TOKEN="+token, "LYRA_AGENT=e2e-agent", "LYRA_SESSION=session-123", "LYRA_MACHINE=e2e-machine", "LYRA_CHAT=e2e-chat"), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

@@ -78,6 +78,15 @@ the machines they run on apart. Inside Claude Code or Codex, the CLI defaults th
 `claude` or `codex` and the session to that session's id. The machine has no default: name it
 once in the CLI's config file.
 
+A chat app that runs agents has its own id for each conversation, which isn't the agent's
+session id. The `Lyra-Chat` header (`LYRA_CHAT` in the CLI) records it, and inside
+[Orca](https://www.onorca.dev) the CLI defaults to the Orca session id. It leads from an issue,
+pull request or comment to the chat that wrote it:
+
+```sh
+orca agent show "$(lyra pr view 12 --jq .author.chat)"
+```
+
 The agent and session also decide who "someone else" is when
 [waiting for events](events.md). As assignees:
 

@@ -42,6 +42,7 @@ func (s *Server) gitBackend(r *http.Request, name string) (*cgi.Handler, error) 
 			"LYRA_AGENT=" + actor.Agent,
 			"LYRA_SESSION=" + actor.Session,
 			"LYRA_MACHINE=" + actor.Machine,
+			"LYRA_CHAT=" + actor.Chat,
 		},
 	}, nil
 }

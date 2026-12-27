@@ -142,13 +142,15 @@ func checkName(kind, name string) error {
 
 func loadItem(ctx context.Context, q *queries.Queries, row queries.Item) (Item, error) {
 	item := Item{
-		Number:    row.Number,
-		Repo:      row.Repo,
-		Kind:      row.Kind,
-		Title:     row.Title,
-		Body:      row.Body,
-		State:     row.State,
-		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
+		Number: row.Number,
+		Repo:   row.Repo,
+		Kind:   row.Kind,
+		Title:  row.Title,
+		Body:   row.Body,
+		State:  row.State,
+		Author: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
 		Labels:    []string{},
@@ -238,9 +240,11 @@ func applyAssignee(
 
 func commentFromRow(row queries.Comment) Comment {
 	return Comment{
-		ID:        row.ID,
-		Body:      row.Body,
-		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
+		ID:   row.ID,
+		Body: row.Body,
+		Author: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
 		ReviewID:  row.ReviewID.Int64,
 		LineRef:   LineRef{CommitSHA: row.CommitSha, Path: row.Path, Side: row.Side, Line: row.Line},
 		CreatedAt: row.CreatedAt,
@@ -265,6 +269,7 @@ func createComment(
 		Agent:     actor.Agent,
 		Session:   actor.Session,
 		Machine:   actor.Machine,
+		Chat:      actor.Chat,
 		CreatedAt: at,
 		ReviewID:  sql.NullInt64{Int64: reviewID, Valid: reviewID != 0},
 		CommitSha: line.CommitSHA,
@@ -292,6 +297,7 @@ func createItem(
 		Agent:     actor.Agent,
 		Session:   actor.Session,
 		Machine:   actor.Machine,
+		Chat:      actor.Chat,
 		CreatedAt: now(),
 	})
 	if err != nil {

@@ -238,8 +238,8 @@ func (q *Queries) CreateArtifactFile(ctx context.Context, arg CreateArtifactFile
 
 const createArtifactVersion = `-- name: CreateArtifactVersion :exec
 INSERT INTO artifact_versions
-	(id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	(id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateArtifactVersionParams struct {
@@ -255,6 +255,7 @@ type CreateArtifactVersionParams struct {
 	Agent      string    `json:"agent"`
 	Session    string    `json:"session"`
 	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
@@ -272,15 +273,16 @@ func (q *Queries) CreateArtifactVersion(ctx context.Context, arg CreateArtifactV
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 	)
 	return err
 }
 
 const createAsset = `-- name: CreateAsset :one
-INSERT INTO release_assets (release_id, name, object, size, sha256, content_type, user, via, agent, session, machine, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine
+INSERT INTO release_assets (release_id, name, object, size, sha256, content_type, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat
 `
 
 type CreateAssetParams struct {
@@ -295,6 +297,7 @@ type CreateAssetParams struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -311,6 +314,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Relea
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 	)
 	var i ReleaseAsset
@@ -328,14 +332,15 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Relea
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const createAttachment = `-- name: CreateAttachment :one
-INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, machine, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine
+INSERT INTO attachments (repo, name, object, size, sha256, content_type, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat
 `
 
 type CreateAttachmentParams struct {
@@ -350,6 +355,7 @@ type CreateAttachmentParams struct {
 	Agent       string    `json:"agent"`
 	Session     string    `json:"session"`
 	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -366,6 +372,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 	)
 	var i Attachment
@@ -383,14 +390,15 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const createComment = `-- name: CreateComment :one
-INSERT INTO comments (item_id, body, user, via, agent, session, machine, created_at, review_id, commit_sha, path, side, line)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, item_id, body, user, via, agent, session, created_at, review_id, commit_sha, path, side, line, machine
+INSERT INTO comments (item_id, body, user, via, agent, session, machine, chat, created_at, review_id, commit_sha, path, side, line)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, item_id, body, user, via, agent, session, created_at, review_id, commit_sha, path, side, line, machine, chat
 `
 
 type CreateCommentParams struct {
@@ -401,6 +409,7 @@ type CreateCommentParams struct {
 	Agent     string        `json:"agent"`
 	Session   string        `json:"session"`
 	Machine   string        `json:"machine"`
+	Chat      string        `json:"chat"`
 	CreatedAt time.Time     `json:"created_at"`
 	ReviewID  sql.NullInt64 `json:"review_id"`
 	CommitSha string        `json:"commit_sha"`
@@ -418,6 +427,7 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 		arg.ReviewID,
 		arg.CommitSha,
@@ -441,13 +451,14 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 		&i.Side,
 		&i.Line,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const createEvent = `-- name: CreateEvent :one
-INSERT INTO events (at, action, repo, item, user, via, agent, session, machine, data)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO events (at, action, repo, item, user, via, agent, session, machine, chat, data)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -461,6 +472,7 @@ type CreateEventParams struct {
 	Agent   string    `json:"agent"`
 	Session string    `json:"session"`
 	Machine string    `json:"machine"`
+	Chat    string    `json:"chat"`
 	Data    string    `json:"data"`
 }
 
@@ -475,6 +487,7 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (int64
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.Data,
 	)
 	var id int64
@@ -483,15 +496,15 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (int64
 }
 
 const createItem = `-- name: CreateItem :one
-INSERT INTO items (repo, number, kind, title, body, state, user, via, agent, session, machine, created_at, updated_at)
+INSERT INTO items (repo, number, kind, title, body, state, user, via, agent, session, machine, chat, created_at, updated_at)
 VALUES (
 	?1,
 	(SELECT COALESCE(MAX(number), 0) + 1 FROM items WHERE repo = ?1),
 	?2, ?3, ?4, 'open',
-	?5, ?6, ?7, ?8, ?9,
-	?10, ?10
+	?5, ?6, ?7, ?8, ?9, ?10,
+	?11, ?11
 )
-RETURNING id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine
+RETURNING id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine, chat
 `
 
 type CreateItemParams struct {
@@ -504,6 +517,7 @@ type CreateItemParams struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -518,6 +532,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 	)
 	var i Item
@@ -537,6 +552,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.ClosedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -740,9 +756,9 @@ func (q *Queries) CreatePull(ctx context.Context, arg CreatePullParams) error {
 }
 
 const createRelease = `-- name: CreateRelease :one
-INSERT INTO releases (repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, machine, created_at, published_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine
+INSERT INTO releases (repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, machine, chat, created_at, published_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat
 `
 
 type CreateReleaseParams struct {
@@ -759,6 +775,7 @@ type CreateReleaseParams struct {
 	Agent       string       `json:"agent"`
 	Session     string       `json:"session"`
 	Machine     string       `json:"machine"`
+	Chat        string       `json:"chat"`
 	CreatedAt   time.Time    `json:"created_at"`
 	PublishedAt sql.NullTime `json:"published_at"`
 }
@@ -778,6 +795,7 @@ func (q *Queries) CreateRelease(ctx context.Context, arg CreateReleaseParams) (R
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 		arg.PublishedAt,
 	)
@@ -799,6 +817,7 @@ func (q *Queries) CreateRelease(ctx context.Context, arg CreateReleaseParams) (R
 		&i.CreatedAt,
 		&i.PublishedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -835,9 +854,9 @@ func (q *Queries) CreateRepo(ctx context.Context, arg CreateRepoParams) (Repo, e
 }
 
 const createReview = `-- name: CreateReview :one
-INSERT INTO reviews (item_id, state, body, commit_sha, user, via, agent, session, machine, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, item_id, state, body, commit_sha, user, via, agent, session, created_at, machine
+INSERT INTO reviews (item_id, state, body, commit_sha, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, item_id, state, body, commit_sha, user, via, agent, session, created_at, machine, chat
 `
 
 type CreateReviewParams struct {
@@ -850,6 +869,7 @@ type CreateReviewParams struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -864,6 +884,7 @@ func (q *Queries) CreateReview(ctx context.Context, arg CreateReviewParams) (Rev
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 	)
 	var i Review
@@ -879,20 +900,21 @@ func (q *Queries) CreateReview(ctx context.Context, arg CreateReviewParams) (Rev
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, machine, created_at, pull, head_ref, base_ref)
+INSERT INTO runs (repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, machine, chat, created_at, pull, head_ref, base_ref)
 VALUES (
 	?1,
 	(SELECT COALESCE(MAX(number), 0) + 1 FROM runs WHERE repo = ?1),
 	?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting',
-	?9, ?10, ?11, ?12, ?13, ?14,
-	?15, ?16, ?17
+	?9, ?10, ?11, ?12, ?13, ?14, ?15,
+	?16, ?17, ?18
 )
-RETURNING id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine
+RETURNING id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat
 `
 
 type CreateRunParams struct {
@@ -909,6 +931,7 @@ type CreateRunParams struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 	CreatedAt time.Time `json:"created_at"`
 	Pull      int64     `json:"pull"`
 	HeadRef   string    `json:"head_ref"`
@@ -930,6 +953,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.CreatedAt,
 		arg.Pull,
 		arg.HeadRef,
@@ -961,6 +985,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.ConcurrencyGroup,
 		&i.CancelInProgress,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -1607,7 +1632,7 @@ func (q *Queries) GetArtifactFile(ctx context.Context, arg GetArtifactFileParams
 }
 
 const getAsset = `-- name: GetAsset :one
-SELECT id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine FROM release_assets WHERE release_id = ? AND name = ?
+SELECT id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat FROM release_assets WHERE release_id = ? AND name = ?
 `
 
 type GetAssetParams struct {
@@ -1632,12 +1657,13 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (ReleaseAsse
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine FROM attachments WHERE repo = ? AND id = ?
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat FROM attachments WHERE repo = ? AND id = ?
 `
 
 type GetAttachmentParams struct {
@@ -1662,12 +1688,13 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.Session,
 		&i.CreatedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const getClaim = `-- name: GetClaim :one
-SELECT item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at, expired FROM item_claims WHERE item_id = ?
+SELECT item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at, expired, chat FROM item_claims WHERE item_id = ?
 `
 
 func (q *Queries) GetClaim(ctx context.Context, itemID int64) (ItemClaim, error) {
@@ -1687,12 +1714,13 @@ func (q *Queries) GetClaim(ctx context.Context, itemID int64) (ItemClaim, error)
 		&i.RenewedAt,
 		&i.ExpiresAt,
 		&i.Expired,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine FROM items WHERE repo = ? AND number = ?
+SELECT id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine, chat FROM items WHERE repo = ? AND number = ?
 `
 
 type GetItemParams struct {
@@ -1719,6 +1747,7 @@ func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (Item, error) 
 		&i.UpdatedAt,
 		&i.ClosedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -1814,7 +1843,7 @@ func (q *Queries) GetPullArtifact(ctx context.Context, arg GetPullArtifactParams
 }
 
 const getPullItem = `-- name: GetPullItem :one
-SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, items.chat, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
 JOIN pulls ON pulls.item_id = items.id
 WHERE items.repo = ? AND items.number = ?
 `
@@ -1848,6 +1877,7 @@ func (q *Queries) GetPullItem(ctx context.Context, arg GetPullItemParams) (GetPu
 		&i.Item.UpdatedAt,
 		&i.Item.ClosedAt,
 		&i.Item.Machine,
+		&i.Item.Chat,
 		&i.Pull.ItemID,
 		&i.Pull.Base,
 		&i.Pull.Head,
@@ -1906,7 +1936,7 @@ func (q *Queries) GetPushState(ctx context.Context) (PushState, error) {
 }
 
 const getRelease = `-- name: GetRelease :one
-SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine FROM releases WHERE repo = ? AND id = ?
+SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat FROM releases WHERE repo = ? AND id = ?
 `
 
 type GetReleaseParams struct {
@@ -1934,12 +1964,13 @@ func (q *Queries) GetRelease(ctx context.Context, arg GetReleaseParams) (Release
 		&i.CreatedAt,
 		&i.PublishedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const getReleaseByTag = `-- name: GetReleaseByTag :one
-SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine FROM releases WHERE repo = ? AND tag = ?
+SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat FROM releases WHERE repo = ? AND tag = ?
 `
 
 type GetReleaseByTagParams struct {
@@ -1967,6 +1998,7 @@ func (q *Queries) GetReleaseByTag(ctx context.Context, arg GetReleaseByTagParams
 		&i.CreatedAt,
 		&i.PublishedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -1989,7 +2021,7 @@ func (q *Queries) GetRepo(ctx context.Context, name string) (Repo, error) {
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE repo = ? AND number = ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat FROM runs WHERE repo = ? AND number = ?
 `
 
 type GetRunParams struct {
@@ -2025,6 +2057,7 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (Run, error) {
 		&i.ConcurrencyGroup,
 		&i.CancelInProgress,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -2079,7 +2112,7 @@ func (q *Queries) GetRunArtifactByName(ctx context.Context, arg GetRunArtifactBy
 }
 
 const getRunByID = `-- name: GetRunByID :one
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE id = ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat FROM runs WHERE id = ?
 `
 
 func (q *Queries) GetRunByID(ctx context.Context, id int64) (Run, error) {
@@ -2110,6 +2143,7 @@ func (q *Queries) GetRunByID(ctx context.Context, id int64) (Run, error) {
 		&i.ConcurrencyGroup,
 		&i.CancelInProgress,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -2180,7 +2214,7 @@ func (q *Queries) GetRunningTaskByToken(ctx context.Context, tokenHash string) (
 }
 
 const getServedArtifactVersion = `-- name: GetServedArtifactVersion :one
-SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions WHERE id = ?1 OR artifact_id = ?1 ORDER BY number DESC LIMIT 1
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at, chat FROM artifact_versions WHERE id = ?1 OR artifact_id = ?1 ORDER BY number DESC LIMIT 1
 `
 
 func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (ArtifactVersion, error) {
@@ -2200,6 +2234,7 @@ func (q *Queries) GetServedArtifactVersion(ctx context.Context, id string) (Arti
 		&i.Session,
 		&i.Machine,
 		&i.CreatedAt,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -2299,7 +2334,7 @@ func (q *Queries) IsMachine(ctx context.Context, machine string) (bool, error) {
 }
 
 const latestEventByAction = `-- name: LatestEventByAction :one
-SELECT id, at, "action", repo, user, via, agent, session, data, item, machine FROM events WHERE action = ? ORDER BY id DESC LIMIT 1
+SELECT id, at, "action", repo, user, via, agent, session, data, item, machine, chat FROM events WHERE action = ? ORDER BY id DESC LIMIT 1
 `
 
 func (q *Queries) LatestEventByAction(ctx context.Context, action string) (Event, error) {
@@ -2317,6 +2352,7 @@ func (q *Queries) LatestEventByAction(ctx context.Context, action string) (Event
 		&i.Data,
 		&i.Item,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -2333,7 +2369,7 @@ func (q *Queries) LatestEventID(ctx context.Context) (int64, error) {
 }
 
 const latestRelease = `-- name: LatestRelease :one
-SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine FROM releases WHERE repo = ? AND NOT draft AND NOT prerelease
+SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat FROM releases WHERE repo = ? AND NOT draft AND NOT prerelease
 ORDER BY published_at DESC, id DESC
 LIMIT 1
 `
@@ -2358,12 +2394,13 @@ func (q *Queries) LatestRelease(ctx context.Context, repo string) (Release, erro
 		&i.CreatedAt,
 		&i.PublishedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
 
 const listActiveRunsInGroup = `-- name: ListActiveRunsInGroup :many
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE repo = ? AND concurrency_group = ? AND status IN ('waiting', 'running') ORDER BY id
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat FROM runs WHERE repo = ? AND concurrency_group = ? AND status IN ('waiting', 'running') ORDER BY id
 `
 
 type ListActiveRunsInGroupParams struct {
@@ -2405,6 +2442,7 @@ func (q *Queries) ListActiveRunsInGroup(ctx context.Context, arg ListActiveRunsI
 			&i.ConcurrencyGroup,
 			&i.CancelInProgress,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2452,7 +2490,7 @@ func (q *Queries) ListAllArtifactFiles(ctx context.Context) ([]ListAllArtifactFi
 }
 
 const listAllArtifactVersions = `-- name: ListAllArtifactVersions :many
-SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions ORDER BY artifact_id, number DESC
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at, chat FROM artifact_versions ORDER BY artifact_id, number DESC
 `
 
 func (q *Queries) ListAllArtifactVersions(ctx context.Context) ([]ArtifactVersion, error) {
@@ -2478,6 +2516,7 @@ func (q *Queries) ListAllArtifactVersions(ctx context.Context) ([]ArtifactVersio
 			&i.Session,
 			&i.Machine,
 			&i.CreatedAt,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2538,7 +2577,7 @@ func (q *Queries) ListAllAssets(ctx context.Context) ([]ListAllAssetsRow, error)
 }
 
 const listAllAttachments = `-- name: ListAllAttachments :many
-SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine FROM attachments ORDER BY repo, id
+SELECT id, repo, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat FROM attachments ORDER BY repo, id
 `
 
 func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) {
@@ -2564,6 +2603,7 @@ func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) 
 			&i.Session,
 			&i.CreatedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2579,7 +2619,7 @@ func (q *Queries) ListAllAttachments(ctx context.Context) ([]Attachment, error) 
 }
 
 const listAllImages = `-- name: ListAllImages :many
-SELECT id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine FROM images ORDER BY name, tag
+SELECT id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine, chat FROM images ORDER BY name, tag
 `
 
 func (q *Queries) ListAllImages(ctx context.Context) ([]Image, error) {
@@ -2604,6 +2644,7 @@ func (q *Queries) ListAllImages(ctx context.Context) ([]Image, error) {
 			&i.Session,
 			&i.PushedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2694,7 +2735,7 @@ func (q *Queries) ListArtifactHashes(ctx context.Context, artifactID string) ([]
 }
 
 const listArtifactVersions = `-- name: ListArtifactVersions :many
-SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at FROM artifact_versions WHERE artifact_id = ? ORDER BY number DESC
+SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at, chat FROM artifact_versions WHERE artifact_id = ? ORDER BY number DESC
 `
 
 func (q *Queries) ListArtifactVersions(ctx context.Context, artifactID string) ([]ArtifactVersion, error) {
@@ -2720,6 +2761,7 @@ func (q *Queries) ListArtifactVersions(ctx context.Context, artifactID string) (
 			&i.Session,
 			&i.Machine,
 			&i.CreatedAt,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2772,7 +2814,7 @@ func (q *Queries) ListArtifacts(ctx context.Context) ([]Artifact, error) {
 }
 
 const listAssets = `-- name: ListAssets :many
-SELECT id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine FROM release_assets WHERE release_id = ? ORDER BY name
+SELECT id, release_id, name, object, size, sha256, content_type, user, via, agent, session, created_at, machine, chat FROM release_assets WHERE release_id = ? ORDER BY name
 `
 
 func (q *Queries) ListAssets(ctx context.Context, releaseID int64) ([]ReleaseAsset, error) {
@@ -2798,6 +2840,7 @@ func (q *Queries) ListAssets(ctx context.Context, releaseID int64) ([]ReleaseAss
 			&i.Session,
 			&i.CreatedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2813,7 +2856,7 @@ func (q *Queries) ListAssets(ctx context.Context, releaseID int64) ([]ReleaseAss
 }
 
 const listComments = `-- name: ListComments :many
-SELECT id, item_id, body, user, via, agent, session, created_at, review_id, commit_sha, path, side, line, machine FROM comments WHERE item_id = ? ORDER BY id
+SELECT id, item_id, body, user, via, agent, session, created_at, review_id, commit_sha, path, side, line, machine, chat FROM comments WHERE item_id = ? ORDER BY id
 `
 
 func (q *Queries) ListComments(ctx context.Context, itemID int64) ([]Comment, error) {
@@ -2840,6 +2883,7 @@ func (q *Queries) ListComments(ctx context.Context, itemID int64) ([]Comment, er
 			&i.Side,
 			&i.Line,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2855,7 +2899,7 @@ func (q *Queries) ListComments(ctx context.Context, itemID int64) ([]Comment, er
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT id, at, "action", repo, user, via, agent, session, data, item, machine FROM events ORDER BY id DESC LIMIT ?
+SELECT id, at, "action", repo, user, via, agent, session, data, item, machine, chat FROM events ORDER BY id DESC LIMIT ?
 `
 
 func (q *Queries) ListEvents(ctx context.Context, limit int64) ([]Event, error) {
@@ -2879,6 +2923,7 @@ func (q *Queries) ListEvents(ctx context.Context, limit int64) ([]Event, error) 
 			&i.Data,
 			&i.Item,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2894,7 +2939,7 @@ func (q *Queries) ListEvents(ctx context.Context, limit int64) ([]Event, error) 
 }
 
 const listEventsAfter = `-- name: ListEventsAfter :many
-SELECT id, at, "action", repo, user, via, agent, session, data, item, machine FROM events WHERE id > ? ORDER BY id LIMIT ?
+SELECT id, at, "action", repo, user, via, agent, session, data, item, machine, chat FROM events WHERE id > ? ORDER BY id LIMIT ?
 `
 
 type ListEventsAfterParams struct {
@@ -2923,6 +2968,7 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 			&i.Data,
 			&i.Item,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -2938,7 +2984,7 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 }
 
 const listExpiredClaims = `-- name: ListExpiredClaims :many
-SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, item_claims.item_id, item_claims.state, item_claims.note, item_claims.user, item_claims.via, item_claims.agent, item_claims.session, item_claims.machine, item_claims.ttl, item_claims.claimed_at, item_claims.renewed_at, item_claims.expires_at, item_claims.expired FROM item_claims
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, items.chat, item_claims.item_id, item_claims.state, item_claims.note, item_claims.user, item_claims.via, item_claims.agent, item_claims.session, item_claims.machine, item_claims.ttl, item_claims.claimed_at, item_claims.renewed_at, item_claims.expires_at, item_claims.expired, item_claims.chat FROM item_claims
 JOIN items ON items.id = item_claims.item_id
 WHERE NOT item_claims.expired AND item_claims.expires_at <= ?
 ORDER BY items.id
@@ -2974,6 +3020,7 @@ func (q *Queries) ListExpiredClaims(ctx context.Context, expiresAt time.Time) ([
 			&i.Item.UpdatedAt,
 			&i.Item.ClosedAt,
 			&i.Item.Machine,
+			&i.Item.Chat,
 			&i.ItemClaim.ItemID,
 			&i.ItemClaim.State,
 			&i.ItemClaim.Note,
@@ -2987,6 +3034,7 @@ func (q *Queries) ListExpiredClaims(ctx context.Context, expiresAt time.Time) ([
 			&i.ItemClaim.RenewedAt,
 			&i.ItemClaim.ExpiresAt,
 			&i.ItemClaim.Expired,
+			&i.ItemClaim.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3095,7 +3143,7 @@ func (q *Queries) ListExpiredRuns(ctx context.Context, stoppedAt sql.NullTime) (
 }
 
 const listImages = `-- name: ListImages :many
-SELECT id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine FROM images WHERE repo = ? ORDER BY name, pushed_at DESC, tag
+SELECT id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine, chat FROM images WHERE repo = ? ORDER BY name, pushed_at DESC, tag
 `
 
 func (q *Queries) ListImages(ctx context.Context, repo string) ([]Image, error) {
@@ -3120,6 +3168,7 @@ func (q *Queries) ListImages(ctx context.Context, repo string) ([]Image, error) 
 			&i.Session,
 			&i.PushedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3162,7 +3211,7 @@ func (q *Queries) ListItemAssignees(ctx context.Context, itemID int64) ([]string
 }
 
 const listItemEvents = `-- name: ListItemEvents :many
-SELECT id, at, "action", repo, user, via, agent, session, data, item, machine FROM events WHERE repo = ? AND item = ? ORDER BY id
+SELECT id, at, "action", repo, user, via, agent, session, data, item, machine, chat FROM events WHERE repo = ? AND item = ? ORDER BY id
 `
 
 type ListItemEventsParams struct {
@@ -3191,6 +3240,7 @@ func (q *Queries) ListItemEvents(ctx context.Context, arg ListItemEventsParams) 
 			&i.Data,
 			&i.Item,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3236,7 +3286,7 @@ func (q *Queries) ListItemLabels(ctx context.Context, itemID int64) ([]string, e
 }
 
 const listItems = `-- name: ListItems :many
-SELECT id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine FROM items
+SELECT id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine, chat FROM items
 WHERE repo = ?1 AND kind = ?2
 	AND (?3 = 'all' OR state = ?3)
 ORDER BY number DESC
@@ -3273,6 +3323,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]Item, e
 			&i.UpdatedAt,
 			&i.ClosedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3536,7 +3587,7 @@ func (q *Queries) ListPasskeys(ctx context.Context, user string) ([]Passkey, err
 }
 
 const listPullItems = `-- name: ListPullItems :many
-SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
+SELECT items.id, items.repo, items.number, items.kind, items.title, items.body, items.state, items.user, items.via, items.agent, items.session, items.created_at, items.updated_at, items.closed_at, items.machine, items.chat, pulls.item_id, pulls.base, pulls.head, pulls.head_sha, pulls.base_sha, pulls.merge_sha, pulls.merged_at, pulls.conflicted, pulls.fork_sha FROM items
 JOIN pulls ON pulls.item_id = items.id
 WHERE items.repo = ?1 AND (?2 = 'all' OR items.state = ?2)
 ORDER BY items.number DESC
@@ -3577,6 +3628,7 @@ func (q *Queries) ListPullItems(ctx context.Context, arg ListPullItemsParams) ([
 			&i.Item.UpdatedAt,
 			&i.Item.ClosedAt,
 			&i.Item.Machine,
+			&i.Item.Chat,
 			&i.Pull.ItemID,
 			&i.Pull.Base,
 			&i.Pull.Head,
@@ -3640,7 +3692,7 @@ func (q *Queries) ListPushDevices(ctx context.Context) ([]PushDevice, error) {
 }
 
 const listReleases = `-- name: ListReleases :many
-SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine FROM releases WHERE repo = ?
+SELECT id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat FROM releases WHERE repo = ?
 ORDER BY published_at IS NULL DESC, published_at DESC, id DESC
 `
 
@@ -3670,6 +3722,7 @@ func (q *Queries) ListReleases(ctx context.Context, repo string) ([]Release, err
 			&i.CreatedAt,
 			&i.PublishedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3716,7 +3769,7 @@ func (q *Queries) ListRepoArtifactHashes(ctx context.Context, repo sql.NullStrin
 }
 
 const listRepoEvents = `-- name: ListRepoEvents :many
-SELECT id, at, "action", repo, user, via, agent, session, data, item, machine FROM events WHERE repo = ? ORDER BY id DESC LIMIT ?
+SELECT id, at, "action", repo, user, via, agent, session, data, item, machine, chat FROM events WHERE repo = ? ORDER BY id DESC LIMIT ?
 `
 
 type ListRepoEventsParams struct {
@@ -3745,6 +3798,7 @@ func (q *Queries) ListRepoEvents(ctx context.Context, arg ListRepoEventsParams) 
 			&i.Data,
 			&i.Item,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -3886,7 +3940,7 @@ func (q *Queries) ListRepos(ctx context.Context) ([]Repo, error) {
 }
 
 const listReviews = `-- name: ListReviews :many
-SELECT id, item_id, state, body, commit_sha, user, via, agent, session, created_at, machine FROM reviews WHERE item_id = ? ORDER BY id
+SELECT id, item_id, state, body, commit_sha, user, via, agent, session, created_at, machine, chat FROM reviews WHERE item_id = ? ORDER BY id
 `
 
 func (q *Queries) ListReviews(ctx context.Context, itemID int64) ([]Review, error) {
@@ -3910,6 +3964,7 @@ func (q *Queries) ListReviews(ctx context.Context, itemID int64) ([]Review, erro
 			&i.Session,
 			&i.CreatedAt,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -4169,7 +4224,7 @@ func (q *Queries) ListRunners(ctx context.Context) ([]Runner, error) {
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE repo = ? ORDER BY number DESC LIMIT ?
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat FROM runs WHERE repo = ? ORDER BY number DESC LIMIT ?
 `
 
 type ListRunsParams struct {
@@ -4211,6 +4266,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]Run, erro
 			&i.ConcurrencyGroup,
 			&i.CancelInProgress,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -4226,7 +4282,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]Run, erro
 }
 
 const listRunsForSHA = `-- name: ListRunsForSHA :many
-SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine FROM runs WHERE repo = ? AND sha = ? ORDER BY number
+SELECT id, repo, number, workflow, name, title, event, ref, sha, payload, status, user, via, agent, session, created_at, started_at, stopped_at, pull, head_ref, base_ref, concurrency_group, cancel_in_progress, machine, chat FROM runs WHERE repo = ? AND sha = ? ORDER BY number
 `
 
 type ListRunsForSHAParams struct {
@@ -4268,6 +4324,7 @@ func (q *Queries) ListRunsForSHA(ctx context.Context, arg ListRunsForSHAParams) 
 			&i.ConcurrencyGroup,
 			&i.CancelInProgress,
 			&i.Machine,
+			&i.Chat,
 		); err != nil {
 			return nil, err
 		}
@@ -4689,12 +4746,13 @@ func (q *Queries) RemoveItemLabel(ctx context.Context, arg RemoveItemLabelParams
 }
 
 const renewClaim = `-- name: RenewClaim :exec
-UPDATE item_claims SET state = ?, note = ?, ttl = ?, renewed_at = ?, expires_at = ?, expired = 0 WHERE item_id = ?
+UPDATE item_claims SET state = ?, note = ?, chat = ?, ttl = ?, renewed_at = ?, expires_at = ?, expired = 0 WHERE item_id = ?
 `
 
 type RenewClaimParams struct {
 	State     string    `json:"state"`
 	Note      string    `json:"note"`
+	Chat      string    `json:"chat"`
 	Ttl       int64     `json:"ttl"`
 	RenewedAt time.Time `json:"renewed_at"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -4705,6 +4763,7 @@ func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
 	_, err := q.db.ExecContext(ctx, renewClaim,
 		arg.State,
 		arg.Note,
+		arg.Chat,
 		arg.Ttl,
 		arg.RenewedAt,
 		arg.ExpiresAt,
@@ -4762,11 +4821,11 @@ func (q *Queries) SavePushDevice(ctx context.Context, arg SavePushDeviceParams) 
 }
 
 const setClaim = `-- name: SetClaim :exec
-INSERT INTO item_claims (item_id, state, note, user, via, agent, session, machine, ttl, claimed_at, renewed_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO item_claims (item_id, state, note, user, via, agent, session, machine, chat, ttl, claimed_at, renewed_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (item_id) DO UPDATE SET
 	state = excluded.state, note = excluded.note, user = excluded.user, via = excluded.via,
-	agent = excluded.agent, session = excluded.session, machine = excluded.machine, ttl = excluded.ttl,
+	agent = excluded.agent, session = excluded.session, machine = excluded.machine, chat = excluded.chat, ttl = excluded.ttl,
 	claimed_at = excluded.claimed_at, renewed_at = excluded.renewed_at, expires_at = excluded.expires_at, expired = 0
 `
 
@@ -4779,6 +4838,7 @@ type SetClaimParams struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 	Ttl       int64     `json:"ttl"`
 	ClaimedAt time.Time `json:"claimed_at"`
 	RenewedAt time.Time `json:"renewed_at"`
@@ -4795,6 +4855,7 @@ func (q *Queries) SetClaim(ctx context.Context, arg SetClaimParams) error {
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.Ttl,
 		arg.ClaimedAt,
 		arg.RenewedAt,
@@ -4804,12 +4865,12 @@ func (q *Queries) SetClaim(ctx context.Context, arg SetClaimParams) error {
 }
 
 const setImageTag = `-- name: SetImageTag :one
-INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, machine, pushed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, machine, chat, pushed_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (name, tag) DO UPDATE SET
 	digest = excluded.digest, media_type = excluded.media_type, user = excluded.user, via = excluded.via,
-	agent = excluded.agent, session = excluded.session, machine = excluded.machine, pushed_at = excluded.pushed_at
-RETURNING id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine
+	agent = excluded.agent, session = excluded.session, machine = excluded.machine, chat = excluded.chat, pushed_at = excluded.pushed_at
+RETURNING id, repo, name, tag, digest, media_type, user, via, agent, session, pushed_at, machine, chat
 `
 
 type SetImageTagParams struct {
@@ -4823,6 +4884,7 @@ type SetImageTagParams struct {
 	Agent     string    `json:"agent"`
 	Session   string    `json:"session"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 	PushedAt  time.Time `json:"pushed_at"`
 }
 
@@ -4838,6 +4900,7 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 		arg.Agent,
 		arg.Session,
 		arg.Machine,
+		arg.Chat,
 		arg.PushedAt,
 	)
 	var i Image
@@ -4854,6 +4917,7 @@ func (q *Queries) SetImageTag(ctx context.Context, arg SetImageTagParams) (Image
 		&i.Session,
 		&i.PushedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -5244,7 +5308,7 @@ func (q *Queries) UpdateArtifact(ctx context.Context, arg UpdateArtifactParams) 
 const updateItem = `-- name: UpdateItem :one
 UPDATE items SET title = ?, body = ?, state = ?, updated_at = ?, closed_at = ?
 WHERE id = ?
-RETURNING id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine
+RETURNING id, repo, number, kind, title, body, state, user, via, agent, session, created_at, updated_at, closed_at, machine, chat
 `
 
 type UpdateItemParams struct {
@@ -5282,6 +5346,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.ClosedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }
@@ -5329,7 +5394,7 @@ func (q *Queries) UpdatePullHead(ctx context.Context, arg UpdatePullHeadParams) 
 const updateRelease = `-- name: UpdateRelease :one
 UPDATE releases SET title = ?, notes = ?, draft = ?, prerelease = ?, target = ?, commit_sha = ?, published_at = ?
 WHERE id = ?
-RETURNING id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine
+RETURNING id, repo, tag, title, notes, draft, prerelease, target, commit_sha, user, via, agent, session, created_at, published_at, machine, chat
 `
 
 type UpdateReleaseParams struct {
@@ -5372,6 +5437,7 @@ func (q *Queries) UpdateRelease(ctx context.Context, arg UpdateReleaseParams) (R
 		&i.CreatedAt,
 		&i.PublishedAt,
 		&i.Machine,
+		&i.Chat,
 	)
 	return i, err
 }

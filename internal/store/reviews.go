@@ -38,7 +38,9 @@ func reviewFromRow(row queries.Review) Review {
 		Body:      row.Body,
 		CommitSHA: row.CommitSha,
 		Comments:  []Comment{},
-		Author:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
+		Author: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
 		CreatedAt: row.CreatedAt,
 	}
 }
@@ -69,6 +71,7 @@ func (s *Store) CreateReview(
 			Agent:     actor.Agent,
 			Session:   actor.Session,
 			Machine:   actor.Machine,
+			Chat:      actor.Chat,
 			CreatedAt: at,
 		})
 		if err != nil {

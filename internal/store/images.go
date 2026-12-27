@@ -38,8 +38,10 @@ func imageFromRow(row queries.Image) Image {
 		Tag:       row.Tag,
 		Digest:    row.Digest,
 		MediaType: row.MediaType,
-		Pusher:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
-		PushedAt:  row.PushedAt,
+		Pusher: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
+		PushedAt: row.PushedAt,
 	}
 }
 
@@ -58,6 +60,7 @@ func (s *Store) SetImageTag(ctx context.Context, actor Actor, image Image) (Imag
 			Agent:     actor.Agent,
 			Session:   actor.Session,
 			Machine:   actor.Machine,
+			Chat:      actor.Chat,
 			PushedAt:  now(),
 		})
 		if err != nil {

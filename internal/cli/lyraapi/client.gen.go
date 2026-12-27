@@ -189,6 +189,7 @@ func (e SetRuleRequestMergeMethods) Valid() bool {
 // Actor defines model for Actor.
 type Actor struct {
 	Agent   *string `json:"agent,omitempty"`
+	Chat    *string `json:"chat,omitempty"`
 	Machine *string `json:"machine,omitempty"`
 	Session *string `json:"session,omitempty"`
 	User    string  `json:"user"`
