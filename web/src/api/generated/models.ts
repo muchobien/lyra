@@ -178,17 +178,41 @@ export interface MachineAgent {
   name: string;
 }
 
-export interface ReportMachineRequest {
-  /** @maxItems 50 */
-  agents: MachineAgent[];
+export interface MachineRepo {
+  /**
+     * The name a task's repo: line uses for it.
+     * @maxLength 200
+     */
+  checkout: string;
+  /**
+     * The repository on Lyra, as owner/name.
+     * @maxLength 200
+     */
+  repo: string;
 }
 
 export interface Machine {
   /** The agents it can start, and their models. */
   agents: MachineAgent[];
+  /** The repository whose issues it starts, as owner/name. */
+  inbox: string;
   name: string;
+  /** The repositories it has a checkout of. */
+  repos: MachineRepo[];
   /** When it last reported. */
   seen_at: string;
+}
+
+export interface ReportMachineRequest {
+  /** @maxItems 50 */
+  agents: MachineAgent[];
+  /**
+     * The repository whose issues it starts.
+     * @maxLength 200
+     */
+  inbox: string;
+  /** @maxItems 1000 */
+  repos: MachineRepo[];
 }
 
 export interface ChatReport {

@@ -20,6 +20,7 @@ import { DateTime } from "@/components/metadata/DateTime";
 import { duration } from "@/utils/duration";
 import { RunState } from "@/components/status/RunState";
 import { Status } from "@/components/status/Status";
+import { AskAgent } from "@/components/forms/AskAgent";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 import { FormError } from "@/components/forms/FormError";
 import { LogText } from "@/components/code/LogText";
@@ -94,6 +95,11 @@ export function RunDetail({ number }: RunDetailProps) {
     release: "Release",
     push: "Push",
   };
+  const fixTask = `Run #${number} (${data.name}) failed in ${name} at ${data.sha.slice(0, 7)}. Read it with \`lyra run view ${number} --repo ${name}\` and \`lyra run logs ${number} --repo ${name}\`, find the cause and fix it.\n\n${
+    data.pull && data.head_ref
+      ? `It ran for pull request #${data.pull}. Fetch origin and work on a detached checkout of origin/${data.head_ref}, because another worktree may have the branch. Push the fix there without force:\n  git push origin HEAD:${data.head_ref}`
+      : "Open a pull request with the fix."
+  }\n\nDon't merge anything.`;
   const annotationIcons = { error: XCircleIcon, warning: AlertIcon, notice: InfoIcon };
   let logContent;
   if (selected && !selected.started_at) {
@@ -287,6 +293,15 @@ export function RunDetail({ number }: RunDetailProps) {
             >
               Cancel run
             </button>
+          )}
+          {canWrite && data.status === "failure" && (
+            <AskAgent
+              id="ask-fix"
+              repository={name}
+              label="Ask for a fix"
+              title={`Fix run #${number} of ${name}`}
+              task={fixTask}
+            />
           )}
           {canWrite && !active && (
             <button

@@ -22,6 +22,7 @@ import { Status } from "@/components/status/Status";
 import { Markdown } from "@/components/markdown/Markdown";
 import { MarkdownEditor } from "@/components/markdown/MarkdownEditor";
 import { RichText } from "@/components/markdown/RichText";
+import { AskAgent } from "@/components/forms/AskAgent";
 import { FormError } from "@/components/forms/FormError";
 import { ArtifactPanel } from "@/components/code/ArtifactPanel";
 import { ChecksPanel } from "@/components/code/ChecksPanel";
@@ -489,6 +490,24 @@ export function ItemDetail({ kind, number }: DetailProps) {
               <PencilIcon size={16} />
               Edit
             </button>
+          )}
+          {pull && canWrite && item.state === "open" && (
+            <AskAgent
+              id="ask-review"
+              repository={name}
+              label="Ask for a review"
+              title={`Review ${name}#${number}`}
+              task={`Review pull request #${number} in ${name}. Read it with \`lyra pr view ${number} --repo ${name}\` and \`lyra pr diff ${number} --repo ${name}\`, and check the code around the changes.\n\nLook for bugs, missing cases and rules in AGENTS.md that it breaks. Post what you find as one review:\n  lyra pr review ${number} --repo ${name} --comment --body-file <file>\n\nDon't change the code, push or merge.`}
+            />
+          )}
+          {pull && canWrite && item.state === "open" && !!merge?.conflicts.length && (
+            <AskAgent
+              id="ask-conflicts"
+              repository={name}
+              label="Ask to resolve conflicts"
+              title={`Resolve the conflicts of ${name}#${number}`}
+              task={`Pull request #${number} in ${name} conflicts with its base. Fetch origin and work on a detached checkout of origin/${pull.head}, because another worktree may have the branch.\n\nMerge origin/${pull.base} into it and keep what both sides meant to do. Run the project's checks, then push without force:\n  git push origin HEAD:${pull.head}\n\nDon't merge the pull request.`}
+            />
           )}
           {pull && canWrite && item.state === "open" && (
             <button

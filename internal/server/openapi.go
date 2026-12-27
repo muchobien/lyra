@@ -383,16 +383,35 @@ func (s *Server) registerClaims(api huma.API) {
 		Description: "Scope: write, from the chat's machine. A message can be taken once, and is sent from then on. " +
 			"With reason, a taken message is marked as failed.",
 	}, s.handleAnswerMessage)
+	tasks := "/api/repos/{owner}/{repo}/tasks"
+	register(api, huma.Operation{
+		OperationID: "challengeTask", Method: http.MethodPost, Path: tasks + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that opening and starting an issue at once needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start " +
+			"this repository's issues.",
+	}, s.handleChallengeTask)
+	register(api, huma.Operation{
+		OperationID: "createTask", Method: http.MethodPost, Path: tasks, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Open an issue for a machine and ask it to start",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the " +
+			"machine, and its start request expires after 10 minutes.",
+	}, s.handleCreateTask)
 }
 
 func (s *Server) registerMachines(api huma.API) {
 	tags := []string{"Machines"}
 	machine := "/api/machines/{machine}"
 	register(api, huma.Operation{
+		OperationID: "listMachines", Method: http.MethodGet, Path: "/api/machines", Tags: tags,
+		Summary: "List the machines that start issues", Description: "Scope: read, unrestricted.",
+	}, s.handleListMachines)
+	register(api, huma.Operation{
 		OperationID: "reportMachine", Method: http.MethodPut, Path: machine, Tags: tags,
-		Summary: "Say which agents a machine can start",
+		Summary: "Say which agents a machine can start, and for which repositories",
 		Description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue " +
-			"there can then choose one of the agents and models.",
+			"there can then choose one of the agents and models, and the pages of those repositories offer to ask " +
+			"an agent there.",
 	}, s.handleReportMachine)
 	register(api, huma.Operation{
 		OperationID: "listWantedChats", Method: http.MethodGet, Path: machine + "/chats", Tags: tags,

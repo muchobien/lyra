@@ -1665,15 +1665,25 @@ components:
           items:
             $ref: "#/components/schemas/MachineAgent"
           type: array
+        inbox:
+          description: The repository whose issues it starts, as owner/name.
+          type: string
         name:
           type: string
+        repos:
+          description: The repositories it has a checkout of.
+          items:
+            $ref: "#/components/schemas/MachineRepo"
+          type: array
         seen_at:
           description: When it last reported.
           format: date-time
           type: string
       required:
         - name
+        - inbox
         - agents
+        - repos
         - seen_at
       type: object
     MachineAgent:
@@ -1690,6 +1700,21 @@ components:
       required:
         - name
         - models
+      type: object
+    MachineRepo:
+      additionalProperties: false
+      properties:
+        checkout:
+          description: "The name a task's repo: line uses for it."
+          maxLength: 200
+          type: string
+        repo:
+          description: The repository on Lyra, as owner/name.
+          maxLength: 200
+          type: string
+      required:
+        - repo
+        - checkout
       type: object
     MarkdownRequest:
       additionalProperties: false
@@ -2709,8 +2734,19 @@ components:
             $ref: "#/components/schemas/MachineAgent"
           maxItems: 50
           type: array
+        inbox:
+          description: The repository whose issues it starts.
+          maxLength: 200
+          type: string
+        repos:
+          items:
+            $ref: "#/components/schemas/MachineRepo"
+          maxItems: 1000
+          type: array
       required:
+        - inbox
         - agents
+        - repos
       type: object
     Review:
       additionalProperties: false
@@ -4571,9 +4607,31 @@ paths:
       summary: Delete an SSH key
       tags:
         - Account
+  /api/machines:
+    get:
+      description: "Scope: read, unrestricted."
+      operationId: listMachines
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Machine"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the machines that start issues
+      tags:
+        - Machines
   /api/machines/{machine}:
     put:
-      description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models."
+      description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue there can then choose one of the agents and models, and the pages of those repositories offer to ask an agent there."
       operationId: reportMachine
       parameters:
         - in: path
@@ -4600,7 +4658,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
-      summary: Say which agents a machine can start
+      summary: Say which agents a machine can start, and for which repositories
       tags:
         - Machines
   /api/machines/{machine}/chats:
@@ -8197,6 +8255,80 @@ paths:
       summary: List tags
       tags:
         - Repositories
+  /api/repos/{owner}/{repo}/tasks:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. The issue is assigned to the machine, and its start request expires after 10 minutes."
+      operationId: createTask
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Open an issue for a machine and ask it to start
+      tags:
+        - Issues
+  /api/repos/{owner}/{repo}/tasks/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this machine, title, text and agent. Returns 409 when the machine doesn't start this repository's issues."
+      operationId: challengeTask
+      parameters:
+        - in: path
+          name: owner
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: repo
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that opening and starting an issue at once needs
+      tags:
+        - Issues
   /api/repos/{owner}/{repo}/tree:
     get:
       description: "Scope: read."

@@ -681,9 +681,13 @@ INSERT OR REPLACE INTO chats (machine, id, state, message, updated_at) VALUES (?
 -- name: GetMachine :one
 SELECT * FROM machines WHERE name = ?;
 
+-- name: ListMachines :many
+SELECT * FROM machines ORDER BY name;
+
 -- name: SaveMachine :one
-INSERT INTO machines (name, agents, seen_at) VALUES (?, ?, ?)
-ON CONFLICT (name) DO UPDATE SET agents = excluded.agents, seen_at = excluded.seen_at
+INSERT INTO machines (name, inbox, agents, repos, seen_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET
+	inbox = excluded.inbox, agents = excluded.agents, repos = excluded.repos, seen_at = excluded.seen_at
 RETURNING *;
 
 -- name: SetStart :one

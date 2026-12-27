@@ -75,6 +75,22 @@ chat treats them as the user's own words; a comment on the issue isn't sent to i
 - **Events:** `issue.message_requested`, which includes the text, `issue.message_sent` and
   `issue.message_failed`.
 
+## Asking an agent about a pull request or a run
+
+The web UI offers to ask an agent for a review of an open pull request, to resolve its conflicts,
+or to fix a failed run. The dialog shows the task, which can be edited, and the machine, agent and
+model. Confirming with a [passkey](authentication.md#passkeys) opens an issue in the machine's
+inbox, the repository its `lyra machine watch` follows, and starts it as above. The report arrives
+there as a comment.
+
+- **Which machines:** the ones that report a checkout whose `origin` is that repository on Lyra.
+  Without any, the buttons aren't shown. `GET /api/machines` lists them.
+- **One step:** the issue and its start request are created together, so nothing is left behind
+  when the passkey isn't confirmed.
+- **Reviews:** an agent with the same name as the pull request's author can't approve it or
+  request changes, so the task asks for a comment review. The chat that opened the pull request
+  [is told about it](#feedback-for-the-chat-that-opened-it).
+
 ## Pull requests
 
 A pull request proposes a branch (`--head`) for another branch in the same repository

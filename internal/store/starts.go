@@ -154,6 +154,63 @@ func (s *Store) RequestStart(
 	})
 }
 
+func checkTask(ctx context.Context, q *queries.Queries, repo string, terms StartTerms) error {
+	machine, err := loadMachine(ctx, q, terms.Machine)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if machine.Inbox != repo {
+		return InvalidError(fmt.Sprintf("%s doesn't start the issues of %s", terms.Machine, repo))
+	}
+	return checkAgent(ctx, q, terms)
+}
+
+func (s *Store) CheckTask(ctx context.Context, repo string, terms StartTerms) error {
+	return s.inTx(ctx, func(q *queries.Queries) error {
+		return checkTask(ctx, q, repo, terms)
+	})
+}
+
+func (s *Store) CreateTask(ctx context.Context, repo string, actor Actor, terms StartTerms) (Item, int64, error) {
+	var item Item
+	var eventID int64
+	err := s.inTx(ctx, func(q *queries.Queries) error {
+		if err := checkTask(ctx, q, repo, terms); err != nil {
+			return err
+		}
+		assignees := []string{terms.Machine}
+		row, err := createItem(ctx, q, "issue", repo, actor, terms.Title, terms.Body, nil, assignees)
+		if err != nil {
+			return err
+		}
+		at := now()
+		start, err := q.SetStart(ctx, queries.SetStartParams{
+			ItemID:    row.ID,
+			Machine:   terms.Machine,
+			Agent:     terms.Agent,
+			Model:     terms.Model,
+			Effort:    terms.Effort,
+			CreatedAt: at,
+			ExpiresAt: at.Add(startTTL),
+		})
+		if err != nil {
+			return err
+		}
+		if item, err = loadItem(ctx, q, row); err != nil {
+			return err
+		}
+		opened := itemOpenedEvent{Assignees: item.Assignees, Labels: item.Labels, Number: row.Number, Title: row.Title}
+		if _, err := addEvent(ctx, q, "issue.opened", repo, row.Number, actor, opened); err != nil {
+			return err
+		}
+		eventID, err = addEvent(ctx, q, "issue.start_requested", repo, row.Number, actor, claimEvent{
+			Machine: terms.Machine, Number: row.Number, Start: start, State: startWaiting,
+		})
+		return err
+	})
+	return item, eventID, err
+}
+
 func useStart(ctx context.Context, q *queries.Queries, row queries.Item, id int64, machine string) error {
 	start, err := loadStart(ctx, q, row.ID)
 	if err != nil {

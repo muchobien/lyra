@@ -1855,13 +1855,19 @@ func (q *Queries) GetLabel(ctx context.Context, arg GetLabelParams) (Label, erro
 }
 
 const getMachine = `-- name: GetMachine :one
-SELECT name, agents, seen_at FROM machines WHERE name = ?
+SELECT name, agents, seen_at, inbox, repos FROM machines WHERE name = ?
 `
 
 func (q *Queries) GetMachine(ctx context.Context, name string) (Machine, error) {
 	row := q.db.QueryRowContext(ctx, getMachine, name)
 	var i Machine
-	err := row.Scan(&i.Name, &i.Agents, &i.SeenAt)
+	err := row.Scan(
+		&i.Name,
+		&i.Agents,
+		&i.SeenAt,
+		&i.Inbox,
+		&i.Repos,
+	)
 	return i, err
 }
 
@@ -3611,6 +3617,39 @@ func (q *Queries) ListLogRows(ctx context.Context, arg ListLogRowsParams) ([]Log
 	return items, nil
 }
 
+const listMachines = `-- name: ListMachines :many
+SELECT name, agents, seen_at, inbox, repos FROM machines ORDER BY name
+`
+
+func (q *Queries) ListMachines(ctx context.Context) ([]Machine, error) {
+	rows, err := q.db.QueryContext(ctx, listMachines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Machine
+	for rows.Next() {
+		var i Machine
+		if err := rows.Scan(
+			&i.Name,
+			&i.Agents,
+			&i.SeenAt,
+			&i.Inbox,
+			&i.Repos,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwners = `-- name: ListOwners :many
 SELECT name, description, user, created_at FROM owners ORDER BY name
 `
@@ -4922,21 +4961,36 @@ func (q *Queries) SaveChat(ctx context.Context, arg SaveChatParams) error {
 }
 
 const saveMachine = `-- name: SaveMachine :one
-INSERT INTO machines (name, agents, seen_at) VALUES (?, ?, ?)
-ON CONFLICT (name) DO UPDATE SET agents = excluded.agents, seen_at = excluded.seen_at
-RETURNING name, agents, seen_at
+INSERT INTO machines (name, inbox, agents, repos, seen_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET
+	inbox = excluded.inbox, agents = excluded.agents, repos = excluded.repos, seen_at = excluded.seen_at
+RETURNING name, agents, seen_at, inbox, repos
 `
 
 type SaveMachineParams struct {
 	Name   string    `json:"name"`
+	Inbox  string    `json:"inbox"`
 	Agents string    `json:"agents"`
+	Repos  string    `json:"repos"`
 	SeenAt time.Time `json:"seen_at"`
 }
 
 func (q *Queries) SaveMachine(ctx context.Context, arg SaveMachineParams) (Machine, error) {
-	row := q.db.QueryRowContext(ctx, saveMachine, arg.Name, arg.Agents, arg.SeenAt)
+	row := q.db.QueryRowContext(ctx, saveMachine,
+		arg.Name,
+		arg.Inbox,
+		arg.Agents,
+		arg.Repos,
+		arg.SeenAt,
+	)
 	var i Machine
-	err := row.Scan(&i.Name, &i.Agents, &i.SeenAt)
+	err := row.Scan(
+		&i.Name,
+		&i.Agents,
+		&i.SeenAt,
+		&i.Inbox,
+		&i.Repos,
+	)
 	return i, err
 }
 

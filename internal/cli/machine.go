@@ -9,7 +9,9 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -139,6 +141,11 @@ Lyra also shows the state and last message of these chats, and of the ones that 
 request that is still open. They are sent at every check, with secrets left out and at most 1,000
 bytes of the message. Lyra asks for the chats it wants by id, so nothing about this machine's
 other chats is sent.
+
+The pages of pull requests and runs offer to ask an agent on this machine, when it has a checkout
+whose origin is that repository on Lyra. That opens an issue in the watched repository and starts
+it, with one passkey confirmation. Every hour this command reports the checkouts whose origin is
+on this Lyra; it doesn't mention the others.
 
 Chats on this machine also hear about the pull requests they opened, in any repository on Lyra:
 when another chat or a person reviews one without approving it, the checks of its head fail, or it
@@ -384,8 +391,8 @@ func (watcher *machineWatcher) check(ctx context.Context) error {
 		}
 	}
 	if time.Since(watcher.agentsAt) > agentsReport {
-		if err := watcher.reportAgents(ctx); err != nil {
-			watcher.logOnce(fmt.Sprintf("Lyra doesn't know this machine's agents: %v", err))
+		if err := watcher.report(ctx); err != nil {
+			watcher.logOnce(fmt.Sprintf("Lyra doesn't know this machine's agents and repositories: %v", err))
 		} else {
 			watcher.agentsAt = time.Now()
 		}
@@ -451,14 +458,42 @@ func (watcher *machineWatcher) reportChats(ctx context.Context) error {
 	return err
 }
 
-func (watcher *machineWatcher) reportAgents(ctx context.Context) error {
+func (watcher *machineWatcher) report(ctx context.Context) error {
 	agents, err := listAgents(ctx)
 	if err != nil {
 		return err
 	}
-	body := lyraapi.ReportMachineRequest{Agents: agents}
+	repos, err := watcher.repos(ctx)
+	if err != nil {
+		return err
+	}
+	body := lyraapi.ReportMachineRequest{Inbox: watcher.config.Repo, Agents: agents, Repos: repos}
 	_, err = read(watcher.client.api.ReportMachine(ctx, watcher.client.machine, body))
 	return err
+}
+
+func (watcher *machineWatcher) repos(ctx context.Context) ([]lyraapi.MachineRepo, error) {
+	server, err := url.Parse(watcher.client.baseURL)
+	if err != nil {
+		return nil, err
+	}
+	configs, err := filepath.Glob(filepath.Join(watcher.config.Checkouts, "*", "*", ".git", "config"))
+	if err != nil {
+		return nil, err
+	}
+	repos := []lyraapi.MachineRepo{}
+	for _, config := range configs {
+		folder := filepath.Dir(filepath.Dir(config))
+		name := filepath.Base(folder)
+		if used, _ := watcher.checkout("repo: "+name, false); used != folder {
+			continue
+		}
+		remote, _ := exec.CommandContext(ctx, "git", "-C", folder, "remote", "get-url", "origin").Output()
+		if repo, found := remoteRepo(strings.TrimSpace(string(remote)), server.Hostname()); found {
+			repos = append(repos, lyraapi.MachineRepo{Repo: repo, Checkout: name})
+		}
+	}
+	return repos, nil
 }
 
 func (watcher *machineWatcher) start(ctx context.Context, number int64, request *lyraapi.Start) error {

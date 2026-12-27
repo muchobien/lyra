@@ -249,6 +249,8 @@ type Machine struct {
 	Name   string    `json:"name"`
 	Agents string    `json:"agents"`
 	SeenAt time.Time `json:"seen_at"`
+	Inbox  string    `json:"inbox"`
+	Repos  string    `json:"repos"`
 }
 
 type Owner struct {

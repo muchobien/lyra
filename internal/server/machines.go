@@ -7,7 +7,9 @@ import (
 )
 
 type reportMachineRequest struct {
+	Inbox  string               `json:"inbox" maxLength:"200" doc:"The repository whose issues it starts."`
 	Agents []store.MachineAgent `json:"agents" maxItems:"50"`
+	Repos  []store.MachineRepo  `json:"repos" maxItems:"1000"`
 }
 
 type reportMachineInput struct {
@@ -19,11 +21,27 @@ func (s *Server) handleReportMachine(r *http.Request, input *reportMachineInput)
 	if err := fromMachine(r, input.Machine); err != nil {
 		return nil, err
 	}
-	machine, err := s.store.SaveMachine(r.Context(), store.Machine{Name: input.Machine, Agents: input.Body.Agents})
+	machine, err := s.store.SaveMachine(r.Context(), store.Machine{
+		Name:   input.Machine,
+		Inbox:  input.Body.Inbox,
+		Agents: input.Body.Agents,
+		Repos:  input.Body.Repos,
+	})
 	if err != nil {
 		return nil, err
 	}
 	return reply(machine)
+}
+
+func (s *Server) handleListMachines(r *http.Request, _ *struct{}) (*body[[]store.Machine], error) {
+	if !identityFrom(r).can(scopeRead, "") {
+		return nil, forbidden("listing machines needs an unrestricted token")
+	}
+	machines, err := s.store.Machines(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return reply(machines)
 }
 
 type chatReport struct {

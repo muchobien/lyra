@@ -245,7 +245,7 @@ func TestMachineWatch(test *testing.T) {
 	}
 	report := bearer(srv.token)
 	report["Lyra-Machine"] = "mac"
-	if status, body := call(test, http.MethodPut, srv.url+"/api/machines/vega", report, `{"agents":[]}`); status != http.StatusForbidden {
+	if status, body := call(test, http.MethodPut, srv.url+"/api/machines/vega", report, `{"inbox":"me/inbox","agents":[],"repos":[]}`); status != http.StatusForbidden {
 		test.Errorf("a report for another machine: HTTP %d, %s", status, body)
 	}
 	srv.pressStartWith(passkey, other, "claude", "opus", "high")
@@ -561,6 +561,64 @@ func TestMachineWatchMessages(test *testing.T) {
 	eventually(test, "the stopped task starts again", func() bool { return len(vega.launches()) == 2 })
 	if got := state(); got != "none" {
 		test.Errorf("message after a new start = %q", got)
+	}
+}
+
+func TestMachineWatchTasks(test *testing.T) {
+	srv, _, _ := newInboxServer(test)
+	passkey := newSoftPasskey(test, srv.origin)
+	challenge := srv.post(http.StatusOK, "/api/passkeys/options", map[string]any{})
+	srv.post(http.StatusCreated, "/api/passkeys", map[string]any{"name": "phone", "credential": passkey.create(challenge)})
+	vega := newWatchedMachine(srv, "acme/inbox")
+	for checkout, origin := range map[string]string{
+		"me/app": srv.url + "/acme/app.git", "me/other": "https://github.com/acme/private.git",
+		"zz/app": srv.url + "/acme/shadowed.git", "zz/tool": srv.url + "/acme/tool.git",
+	} {
+		folder := filepath.Join(vega.home, "code", checkout)
+		if err := os.RemoveAll(filepath.Join(folder, ".git")); err != nil {
+			test.Fatal(err)
+		}
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			test.Fatal(err)
+		}
+		mustGit(test, folder, "init", "-q")
+		mustGit(test, folder, "remote", "add", "origin", origin)
+	}
+	path := "/api/repos/acme/inbox/tasks"
+	asked := terms("vega", "Fix run #3", "repo: tool\n\nFix it")
+	srv.refuse(http.StatusConflict, path+"/challenge", asked, "doesn't start the issues of acme/inbox")
+	vega.watch()
+	var machines []store.Machine
+	eventually(test, "the machine reports", func() bool {
+		status, body := call(test, http.MethodGet, srv.url+"/api/machines", bearer(srv.token), "")
+		if status != http.StatusOK || json.Unmarshal(body, &machines) != nil {
+			test.Fatalf("machines: HTTP %d, %s", status, body)
+		}
+		return len(machines) == 1
+	})
+	if machine := machines[0]; machine.Name != "vega" || machine.Inbox != "acme/inbox" || len(machine.Agents) != 1 || fmt.Sprint(machine.Repos) != "[{acme/app app} {acme/tool tool}]" {
+		test.Errorf("machine = %+v", machine)
+	}
+	asked.Model = "sonnet"
+	srv.refuse(http.StatusConflict, path+"/challenge", asked, "doesn't offer that agent")
+	asked.Agent, asked.Model = "claude", "opus"
+	srv.refuse(http.StatusNotFound, strings.Replace(path, "inbox", "app", 1)+"/challenge", asked, "not found")
+	signature := signed(passkey.sign(srv.post(http.StatusOK, path+"/challenge", asked)))
+	body := srv.post(http.StatusCreated, path, signature)
+	srv.refuse(http.StatusForbidden, path, signature, "already used")
+	var task issueResult
+	if err := json.Unmarshal([]byte(body), &task); err != nil || task.Start == nil || task.Start.Machine != "vega" {
+		test.Fatalf("task = %s", body)
+	}
+	eventually(test, "the task starts", func() bool { return len(vega.launches()) == 1 })
+	if launch := vega.launches()[0]; !strings.Contains(launch, "code/zz/tool\n") || !strings.Contains(launch, "The user has read it") || !strings.Contains(launch, "--model\nopus\n") {
+		test.Errorf("launch:\n%s", launch)
+	}
+	asked = terms("vega", "Allowed anyway", "repo: app\n\nReview it")
+	srv.post(http.StatusCreated, path, signed(passkey.sign(srv.post(http.StatusOK, path+"/challenge", asked))))
+	eventually(test, "the second task starts", func() bool { return len(vega.launches()) == 2 })
+	if launch := vega.launches()[1]; !strings.Contains(launch, "The user has read it") {
+		test.Errorf("a signed task in an autostart checkout counts as unread:\n%s", launch)
 	}
 }
 
