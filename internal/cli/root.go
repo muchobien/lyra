@@ -28,6 +28,8 @@ Environment:
   LYRA_SESSION  session id recorded on writes (Lyra-Session header); defaults to the
                 Claude Code or Codex session id
   LYRA_MACHINE  name of this machine recorded on writes (Lyra-Machine header)
+  LYRA_CHAT     id of the chat the agent runs in, recorded on writes (Lyra-Chat header);
+                defaults to the Orca session id
   LYRA_REPO     repository as owner/name for commands that act on one
 
 Config file: $XDG_CONFIG_HOME/lyra/config.json (~/.config/lyra/config.json) sets

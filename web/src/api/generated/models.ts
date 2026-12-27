@@ -43,6 +43,7 @@ export interface StorageCheck {
 
 export interface Actor {
   agent?: string;
+  chat?: string;
   machine?: string;
   session?: string;
   user: string;

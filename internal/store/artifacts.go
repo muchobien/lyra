@@ -77,13 +77,15 @@ func artifactFromRow(row queries.Artifact) Artifact {
 
 func artifactVersionFromRow(row queries.ArtifactVersion) ArtifactVersion {
 	return ArtifactVersion{
-		ID:        row.ID,
-		Number:    row.Number,
-		Commit:    row.CommitSha,
-		Note:      row.Note,
-		Size:      row.Size,
-		Files:     row.Files,
-		Publisher: Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
+		ID:     row.ID,
+		Number: row.Number,
+		Commit: row.CommitSha,
+		Note:   row.Note,
+		Size:   row.Size,
+		Files:  row.Files,
+		Publisher: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
 		CreatedAt: row.CreatedAt,
 	}
 }
@@ -215,6 +217,7 @@ func createArtifactVersion(
 		Agent:      actor.Agent,
 		Session:    actor.Session,
 		Machine:    actor.Machine,
+		Chat:       actor.Chat,
 		CreatedAt:  version.CreatedAt,
 	})
 	if err != nil {

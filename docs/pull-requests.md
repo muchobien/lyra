@@ -13,8 +13,9 @@ same task. While the claim is live, claiming it again is refused with a 409 that
 holder, also for the machine that holds it.
 
 - **Holder:** the login and [machine](authentication.md#agents-sessions-and-machines) that
-  claimed it. Any session on that machine can renew or release it. The agent and session are
-  recorded.
+  claimed it. Any session on that machine can renew or release it. The agent, session and
+  [chat](authentication.md#agents-sessions-and-machines) are recorded, and a renewal from a
+  chat replaces the recorded one.
 - **State:** `running`, or `waiting` when it needs a person, with an optional `--note` that says
   what for. `lyra issue claim <n> --renew --state waiting --note "…"` changes them.
 - **Expiry:** a claim that isn't renewed within its `--ttl` (15 minutes by default) becomes

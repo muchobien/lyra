@@ -42,6 +42,7 @@ type ArtifactVersion struct {
 	Session    string    `json:"session"`
 	Machine    string    `json:"machine"`
 	CreatedAt  time.Time `json:"created_at"`
+	Chat       string    `json:"chat"`
 }
 
 type Attachment struct {
@@ -58,6 +59,7 @@ type Attachment struct {
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
 	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
 }
 
 type BranchRule struct {
@@ -88,6 +90,7 @@ type Comment struct {
 	Side      string        `json:"side"`
 	Line      int64         `json:"line"`
 	Machine   string        `json:"machine"`
+	Chat      string        `json:"chat"`
 }
 
 type Event struct {
@@ -102,6 +105,7 @@ type Event struct {
 	Data    string    `json:"data"`
 	Item    int64     `json:"item"`
 	Machine string    `json:"machine"`
+	Chat    string    `json:"chat"`
 }
 
 type Image struct {
@@ -117,6 +121,7 @@ type Image struct {
 	Session   string    `json:"session"`
 	PushedAt  time.Time `json:"pushed_at"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 }
 
 type Item struct {
@@ -135,6 +140,7 @@ type Item struct {
 	UpdatedAt time.Time    `json:"updated_at"`
 	ClosedAt  sql.NullTime `json:"closed_at"`
 	Machine   string       `json:"machine"`
+	Chat      string       `json:"chat"`
 }
 
 type ItemAssignee struct {
@@ -156,6 +162,7 @@ type ItemClaim struct {
 	RenewedAt time.Time `json:"renewed_at"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Expired   bool      `json:"expired"`
+	Chat      string    `json:"chat"`
 }
 
 type ItemLabel struct {
@@ -280,6 +287,7 @@ type Release struct {
 	CreatedAt   time.Time    `json:"created_at"`
 	PublishedAt sql.NullTime `json:"published_at"`
 	Machine     string       `json:"machine"`
+	Chat        string       `json:"chat"`
 }
 
 type ReleaseAsset struct {
@@ -296,6 +304,7 @@ type ReleaseAsset struct {
 	Session     string    `json:"session"`
 	CreatedAt   time.Time `json:"created_at"`
 	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
 }
 
 type Repo struct {
@@ -318,6 +327,7 @@ type Review struct {
 	Session   string    `json:"session"`
 	CreatedAt time.Time `json:"created_at"`
 	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
 }
 
 type Run struct {
@@ -345,6 +355,7 @@ type Run struct {
 	ConcurrencyGroup string       `json:"concurrency_group"`
 	CancelInProgress bool         `json:"cancel_in_progress"`
 	Machine          string       `json:"machine"`
+	Chat             string       `json:"chat"`
 }
 
 type RunArtifact struct {

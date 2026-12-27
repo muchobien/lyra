@@ -190,6 +190,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		id.actor.Agent = strings.TrimSpace(r.Header.Get("Lyra-Agent"))
 		id.actor.Session = strings.TrimSpace(r.Header.Get("Lyra-Session"))
 		id.actor.Machine = strings.TrimSpace(r.Header.Get("Lyra-Machine"))
+		id.actor.Chat = strings.TrimSpace(r.Header.Get("Lyra-Chat"))
 		slog.Info(
 			"request",
 			"method", r.Method,

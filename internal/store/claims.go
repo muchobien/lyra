@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -38,9 +39,11 @@ type claimEvent struct {
 
 func claimFromRow(row queries.ItemClaim) *Claim {
 	claim := &Claim{
-		State:     row.State,
-		Note:      row.Note,
-		Holder:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
+		State: row.State,
+		Note:  row.Note,
+		Holder: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
 		ClaimedAt: row.ClaimedAt,
 		RenewedAt: row.RenewedAt,
 		ExpiresAt: row.ExpiresAt,
@@ -149,6 +152,7 @@ func (s *Store) ClaimIssue(
 			Agent:     actor.Agent,
 			Session:   actor.Session,
 			Machine:   actor.Machine,
+			Chat:      actor.Chat,
 			Ttl:       int64(ttl / time.Second),
 			ClaimedAt: at,
 			RenewedAt: at,
@@ -185,6 +189,7 @@ func (s *Store) RenewClaim(
 			ItemID:    row.ID,
 			State:     stored.State,
 			Note:      stored.Note,
+			Chat:      cmp.Or(actor.Chat, stored.Chat),
 			Ttl:       stored.Ttl,
 			RenewedAt: at,
 		}

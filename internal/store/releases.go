@@ -66,9 +66,11 @@ func assetFromRow(row queries.ReleaseAsset) Asset {
 		Size:        row.Size,
 		SHA256:      row.Sha256,
 		ContentType: row.ContentType,
-		Uploader:    Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
-		CreatedAt:   row.CreatedAt,
-		Object:      row.Object,
+		Uploader: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
+		CreatedAt: row.CreatedAt,
+		Object:    row.Object,
 	}
 }
 
@@ -83,9 +85,11 @@ func loadRelease(ctx context.Context, q *queries.Queries, row queries.Release) (
 		Prerelease: row.Prerelease,
 		Target:     row.Target,
 		Commit:     row.CommitSha,
-		Author:     Actor{User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine},
-		Assets:     []Asset{},
-		CreatedAt:  row.CreatedAt,
+		Author: Actor{
+			User: row.User, Via: row.Via, Agent: row.Agent, Session: row.Session, Machine: row.Machine, Chat: row.Chat,
+		},
+		Assets:    []Asset{},
+		CreatedAt: row.CreatedAt,
 	}
 	if row.PublishedAt.Valid {
 		release.PublishedAt = &row.PublishedAt.Time
@@ -141,6 +145,7 @@ func (s *Store) CreateRelease(ctx context.Context, actor Actor, release Release)
 			Agent:       actor.Agent,
 			Session:     actor.Session,
 			Machine:     actor.Machine,
+			Chat:        actor.Chat,
 			CreatedAt:   now(),
 			PublishedAt: publishedAt(release),
 		})
@@ -294,6 +299,7 @@ func (s *Store) AddAsset(
 			Agent:       actor.Agent,
 			Session:     actor.Session,
 			Machine:     actor.Machine,
+			Chat:        actor.Chat,
 			CreatedAt:   now(),
 		})
 		if err != nil {

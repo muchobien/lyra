@@ -79,6 +79,7 @@ func newClient() *client {
 	}
 	session := cmp.Or(os.Getenv("LYRA_SESSION"), os.Getenv("CLAUDE_CODE_SESSION_ID"), os.Getenv("CODEX_SESSION_ID"))
 	machine := cmp.Or(os.Getenv("LYRA_MACHINE"), config.Machine)
+	chat := cmp.Or(os.Getenv("LYRA_CHAT"), os.Getenv("ORCA_AGENT_SESSION_ID"))
 	headers := lyraapi.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 		if configErr != nil {
 			return configErr
@@ -94,6 +95,9 @@ func newClient() *client {
 		}
 		if machine != "" {
 			req.Header.Set("Lyra-Machine", machine)
+		}
+		if chat != "" {
+			req.Header.Set("Lyra-Chat", chat)
 		}
 		return nil
 	})
