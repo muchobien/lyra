@@ -41,6 +41,7 @@ export function AskAgent({ id, repository, label, title, task }: AskAgentProps) 
       return createTask(owner, repo, { credential: await signWithPasskey(public_key) });
     },
     onSuccess: ({ repo: inbox, number }) => {
+      document.querySelector<HTMLDialogElement>(`#${id}`)?.close();
       const [owner, repo] = inbox.split("/");
       void navigate({
         to: "/$owner/$repo/issues/$number",
