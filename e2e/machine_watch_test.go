@@ -20,10 +20,10 @@ case "$1 $2" in
     exit 1
   fi
   echo '{"ok":true,"result":{}}' ;;
-"agent launch")
+"worktree create")
   number=$(($(ls "$FAKE_ORCA" | grep -c '^launch-') + 1))
   printf '%s\n' "$@" > "$FAKE_ORCA/launch-$number"
-  echo '{"ok":true,"result":{"outcome":{"sessionId":"chat-'$number'"}}}' ;;
+  echo '{"ok":true,"result":{"launch":{"outcome":{"sessionId":"chat-'$number'"}}}}' ;;
 "agent list") cat "$FAKE_ORCA/agents" ;;
 "agent read") cat "$FAKE_ORCA/question" ;;
 esac
@@ -174,7 +174,7 @@ func TestMachineWatch(test *testing.T) {
 	})
 	launch := vega.launches()[0]
 	for _, want := range []string{
-		"path:" + vega.home + "/code/me/app\n", "\nclaude\n", "\nchat\n", fmt.Sprintf("Task #%d: Allowed\n", allowed),
+		"path:" + vega.home + "/code/me/app\n", "\nclaude\n", "\nchat\n", fmt.Sprintf("\ntask-%d\n", allowed), fmt.Sprintf("Task #%d: Allowed\n", allowed),
 		"repo: app\nDo [31mthis\n", "the user has not read it", fmt.Sprintf("lyra issue close %d --repo acme/inbox", allowed),
 	} {
 		if !strings.Contains(launch, want) {

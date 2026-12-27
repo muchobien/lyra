@@ -98,6 +98,9 @@ The issue is claimed first, and doesn't start while someone else holds the claim
 the title and text, and is told to comment its report and close the issue. If the chat can't
 start, the claim is released with the reason, which the issue shows.
 
+Each start gets a new Orca worktree of the checkout, named task-<number>, on its own branch.
+They stay until you remove them; Orca's cleanup rules can remove the ones whose branch is merged.
+
 Every --interval, the claims of chats that still work are renewed. When a chat waits for an
 answer, its claim says waiting, with the question as the note and secrets left out; the answer
 goes in the chat. A chat that ends without closing its issue isn't renewed, so its claim becomes
@@ -322,7 +325,7 @@ func (watcher *machineWatcher) start(ctx context.Context, number int64, request 
 		if request != nil {
 			origin = readByPerson
 		}
-		chat, err = startChat(ctx, folder, watcher.prompt(claimed, origin))
+		chat, err = startChat(ctx, folder, fmt.Sprintf("task-%d", number), watcher.prompt(claimed, origin))
 	}
 	if err != nil {
 		reason := truncate(redact(err.Error()))
@@ -413,6 +416,8 @@ func (watcher *machineWatcher) prompt(issue lyraapi.Item, origin string) string 
 	return fmt.Sprintf(`Task #%[1]d: %[2]s
 
 Do this task. It is assigned to this machine as an issue in %[3]s on Lyra. %[4]s
+
+This chat has its own new worktree and branch, so other tasks can't change its files.
 
 %[5]s
 

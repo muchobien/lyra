@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const orcaTimeout = 30 * time.Second
+const orcaTimeout = 2 * time.Minute
 
 type orcaAgent struct {
 	ID    string `json:"orcaSessionId"`
@@ -35,7 +35,7 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		err = errors.New("no answer after 30 seconds")
+		err = errors.New("no answer after 2 minutes")
 	} else if len(output) > 0 {
 		err = json.Unmarshal(output, &answer)
 	}
@@ -48,17 +48,19 @@ func orca[T any](ctx context.Context, args ...string) (T, error) {
 	return answer.Result, nil
 }
 
-func startChat(ctx context.Context, folder, prompt string) (string, error) {
+func startChat(ctx context.Context, folder, name, prompt string) (string, error) {
 	if _, err := orca[any](ctx, "repo", "add", "--path", folder); err != nil {
 		return "", err
 	}
-	launched, err := orca[struct {
-		Outcome struct {
-			SessionID string `json:"sessionId"`
-		} `json:"outcome"`
-	}](ctx, "agent", "launch", "--agent", "claude",
-		"--worktree", "path:"+folder, "--surface", "chat", "--prompt", prompt)
-	return launched.Outcome.SessionID, err
+	created, err := orca[struct {
+		Launch struct {
+			Outcome struct {
+				SessionID string `json:"sessionId"`
+			} `json:"outcome"`
+		} `json:"launch"`
+	}](ctx, "worktree", "create", "--repo", "path:"+folder, "--name", name, "--no-parent",
+		"--agent", "claude", "--surface", "chat", "--prompt", prompt)
+	return created.Launch.Outcome.SessionID, err
 }
 
 func listChats(ctx context.Context) (map[string]orcaAgent, error) {
