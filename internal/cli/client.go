@@ -39,6 +39,9 @@ type client struct {
 	api       *lyraapi.Client
 	streaming *lyraapi.Client
 	baseURL   string
+	machine   string
+	watch     watchConfig
+	configErr error
 }
 
 func newClient() *client {
@@ -49,9 +52,10 @@ func newClient() *client {
 	}
 	configFile := filepath.Join(configDir, "lyra", "config.json")
 	var config struct {
-		URL     string `json:"url"`
-		Token   string `json:"token"`
-		Machine string `json:"machine"`
+		URL     string      `json:"url"`
+		Token   string      `json:"token"`
+		Machine string      `json:"machine"`
+		Watch   watchConfig `json:"watch"`
 	}
 	data, err := os.ReadFile(configFile)
 	if err == nil {
@@ -103,7 +107,10 @@ func newClient() *client {
 	})
 	api, _ := lyraapi.NewClient(baseURL, lyraapi.WithHTTPClient(&http.Client{Timeout: 60 * time.Second}), headers)
 	streaming, _ := lyraapi.NewClient(baseURL, lyraapi.WithHTTPClient(http.DefaultClient), headers)
-	return &client{api: api, streaming: streaming, baseURL: baseURL}
+	return &client{
+		api: api, streaming: streaming, baseURL: baseURL,
+		machine: machine, watch: config.Watch, configErr: configErr,
+	}
 }
 
 func splitRepo(name string) (string, string) {
