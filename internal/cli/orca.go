@@ -14,6 +14,8 @@ import (
 
 const orcaTimeout = 2 * time.Minute
 
+var errChatRefused = errors.New("the chat can't continue; its worktree may have been removed")
+
 type orcaAgent struct {
 	ID      string `json:"orcaSessionId"`
 	State   string `json:"state"`
@@ -99,8 +101,21 @@ func listAgents(ctx context.Context) ([]lyraapi.MachineAgent, error) {
 }
 
 func sendToChat(ctx context.Context, chat, text string, options ...string) error {
-	_, err := orca[any](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
-	return err
+	sent, err := orca[struct {
+		Receipt struct {
+			RequestID string `json:"requestId"`
+		} `json:"receipt"`
+	}](ctx, append([]string{"agent", "send", "orca_session_id:" + chat, text}, options...)...)
+	if err != nil {
+		return err
+	}
+	waited, err := orca[struct {
+		Status string `json:"status"`
+	}](ctx, "agent", "wait", sent.Receipt.RequestID, "--timeout", "5")
+	if err == nil && waited.Status == "refused" {
+		return errChatRefused
+	}
+	return nil
 }
 
 func listChats(ctx context.Context) (map[string]orcaAgent, error) {

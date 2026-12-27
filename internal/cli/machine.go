@@ -135,7 +135,8 @@ A person can send a message to the chat from the issue's page, or stop it, with 
 message waits for the chat's current turn to end. Stop reaches a chat that is busy, asks it to end
 its work, and releases the claim, so the issue can be started again. It doesn't kill the chat or
 touch its files, and a command that was running may go on until the chat ends it. A chat with an
-open question reads either one only after the question is answered.
+open question reads either one only after the question is answered. A chat can't continue once its
+worktree is removed, so a message to it fails.
 
 Lyra also shows the state and last message of these chats, and of the ones that opened a pull
 request that is still open. They are sent at every check, with secrets left out and at most 1,000

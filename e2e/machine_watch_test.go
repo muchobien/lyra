@@ -33,7 +33,14 @@ case "$1 $2" in
   fi
   number=$(($(ls "$FAKE_ORCA" | grep -c '^sent-') + 1))
   printf '%s\n' "$@" > "$FAKE_ORCA/sent-$number"
-  echo '{"ok":true,"result":{"status":"accepted"}}' ;;
+  echo '{"ok":true,"result":{"status":"accepted","receipt":{"requestId":"request-'$number'"}}}' ;;
+"agent wait")
+  if [ -e "$FAKE_ORCA/refuses" ]; then
+    echo '{"ok":true,"result":{"status":"refused","reason":"rejected_before_turn"}}'
+    exit 1
+  fi
+  echo '{"ok":true,"result":{"status":"timed_out","stage":"queued"}}'
+  exit 2 ;;
 "agent models")
   echo '{"ok":true,"result":[{"agent":"claude","models":[{"id":"opus","label":"Opus","efforts":[{"value":"high"}]},'
   echo '{"id":"haiku","label":"Haiku"}]},{"agent":"codex","error":"Signed out","models":[]}]}' ;;
@@ -468,6 +475,13 @@ func TestMachineWatchPulls(test *testing.T) {
 	eventually(test, "the missing chat is logged", func() bool {
 		return strings.Contains(vega.logs.String(), "its chat wasn't told: orca agent send failed: No such chat")
 	})
+	if err := os.Rename(filepath.Join(vega.home, "orca/gone"), filepath.Join(vega.home, "orca/refuses")); err != nil {
+		test.Fatal(err)
+	}
+	in(reviewer, "pr", "review", "1", "--request-changes", "--body", "Do this")
+	eventually(test, "the refused notice is logged", func() bool {
+		return strings.Contains(vega.logs.String(), "its chat wasn't told: the chat can't continue")
+	})
 }
 
 func TestMachineWatchMessages(test *testing.T) {
@@ -543,10 +557,19 @@ func TestMachineWatchMessages(test *testing.T) {
 	if err := os.Remove(filepath.Join(vega.home, "orca/gone")); err != nil {
 		test.Fatal(err)
 	}
+	vega.write("orca/refuses", "")
+	send("message", "Still there?")
+	eventually(test, "the refused message fails", func() bool {
+		return state() == "message failed the chat can't continue; its worktree may have been removed"
+	})
+	if err := os.Remove(filepath.Join(vega.home, "orca/refuses")); err != nil {
+		test.Fatal(err)
+	}
+	sent := len(vega.calls("sent"))
 
 	send("stop", "")
 	eventually(test, "the claim is released", func() bool { return srv.view(task).Claim == nil })
-	if sent := vega.calls("sent")[1]; !strings.Contains(sent, "The user stopped this task") || !strings.Contains(sent, "\n--now\n") {
+	if sent := vega.calls("sent")[sent]; !strings.Contains(sent, "The user stopped this task") || !strings.Contains(sent, "\n--now\n") {
 		test.Errorf("stop = %q", sent)
 	}
 	if got := state(); got != "stop sent" {
