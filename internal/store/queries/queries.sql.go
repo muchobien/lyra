@@ -1269,6 +1269,15 @@ func (q *Queries) DeleteAsset(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deleteChats = `-- name: DeleteChats :exec
+DELETE FROM chats WHERE machine = ?
+`
+
+func (q *Queries) DeleteChats(ctx context.Context, machine string) error {
+	_, err := q.db.ExecContext(ctx, deleteChats, machine)
+	return err
+}
+
 const deleteClaim = `-- name: DeleteClaim :exec
 DELETE FROM item_claims WHERE item_id = ?
 `
@@ -1689,6 +1698,28 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.CreatedAt,
 		&i.Machine,
 		&i.Chat,
+	)
+	return i, err
+}
+
+const getChat = `-- name: GetChat :one
+SELECT machine, id, state, message, updated_at FROM chats WHERE machine = ? AND id = ?
+`
+
+type GetChatParams struct {
+	Machine string `json:"machine"`
+	ID      string `json:"id"`
+}
+
+func (q *Queries) GetChat(ctx context.Context, arg GetChatParams) (Chat, error) {
+	row := q.db.QueryRowContext(ctx, getChat, arg.Machine, arg.ID)
+	var i Chat
+	err := row.Scan(
+		&i.Machine,
+		&i.ID,
+		&i.State,
+		&i.Message,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -4646,6 +4677,41 @@ func (q *Queries) ListWaitingJobs(ctx context.Context) ([]Job, error) {
 	return items, nil
 }
 
+const listWantedChats = `-- name: ListWantedChats :many
+SELECT chat FROM items WHERE kind = 'pr' AND state = 'open' AND chat != '' AND items.machine = ?
+UNION
+SELECT item_claims.chat FROM item_claims JOIN items ON items.id = item_claims.item_id
+WHERE items.state = 'open' AND item_claims.chat != '' AND item_claims.machine = ?
+`
+
+type ListWantedChatsParams struct {
+	Machine   string `json:"machine"`
+	Machine_2 string `json:"machine_2"`
+}
+
+func (q *Queries) ListWantedChats(ctx context.Context, arg ListWantedChatsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listWantedChats, arg.Machine, arg.Machine_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var chat string
+		if err := rows.Scan(&chat); err != nil {
+			return nil, err
+		}
+		items = append(items, chat)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markClaimExpired = `-- name: MarkClaimExpired :exec
 UPDATE item_claims SET expired = 1 WHERE item_id = ?
 `
@@ -4782,6 +4848,29 @@ func (q *Queries) RenewClaim(ctx context.Context, arg RenewClaimParams) error {
 		arg.RenewedAt,
 		arg.ExpiresAt,
 		arg.ItemID,
+	)
+	return err
+}
+
+const saveChat = `-- name: SaveChat :exec
+INSERT OR REPLACE INTO chats (machine, id, state, message, updated_at) VALUES (?, ?, ?, ?, ?)
+`
+
+type SaveChatParams struct {
+	Machine   string    `json:"machine"`
+	ID        string    `json:"id"`
+	State     string    `json:"state"`
+	Message   string    `json:"message"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) SaveChat(ctx context.Context, arg SaveChatParams) error {
+	_, err := q.db.ExecContext(ctx, saveChat,
+		arg.Machine,
+		arg.ID,
+		arg.State,
+		arg.Message,
+		arg.UpdatedAt,
 	)
 	return err
 }

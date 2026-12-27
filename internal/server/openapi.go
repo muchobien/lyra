@@ -366,13 +366,26 @@ func (s *Server) registerClaims(api huma.API) {
 }
 
 func (s *Server) registerMachines(api huma.API) {
+	tags := []string{"Machines"}
+	machine := "/api/machines/{machine}"
 	register(api, huma.Operation{
-		OperationID: "reportMachine", Method: http.MethodPut, Path: "/api/machines/{machine}",
-		Tags:    []string{"Machines"},
+		OperationID: "reportMachine", Method: http.MethodPut, Path: machine, Tags: tags,
 		Summary: "Say which agents a machine can start",
 		Description: "Scope: write, unrestricted, from that machine: its name in Lyra-Machine. Starting an issue " +
 			"there can then choose one of the agents and models.",
 	}, s.handleReportMachine)
+	register(api, huma.Operation{
+		OperationID: "listWantedChats", Method: http.MethodGet, Path: machine + "/chats", Tags: tags,
+		Summary: "List the machine's chats that Lyra shows",
+		Description: "Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened " +
+			"pull requests that are still open.",
+	}, s.handleWantedChats)
+	register(api, huma.Operation{
+		OperationID: "reportChats", Method: http.MethodPut, Path: machine + "/chats", Tags: tags,
+		Summary: "Say what the machine's chats are doing",
+		Description: "Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra " +
+			"doesn't show are dropped.",
+	}, s.handleReportChats)
 }
 
 func (s *Server) registerPulls(api huma.API) {

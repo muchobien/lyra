@@ -20,6 +20,7 @@
     color: var(--danger);
   }
   &[data-state="running"],
+  &[data-state="working"],
   &[data-state="pending"],
   &[data-state="waiting"],
   &[data-state="blocked"] {

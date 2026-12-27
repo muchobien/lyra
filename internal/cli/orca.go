@@ -15,8 +15,9 @@ import (
 const orcaTimeout = 2 * time.Minute
 
 type orcaAgent struct {
-	ID    string `json:"orcaSessionId"`
-	State string `json:"state"`
+	ID      string `json:"orcaSessionId"`
+	State   string `json:"state"`
+	Message string `json:"lastAssistantMessage"`
 }
 
 func orca[T any](ctx context.Context, args ...string) (T, error) {

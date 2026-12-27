@@ -390,6 +390,30 @@ type ChallengePasskeyRequest struct {
 	Remove *int64 `json:"remove,omitempty"`
 }
 
+// Chat defines model for Chat.
+type Chat struct {
+	Id      string `json:"id"`
+	Machine string `json:"machine"`
+
+	// Message The last thing its agent said.
+	Message string `json:"message"`
+
+	// State working, waiting, done, or gone when the machine no longer has it.
+	State     string    `json:"state"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ChatReport defines model for ChatReport.
+type ChatReport struct {
+	Id string `json:"id"`
+
+	// Message The last thing its agent said.
+	Message string `json:"message"`
+
+	// State working, waiting, done or gone
+	State string `json:"state"`
+}
+
 // Check defines model for Check.
 type Check struct {
 	Event    string `json:"event"`
@@ -806,6 +830,7 @@ type ItemWorkspace struct {
 	// Agents The agents the machine in start_on offers.
 	Agents   []MachineAgent    `json:"agents"`
 	CanWrite bool              `json:"can_write"`
+	Chat     Chat              `json:"chat"`
 	Checks   Checks            `json:"checks"`
 	Comments []RenderedComment `json:"comments"`
 
@@ -1914,6 +1939,9 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ReportChatsJSONBody defines body for ReportChats for application/json ContentType.
+type ReportChatsJSONBody = []ChatReport
+
 // UploadAttachmentParams defines parameters for UploadAttachment.
 type UploadAttachmentParams struct {
 	// Name File name, shown in the attachment's URL.
@@ -2139,6 +2167,9 @@ type CreateKeyJSONRequestBody = CreateKeyRequest
 
 // ReportMachineJSONRequestBody defines body for ReportMachine for application/json ContentType.
 type ReportMachineJSONRequestBody = ReportMachineRequest
+
+// ReportChatsJSONRequestBody defines body for ReportChats for application/json ContentType.
+type ReportChatsJSONRequestBody = ReportChatsJSONBody
 
 // RenderMarkdownJSONRequestBody defines body for RenderMarkdown for application/json ContentType.
 type RenderMarkdownJSONRequestBody = MarkdownRequest
@@ -2502,6 +2533,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
 	ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWantedChats List the machine's chats that Lyra shows
+	//
+	// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+	//
+	// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+	ListWantedChats(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportChatsWithBody Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportChats Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChats(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenderMarkdownWithBody Preview sanitized Markdown
 	//
@@ -4082,6 +4138,61 @@ func (c *Client) ReportMachineWithBody(ctx context.Context, machine string, cont
 // Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
 func (c *Client) ReportMachine(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReportMachineRequest(c.Server, machine, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWantedChats List the machine's chats that Lyra shows
+//
+// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+//
+// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+func (c *Client) ListWantedChats(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWantedChatsRequest(c.Server, machine)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportChatsWithBody Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *Client) ReportChatsWithBody(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportChatsRequestWithBody(c.Server, machine, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportChats Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *Client) ReportChats(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportChatsRequest(c.Server, machine, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7792,6 +7903,87 @@ func NewReportMachineRequestWithBody(server string, machine string, contentType 
 	}
 
 	operationPath := "/api/machines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListWantedChatsRequest constructs an http.Request for the ListWantedChats method
+func NewListWantedChatsRequest(server string, machine string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0 + "/chats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportChatsRequest calls the generic ReportChats builder with application/json body
+func NewReportChatsRequest(server string, machine string, body ReportChatsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportChatsRequestWithBody(server, machine, "application/json", bodyReader)
+}
+
+// NewReportChatsRequestWithBody constructs an http.Request for the ReportChats method, with any body, and a specified content type
+func NewReportChatsRequestWithBody(server string, machine string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "machine", machine, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/machines/" + pathParam0 + "/chats"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -14058,6 +14250,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/machines/{machine} (the `ReportMachine` operationId).
 	ReportMachineWithResponse(ctx context.Context, machine string, body ReportMachineJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMachineResponse, error)
 
+	// ListWantedChatsWithResponse List the machine's chats that Lyra shows
+	//
+	// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+	ListWantedChatsWithResponse(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*ListWantedChatsResponse, error)
+
+	// ReportChatsWithBodyWithResponse Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error)
+
+	// ReportChatsWithResponse Say what the machine's chats are doing
+	//
+	// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+	ReportChatsWithResponse(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error)
+
 	// RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 	//
 	// Scope: any. This read-only operation remains available during maintenance.
@@ -16306,6 +16525,102 @@ func (r ReportMachineResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReportMachineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWantedChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWantedChatsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWantedChatsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWantedChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWantedChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWantedChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWantedChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportChatsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReportChatsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportChatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22035,6 +22350,51 @@ func (c *ClientWithResponses) ReportMachineWithResponse(ctx context.Context, mac
 	return ParseReportMachineResponse(rsp)
 }
 
+// ListWantedChatsWithResponse List the machine's chats that Lyra shows
+//
+// Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/machines/{machine}/chats (the `ListWantedChats` operationId).
+func (c *ClientWithResponses) ListWantedChatsWithResponse(ctx context.Context, machine string, reqEditors ...RequestEditorFn) (*ListWantedChatsResponse, error) {
+	rsp, err := c.ListWantedChats(ctx, machine, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWantedChatsResponse(rsp)
+}
+
+// ReportChatsWithBodyWithResponse Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *ClientWithResponses) ReportChatsWithBodyWithResponse(ctx context.Context, machine string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error) {
+	rsp, err := c.ReportChatsWithBody(ctx, machine, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportChatsResponse(rsp)
+}
+
+// ReportChatsWithResponse Say what the machine's chats are doing
+//
+// Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/machines/{machine}/chats (the `ReportChats` operationId).
+func (c *ClientWithResponses) ReportChatsWithResponse(ctx context.Context, machine string, body ReportChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportChatsResponse, error) {
+	rsp, err := c.ReportChats(ctx, machine, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportChatsResponse(rsp)
+}
+
 // RenderMarkdownWithBodyWithResponse Preview sanitized Markdown
 //
 // Scope: any. This read-only operation remains available during maintenance.
@@ -24847,6 +25207,72 @@ func ParseReportMachineResponse(rsp *http.Response) (*ReportMachineResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Machine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWantedChatsResponse parses an HTTP response from a ListWantedChatsWithResponse call
+func ParseListWantedChatsResponse(rsp *http.Response) (*ListWantedChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWantedChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportChatsResponse parses an HTTP response from a ReportChatsWithResponse call
+func ParseReportChatsResponse(rsp *http.Response) (*ReportChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

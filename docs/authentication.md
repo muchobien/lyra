@@ -96,6 +96,11 @@ pull request or comment to the chat that wrote it:
 orca agent show "$(lyra pr view 12 --jq .author.chat)"
 ```
 
+While `lyra machine watch` runs on the chat's machine, the web UI shows what the chat is doing and
+the last thing its agent said: on an open pull request, the chat that opened it, and on an open
+issue, the one that holds its [claim](pull-requests.md#claims). The machine sends that for those
+chats only, with secrets left out, and everyone who can read the repository can see it.
+
 The agent and session also decide who "someone else" is when
 [waiting for events](events.md). As assignees:
 

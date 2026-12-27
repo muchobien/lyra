@@ -649,6 +649,21 @@ DELETE FROM push_devices WHERE user = ? AND id = ?;
 -- name: GetStart :one
 SELECT * FROM item_starts WHERE item_id = ?;
 
+-- name: ListWantedChats :many
+SELECT chat FROM items WHERE kind = 'pr' AND state = 'open' AND chat != '' AND items.machine = ?
+UNION
+SELECT item_claims.chat FROM item_claims JOIN items ON items.id = item_claims.item_id
+WHERE items.state = 'open' AND item_claims.chat != '' AND item_claims.machine = ?;
+
+-- name: GetChat :one
+SELECT * FROM chats WHERE machine = ? AND id = ?;
+
+-- name: DeleteChats :exec
+DELETE FROM chats WHERE machine = ?;
+
+-- name: SaveChat :exec
+INSERT OR REPLACE INTO chats (machine, id, state, message, updated_at) VALUES (?, ?, ?, ?, ?);
+
 -- name: GetMachine :one
 SELECT * FROM machines WHERE name = ?;
 

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/muchobien/lyra/internal/store"
 )
 
 const fakeOrca = `#!/bin/sh
@@ -88,7 +90,10 @@ func (machine *watchedMachine) agents(state string) {
 	machine.test.Helper()
 	list := []map[string]string{}
 	for number := range 9 {
-		list = append(list, map[string]string{"orcaSessionId": fmt.Sprintf("chat-%d", number+1), "state": state})
+		list = append(list, map[string]string{
+			"orcaSessionId": fmt.Sprintf("chat-%d", number+1), "state": state,
+			"lastAssistantMessage": "Now " + state + " with password=hunter2hunter2",
+		})
 	}
 	encoded, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"agents": list}})
 	machine.write("orca/agents", string(encoded))
@@ -166,6 +171,22 @@ func (srv inboxServer) view(number int64) issueResult {
 	return srv.succeed(srv.on("mac", "view", fmt.Sprint(number)))
 }
 
+func (srv inboxServer) chat(path, state string) *store.Chat {
+	srv.test.Helper()
+	var workspace struct {
+		Chat *store.Chat `json:"chat"`
+	}
+	eventually(srv.test, path+" shows a chat that is "+state, func() bool {
+		status, body := call(srv.test, http.MethodGet, srv.url+"/api/repos/acme/"+path+"/view", bearer(srv.token), "")
+		workspace.Chat = nil
+		if status != http.StatusOK || json.Unmarshal(body, &workspace) != nil {
+			srv.test.Fatalf("GET %s: HTTP %d, %s", path, status, body)
+		}
+		return workspace.Chat != nil && workspace.Chat.State == state
+	})
+	return workspace.Chat
+}
+
 func (srv inboxServer) pressStart(passkey *softPasskey, number int64) {
 	srv.test.Helper()
 	srv.pressStartWith(passkey, number, "", "", "")
@@ -206,6 +227,10 @@ func TestMachineWatch(test *testing.T) {
 	}
 	if strings.Contains(launch, "\x1b") {
 		test.Errorf("launch has control characters: %q", launch)
+	}
+	page := fmt.Sprintf("inbox/issues/%d", allowed)
+	if chat := srv.chat(page, "working"); chat.ID != "chat-1" || chat.Machine != "vega" || chat.Message != "Now working with password=[redacted]" {
+		test.Errorf("chat = %+v", chat)
 	}
 	if issue := srv.view(other); issue.Claim != nil || len(vega.launches()) != 1 {
 		test.Errorf("the other task started: %+v, %d launches", issue.Claim, len(vega.launches()))
@@ -261,6 +286,7 @@ func TestMachineWatch(test *testing.T) {
 
 	vega.agents("done")
 	checked := time.Now()
+	srv.chat(page, "done")
 	afterChecks := func(what string) {
 		test.Helper()
 		for range 2 {
@@ -407,6 +433,17 @@ func TestMachineWatchPulls(test *testing.T) {
 	sent(2, "A review requested changes")
 	in(author, "run", "cancel", "1")
 	sent(3, "The checks failed")
+	srv.chat("app/pulls/1", "gone")
+	report := bearer(srv.token)
+	report["Lyra-Machine"] = "vega"
+	chats := srv.url + "/api/machines/vega/chats"
+	if status, body := call(test, http.MethodPut, chats, report, `[{"id":"unknown","state":"done","message":"Private"}]`); status != http.StatusOK || strings.Join(strings.Fields(string(body)), "") != `["author"]` {
+		test.Errorf("report of a chat Lyra doesn't show: HTTP %d, %s", status, body)
+	}
+	report["Lyra-Machine"] = "mac"
+	if status, _ := call(test, http.MethodGet, chats, report, ""); status != http.StatusForbidden {
+		test.Errorf("another machine reads the chats: HTTP %d", status)
+	}
 
 	stop()
 	mustGit(test, src, "switch", "-q", "main")

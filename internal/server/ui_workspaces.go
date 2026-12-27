@@ -30,6 +30,7 @@ type renderedReview struct {
 type itemWorkspace struct {
 	Item       store.Item           `json:"item"`
 	Pull       *store.Pull          `json:"pull"`
+	Chat       *store.Chat          `json:"chat" doc:"The chat working on the issue, or that opened the pull request."`
 	HTML       string               `json:"html"`
 	Comments   []renderedComment    `json:"comments"`
 	Reviews    []renderedReview     `json:"reviews"`
@@ -66,7 +67,7 @@ type commitWorkspace struct {
 }
 
 func (itemWorkspace) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
-	for _, field := range []string{"pull", "merge", "checks"} {
+	for _, field := range []string{"pull", "merge", "checks", "chat"} {
 		schema.Properties[field] = &huma.Schema{AnyOf: []*huma.Schema{
 			schema.Properties[field], {Type: "null"},
 		}}
@@ -117,8 +118,12 @@ func (s *Server) handleItemWorkspace(kind string) func(*http.Request, *ItemPath)
 			return nil, err
 		}
 		reviews := []store.Review{}
+		chat, err := s.store.ItemChat(r.Context(), item)
+		if err != nil {
+			return nil, err
+		}
 		workspace := itemWorkspace{
-			Item: item, HTML: string(renderMarkdown(item.Body)),
+			Item: item, HTML: string(renderMarkdown(item.Body)), Chat: chat,
 			Comments: []renderedComment{}, Reviews: []renderedReview{}, Stack: []stackPull{},
 			CanWrite: identityFrom(r).can(scopeWrite, repo.Name),
 		}

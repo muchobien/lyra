@@ -75,6 +75,14 @@ type BranchRule struct {
 	AllowDeletion   bool      `json:"allow_deletion"`
 }
 
+type Chat struct {
+	Machine   string    `json:"machine"`
+	ID        string    `json:"id"`
+	State     string    `json:"state"`
+	Message   string    `json:"message"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type Comment struct {
 	ID        int64         `json:"id"`
 	ItemID    int64         `json:"item_id"`

@@ -30,6 +30,7 @@ import type {
   BranchView,
   BuildInfo,
   ChallengePasskeyRequest,
+  ChatReport,
   ClaimRequest,
   CommentRequest,
   CommentWrite,
@@ -1915,6 +1916,211 @@ export const useReportMachine = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getReportMachineMutationOptions(options), queryClient);
+    }
+
+export const getListWantedChatsUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}/chats`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export const listWantedChats = async (machine: string, options?: Parameters<typeof orvalFetch>[1]): Promise<string[]> => {
+
+  return orvalFetch<string[]>(getListWantedChatsUrl(machine),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWantedChatsQueryKey = (machine: string,) => {
+    return [
+    `/api/machines/${machine}/chats`
+    ] as const;
+    }
+
+
+export const getListWantedChatsQueryOptions = <TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWantedChatsQueryKey(machine);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWantedChats>>> = ({ signal }) => listWantedChats(machine, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: machine !== null && machine !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWantedChatsQueryResult = NonNullable<Awaited<ReturnType<typeof listWantedChats>>>
+export type ListWantedChatsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWantedChats>>,
+          TError,
+          Awaited<ReturnType<typeof listWantedChats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWantedChats>>,
+          TError,
+          Awaited<ReturnType<typeof listWantedChats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open.
+ * @summary List the machine's chats that Lyra shows
+ */
+export function useListWantedChats<TData = Awaited<ReturnType<typeof listWantedChats>>, TError = ErrorType<ErrorBody>>(
+ machine: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWantedChats>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWantedChatsQueryOptions(machine,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReportChatsUrl = (machine: string,) => {
+
+
+
+
+  return `/api/machines/${encodeURIComponent(String(machine))}/chats`
+}
+
+/**
+ * Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+ * @summary Say what the machine's chats are doing
+ */
+export const reportChats = async (machine: string,
+    chatReport: ChatReport[], options?: Parameters<typeof orvalFetch>[1]): Promise<string[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<string[]>(getReportChatsUrl(machine),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatReport)
+  }
+);}
+
+
+
+
+
+export const getReportChatsMutationKey = () => ['reportChats'] as const;
+
+export const getReportChatsMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext> => {
+
+const mutationKey = getReportChatsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportChats>>, ReportChatsMutationVariables> = (props) => {
+          const {machine,data} = props ?? {};
+
+          return  reportChats(machine,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportChatsMutationResult = NonNullable<Awaited<ReturnType<typeof reportChats>>>
+    export type ReportChatsMutationBody = ChatReport[]
+    export type ReportChatsMutationError = ErrorType<ErrorBody>
+    export type ReportChatsMutationVariables = {machine: string;data: ChatReport[]}
+
+    /**
+ * Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped.
+ * @summary Say what the machine's chats are doing
+ */
+export const useReportChats = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportChats>>, TError,ReportChatsMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportChats>>,
+        TError,
+        ReportChatsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportChatsMutationOptions(options), queryClient);
     }
 
 export const getRenderMarkdownUrl = () => {

@@ -427,6 +427,49 @@ components:
           minimum: 1
           type: integer
       type: object
+    Chat:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        machine:
+          type: string
+        message:
+          description: The last thing its agent said.
+          type: string
+        state:
+          description: working, waiting, done, or gone when the machine no longer has it.
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - machine
+        - state
+        - message
+        - updated_at
+      type: object
+    ChatReport:
+      additionalProperties: false
+      properties:
+        id:
+          maxLength: 200
+          minLength: 1
+          type: string
+        message:
+          description: The last thing its agent said.
+          maxLength: 1000
+          type: string
+        state:
+          description: working, waiting, done or gone
+          pattern: ^(working|waiting|done|gone)$
+          type: string
+      required:
+        - id
+        - state
+        - message
+      type: object
     Check:
       additionalProperties: false
       properties:
@@ -1284,6 +1327,11 @@ components:
           type: array
         can_write:
           type: boolean
+        chat:
+          anyOf:
+            - $ref: "#/components/schemas/Chat"
+              description: The chat working on the issue, or that opened the pull request.
+            - type: "null"
         checks:
           anyOf:
             - $ref: "#/components/schemas/Checks"
@@ -1333,6 +1381,7 @@ components:
       required:
         - item
         - pull
+        - chat
         - html
         - comments
         - reviews
@@ -4463,6 +4512,69 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Say which agents a machine can start
+      tags:
+        - Machines
+  /api/machines/{machine}/chats:
+    get:
+      description: "Scope: write, unrestricted, from that machine. They hold the claims of open issues or opened pull requests that are still open."
+      operationId: listWantedChats
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the machine's chats that Lyra shows
+      tags:
+        - Machines
+    put:
+      description: "Scope: write, unrestricted, from that machine. Replaces its last report. Chats that Lyra doesn't show are dropped."
+      operationId: reportChats
+      parameters:
+        - in: path
+          name: machine
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              items:
+                $ref: "#/components/schemas/ChatReport"
+              type: array
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Say what the machine's chats are doing
       tags:
         - Machines
   /api/markdown:

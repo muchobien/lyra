@@ -191,6 +191,24 @@ export interface Machine {
   seen_at: string;
 }
 
+export interface ChatReport {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  id: string;
+  /**
+     * The last thing its agent said.
+     * @maxLength 1000
+     */
+  message: string;
+  /**
+     * working, waiting, done or gone
+     * @pattern ^(working|waiting|done|gone)$
+     */
+  state: string;
+}
+
 export interface MarkdownRequest {
   body: string;
 }
@@ -774,6 +792,16 @@ export interface StartTerms {
   title: string;
 }
 
+export interface Chat {
+  id: string;
+  machine: string;
+  /** The last thing its agent said. */
+  message: string;
+  /** working, waiting, done, or gone when the machine no longer has it. */
+  state: string;
+  updated_at: string;
+}
+
 export interface RenderedComment {
   author: Actor;
   body: string;
@@ -858,6 +886,7 @@ export interface ItemWorkspace {
   /** The agents the machine in start_on offers. */
   agents: MachineAgent[];
   can_write: boolean;
+  chat: Chat | null;
   checks: Checks | null;
   comments: RenderedComment[];
   /** Commits the pull request adds, up to 250. */

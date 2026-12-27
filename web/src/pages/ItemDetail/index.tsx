@@ -377,6 +377,18 @@ export function ItemDetail({ kind, number }: DetailProps) {
               </p>
             </section>
           )}
+          {workspace.data.chat && (
+            <section>
+              <h2>Chat</h2>
+              <p className="lyra-workspace-meta">
+                <Status value={workspace.data.chat.state} /> on {workspace.data.chat.machine}
+              </p>
+              {workspace.data.chat.message && <p>{workspace.data.chat.message}</p>}
+              <p className="lyra-workspace-muted">
+                As of <DateTime value={workspace.data.chat.updated_at} timeStyle="short" />
+              </p>
+            </section>
+          )}
           <section>
             <h2>Labels</h2>
             <div className="lyra-workspace-labels">

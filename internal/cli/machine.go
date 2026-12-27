@@ -125,6 +125,11 @@ answer, its claim says waiting, with the question as the note and secrets left o
 goes in the chat. A chat that ends without closing its issue isn't renewed, so its claim becomes
 stale, and it is never started again by itself.
 
+Lyra also shows the state and last message of these chats, and of the ones that opened a pull
+request that is still open. They are sent at every check, with secrets left out and at most 1,000
+bytes of the message. Lyra asks for the chats it wants by id, so nothing about this machine's
+other chats is sent.
+
 Chats on this machine also hear about the pull requests they opened, in any repository on Lyra:
 when another chat or a person reviews one without approving it, the checks of its head fail, or it
 stops merging cleanly. The notice says where to look and that it isn't an approval; it has no text
@@ -257,7 +262,7 @@ func (watcher *machineWatcher) run(ctx context.Context, interval time.Duration) 
 			if err := watcher.notify(ctx, event); err != nil {
 				watcher.log.Printf("%s#%d: its chat wasn't told: %v", event.Repo, event.Item, err)
 			}
-			watcher.state.Event, due = event.ID, false
+			watcher.state.Event, due = event.ID, event.Action == "pr.opened"
 		case err := <-streams:
 			if err != nil && (streamErr == nil || err.Error() != streamErr.Error()) {
 				watcher.log.Printf("the event stream stopped: %v", err)
@@ -280,7 +285,7 @@ func (watcher *machineWatcher) follow(
 		started := time.Now()
 		accepted := time.AfterFunc(streamAccepted, func() { streams <- nil })
 		params := lyraapi.StreamEventsParams{
-			Action: &[]string{"issue.*", "pr.review", "pr.checks", "pr.conflicted"},
+			Action: &[]string{"issue.*", "pr.opened", "pr.review", "pr.checks", "pr.conflicted"},
 		}
 		if last != 0 {
 			params.LastEventID = new(fmt.Sprint(last))
@@ -364,7 +369,41 @@ func (watcher *machineWatcher) check(ctx context.Context) error {
 			watcher.agentsAt = time.Now()
 		}
 	}
-	return watcher.renewChats(ctx, issues)
+	if err := watcher.renewChats(ctx, issues); err != nil {
+		return err
+	}
+	if err := watcher.reportChats(ctx); err != nil {
+		watcher.logOnce(fmt.Sprintf("Lyra doesn't know what this machine's chats are doing: %v", err))
+	}
+	return nil
+}
+
+func (watcher *machineWatcher) reportChats(ctx context.Context) error {
+	machine := watcher.client.machine
+	wanted, _, err := decode[[]string](watcher.client.api.ListWantedChats(ctx, machine))
+	if err != nil || len(wanted) == 0 {
+		return err
+	}
+	chats, err := listChats(ctx)
+	if err != nil {
+		return err
+	}
+	reports := []lyraapi.ChatReport{}
+	for _, id := range wanted {
+		chat, found := chats[id]
+		report := lyraapi.ChatReport{Id: id, State: "gone", Message: truncate(redact(printable(chat.Message)))}
+		switch {
+		case chat.State == "working":
+			report.State = "working"
+		case chat.State == "waiting" || chat.State == "blocked":
+			report.State = "waiting"
+		case found:
+			report.State = "done"
+		}
+		reports = append(reports, report)
+	}
+	_, err = read(watcher.client.api.ReportChats(ctx, machine, reports))
+	return err
 }
 
 func (watcher *machineWatcher) reportAgents(ctx context.Context) error {
@@ -470,7 +509,8 @@ func (watcher *machineWatcher) renew(ctx context.Context, number int64, chat, st
 }
 
 func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) error {
-	if event.Action == "pr.review" && event.Data.State == "approved" ||
+	if event.Action == "pr.opened" ||
+		event.Action == "pr.review" && event.Data.State == "approved" ||
 		event.Action == "pr.checks" && event.Data.State != "failure" {
 		return nil
 	}
