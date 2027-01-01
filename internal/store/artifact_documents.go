@@ -31,6 +31,16 @@ type ArtifactDocument struct {
 	UpdatedAt  time.Time                 `json:"updated_at"`
 }
 
+type ArtifactDatabase struct {
+	Artifact string
+	Enabled  bool
+}
+
+type ArtifactCollection struct {
+	Documents int64
+	Revision  int64
+}
+
 func artifactDocumentFromRow(row queries.ArtifactDocument) (ArtifactDocument, error) {
 	document := ArtifactDocument{
 		Collection: row.Collection,
@@ -43,6 +53,20 @@ func artifactDocumentFromRow(row queries.ArtifactDocument) (ArtifactDocument, er
 		UpdatedAt: row.UpdatedAt,
 	}
 	return document, json.Unmarshal([]byte(row.Data), &document.Data)
+}
+
+func (s *Store) ServedDatabase(ctx context.Context, label string) (ArtifactDatabase, error) {
+	row, err := s.queries.GetServedArtifactDatabase(ctx, label)
+	return ArtifactDatabase{Artifact: row.ID, Enabled: row.Database}, notFound(err)
+}
+
+func (s *Store) ArtifactCollections(ctx context.Context, artifact string) (map[string]ArtifactCollection, error) {
+	rows, err := s.queries.ListArtifactCollections(ctx, artifact)
+	collections := map[string]ArtifactCollection{}
+	for _, row := range rows {
+		collections[row.Collection] = ArtifactCollection{Documents: row.Documents, Revision: row.Revision}
+	}
+	return collections, err
 }
 
 func (s *Store) ArtifactDocuments(ctx context.Context, artifact, collection string) ([]ArtifactDocument, error) {

@@ -27,7 +27,6 @@ type ArtifactDocument struct {
 	ArtifactID string    `json:"artifact_id"`
 	Collection string    `json:"collection"`
 	ID         string    `json:"id"`
-	Data       string    `json:"data"`
 	Size       int64     `json:"size"`
 	Revision   int64     `json:"revision"`
 	User       string    `json:"user"`
@@ -38,6 +37,7 @@ type ArtifactDocument struct {
 	Chat       string    `json:"chat"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	Data       string    `json:"data"`
 }
 
 type ArtifactFile struct {

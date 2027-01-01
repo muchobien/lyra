@@ -352,6 +352,15 @@ ORDER BY collection, id;
 -- name: GetArtifactDocument :one
 SELECT * FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?;
 
+-- name: GetServedArtifactDatabase :one
+SELECT artifacts.id, artifacts.database FROM artifacts
+WHERE artifacts.id = sqlc.arg(label)
+	OR artifacts.id = (SELECT artifact_id FROM artifact_versions WHERE artifact_versions.id = sqlc.arg(label));
+
+-- name: ListArtifactCollections :many
+SELECT collection, COUNT(*) AS documents, CAST(MAX(revision) AS INTEGER) AS revision
+FROM artifact_documents WHERE artifact_id = ? GROUP BY collection;
+
 -- name: GetArtifactDataUsage :one
 SELECT COUNT(*) AS documents, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS size
 FROM artifact_documents WHERE artifact_id = ?;

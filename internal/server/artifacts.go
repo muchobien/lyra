@@ -412,6 +412,9 @@ func (stage *artifactStage) unpack(content io.Reader) error {
 		if !fs.ValidPath(name) || strings.Contains(name, `\`) {
 			return badRequest("archive: " + strconv.Quote(header.Name) + " is outside the archive's root")
 		}
+		if strings.HasPrefix(name, artifactReserved) {
+			return badRequest("archive: " + name + ": " + artifactReserved + " is reserved for the page SDK")
+		}
 		if stage.paths[name] {
 			return badRequest("archive: " + name + " is there twice")
 		}
@@ -517,8 +520,13 @@ func (s *Server) deleteArtifact(r *http.Request, id string, version int64) (*bod
 }
 
 func (s *Server) ArtifactsHandler() http.Handler {
+	pageAPI := s.artifactPageAPI()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if strings.HasPrefix(r.URL.Path, "/"+artifactReserved) {
+			pageAPI.ServeHTTP(w, r)
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return

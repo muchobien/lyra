@@ -87,11 +87,11 @@ missing path serves `404.html` when the artifact has one.
 
 ## Access
 
-The artifacts listener serves pages and nothing else: it has no API or Git, ignores
-credentials and the tailnet login header, and runs on origins other than Lyra's, so a page's
-JavaScript can't act as the person viewing it. **Anyone who can reach that listener and knows
-an artifact's address can read it**, whatever repository it belongs to. Limit who reaches it
-in the proxy in front.
+The artifacts listener serves pages and [their databases](#in-a-page): it has none of Lyra's
+API or Git, ignores credentials and the tailnet login header, and runs on origins other than
+Lyra's, so a page's JavaScript can't act as the person viewing it. **Anyone who can reach that
+listener and knows an artifact's address can read it, and write its database if it has one**,
+whatever repository it belongs to. Limit who reaches it in the proxy in front.
 
 In the API, an artifact of a repository follows that repository's permissions. One outside any
 repository needs an unrestricted token.
@@ -118,8 +118,7 @@ lyra artifact data list <artifact> tasks
 ```
 
 The documents belong to the artifact, not to a version: publishing a new one keeps them, and
-deleting the artifact deletes them. They follow the artifact's permissions in the API, and the
-artifacts listener doesn't serve them.
+deleting the artifact deletes them. They follow the artifact's permissions in the API.
 
 Each write gives the document a new revision and records who made it. A write that names the
 revision it read is refused (HTTP 409) when the document changed since. Writes aren't in the
@@ -128,6 +127,51 @@ event log.
 A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
 `lyra artifact edit <artifact> --database=false` turns the database off and keeps its documents,
 which are back when it's turned on again.
+
+### In a page
+
+Every artifact's address serves the SDK, which adds `lyra.db` to the page:
+
+```html
+<script src="/_/sdk.js"></script>
+<script>
+  const tasks = lyra.db.collection("tasks");
+  tasks.where("done", "==", false).orderBy("title").onSnapshot(({ docs }) => {
+    list.replaceChildren(...docs.map((task) => new Option(task.get("title"), task.id)));
+  });
+  list.onchange = () => tasks.doc(list.value).update({ done: true });
+</script>
+```
+
+| Call | Does |
+| --- | --- |
+| `collection(name)` | A collection; also a query for all its documents, by id |
+| `.where(field, operator, value)` | Keeps documents that have the field and match: `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not-in`, `array-contains` |
+| `.orderBy(field, "desc")` | Sorts by a top-level field, ascending without the second argument |
+| `.limit(count)` | Keeps the first documents |
+| `.get()` | The documents now: `{ docs, size, empty }` |
+| `.onSnapshot(next, error)` | Calls `next` with the same now and after each change; returns a function that stops it |
+| `.add(data)` | Creates a document with a new id |
+| `.doc(id)` | One document, with `get()`, `set(data)`, `update(fields)`, `delete()` and `onSnapshot(next, error)` |
+
+A document read has `id`, `exists`, `revision`, `createdAt`, `updatedAt`, `data()` and
+`get(field)`. `update` replaces the top-level fields it names and fails when the document doesn't
+exist. `set` and `update` take `{ revision }` as their last argument, to fail when the document
+has another one. A failed call rejects with an error whose `status` is the HTTP status, or 0 when
+the server can't be reached.
+
+Changes reach `onSnapshot` from every page and from the API. After a lost connection the page
+connects again and reads what it missed. `error` is called when the data can't be read, such as
+when the artifact has no database, and the page keeps trying.
+
+- Queries run in the page, which reads the whole collection.
+- A version's own address can read the artifact's data, and its writes are refused (HTTP 403).
+- A page can use only its own artifact's database: another origin's writes are refused.
+- Writes from a page are recorded as `anonymous`, because the listener doesn't know who is
+  looking. Treat them as input from anyone who can open the page, not as an approval.
+- Show text from documents with `textContent`, not as HTML.
+
+The paths under `/_/` belong to the SDK, and an upload with files there is refused.
 
 ## Importing
 

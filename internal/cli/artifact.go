@@ -63,8 +63,10 @@ With --template, the page is built from a template: pass a directory with the im
 the page uses and, for the text, a data.json that fits the template's schema. A template that
 needs no files also takes the JSON file itself. lyra artifact templates lists them.
 
-With --database, the artifact keeps documents that lyra artifact data reads and writes. They
-belong to the artifact, so a new version keeps them, and keeps the database on without the flag.
+With --database, the artifact keeps documents that lyra artifact data reads and writes, and so
+does the page, with the lyra.db that <script src="/_/sdk.js"></script> adds. Anyone who can open
+the page can write them. They belong to the artifact, so a new version keeps them, and keeps the
+database on without the flag.
 
 The output's url always serves the latest version; each entry of versions, newest first, has
 a url that never changes.`,

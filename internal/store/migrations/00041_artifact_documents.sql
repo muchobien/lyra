@@ -6,7 +6,6 @@ CREATE TABLE artifact_documents (
 	artifact_id TEXT NOT NULL REFERENCES artifacts (id) ON DELETE CASCADE,
 	collection TEXT NOT NULL,
 	id TEXT NOT NULL,
-	data TEXT NOT NULL,
 	size INTEGER NOT NULL,
 	revision INTEGER NOT NULL,
 	user TEXT NOT NULL,
@@ -17,6 +16,7 @@ CREATE TABLE artifact_documents (
 	chat TEXT NOT NULL DEFAULT '',
 	created_at DATETIME NOT NULL,
 	updated_at DATETIME NOT NULL,
+	data TEXT NOT NULL,
 	PRIMARY KEY (artifact_id, collection, id)
 );
 

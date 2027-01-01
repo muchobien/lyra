@@ -1680,7 +1680,7 @@ func (q *Queries) GetArtifactDataUsage(ctx context.Context, artifactID string) (
 }
 
 const getArtifactDocument = `-- name: GetArtifactDocument :one
-SELECT artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?
+SELECT artifact_id, collection, id, size, revision, user, via, agent, session, machine, chat, created_at, updated_at, data FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?
 `
 
 type GetArtifactDocumentParams struct {
@@ -1696,7 +1696,6 @@ func (q *Queries) GetArtifactDocument(ctx context.Context, arg GetArtifactDocume
 		&i.ArtifactID,
 		&i.Collection,
 		&i.ID,
-		&i.Data,
 		&i.Size,
 		&i.Revision,
 		&i.User,
@@ -1707,6 +1706,7 @@ func (q *Queries) GetArtifactDocument(ctx context.Context, arg GetArtifactDocume
 		&i.Chat,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Data,
 	)
 	return i, err
 }
@@ -2378,6 +2378,24 @@ func (q *Queries) GetRunningTaskByToken(ctx context.Context, tokenHash string) (
 	return i, err
 }
 
+const getServedArtifactDatabase = `-- name: GetServedArtifactDatabase :one
+SELECT artifacts.id, artifacts.database FROM artifacts
+WHERE artifacts.id = ?1
+	OR artifacts.id = (SELECT artifact_id FROM artifact_versions WHERE artifact_versions.id = ?1)
+`
+
+type GetServedArtifactDatabaseRow struct {
+	ID       string `json:"id"`
+	Database bool   `json:"database"`
+}
+
+func (q *Queries) GetServedArtifactDatabase(ctx context.Context, label string) (GetServedArtifactDatabaseRow, error) {
+	row := q.db.QueryRowContext(ctx, getServedArtifactDatabase, label)
+	var i GetServedArtifactDatabaseRow
+	err := row.Scan(&i.ID, &i.Database)
+	return i, err
+}
+
 const getServedArtifactVersion = `-- name: GetServedArtifactVersion :one
 SELECT id, artifact_id, number, commit_sha, note, size, files, user, via, agent, session, machine, created_at, chat FROM artifact_versions WHERE id = ?1 OR artifact_id = ?1 ORDER BY number DESC LIMIT 1
 `
@@ -2892,8 +2910,42 @@ func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifact
 	return items, nil
 }
 
+const listArtifactCollections = `-- name: ListArtifactCollections :many
+SELECT collection, COUNT(*) AS documents, CAST(MAX(revision) AS INTEGER) AS revision
+FROM artifact_documents WHERE artifact_id = ? GROUP BY collection
+`
+
+type ListArtifactCollectionsRow struct {
+	Collection string `json:"collection"`
+	Documents  int64  `json:"documents"`
+	Revision   int64  `json:"revision"`
+}
+
+func (q *Queries) ListArtifactCollections(ctx context.Context, artifactID string) ([]ListArtifactCollectionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactCollections, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListArtifactCollectionsRow
+	for rows.Next() {
+		var i ListArtifactCollectionsRow
+		if err := rows.Scan(&i.Collection, &i.Documents, &i.Revision); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArtifactDocuments = `-- name: ListArtifactDocuments :many
-SELECT artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at FROM artifact_documents
+SELECT artifact_id, collection, id, size, revision, user, via, agent, session, machine, chat, created_at, updated_at, data FROM artifact_documents
 WHERE artifact_id = ?1 AND (?2 = '' OR collection = ?2)
 ORDER BY collection, id
 `
@@ -2916,7 +2968,6 @@ func (q *Queries) ListArtifactDocuments(ctx context.Context, arg ListArtifactDoc
 			&i.ArtifactID,
 			&i.Collection,
 			&i.ID,
-			&i.Data,
 			&i.Size,
 			&i.Revision,
 			&i.User,
@@ -2927,6 +2978,7 @@ func (q *Queries) ListArtifactDocuments(ctx context.Context, arg ListArtifactDoc
 			&i.Chat,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Data,
 		); err != nil {
 			return nil, err
 		}
@@ -5206,7 +5258,7 @@ ON CONFLICT (artifact_id, collection, id) DO UPDATE SET
 	data = excluded.data, size = excluded.size, revision = excluded.revision, user = excluded.user,
 	via = excluded.via, agent = excluded.agent, session = excluded.session, machine = excluded.machine,
 	chat = excluded.chat, updated_at = excluded.updated_at
-RETURNING artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at
+RETURNING artifact_id, collection, id, size, revision, user, via, agent, session, machine, chat, created_at, updated_at, data
 `
 
 type SetArtifactDocumentParams struct {
@@ -5246,7 +5298,6 @@ func (q *Queries) SetArtifactDocument(ctx context.Context, arg SetArtifactDocume
 		&i.ArtifactID,
 		&i.Collection,
 		&i.ID,
-		&i.Data,
 		&i.Size,
 		&i.Revision,
 		&i.User,
@@ -5257,6 +5308,7 @@ func (q *Queries) SetArtifactDocument(ctx context.Context, arg SetArtifactDocume
 		&i.Chat,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Data,
 	)
 	return i, err
 }
