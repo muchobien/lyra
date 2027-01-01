@@ -106,6 +106,29 @@ repository deletes its artifacts.
 An upload holds at most 100 MiB in 20,000 files. Each distinct file is stored once in
 [storage](operations.md#storage), however many versions contain it, and removed when none does.
 
+## Database
+
+An artifact published with `--database` keeps documents: JSON objects, each in a collection.
+
+```sh
+lyra artifact publish plan.html --database
+lyra artifact data set <artifact> tasks dns --body '{"title":"Move the DNS","done":false}'
+lyra artifact data set <artifact> tasks dns --merge --body '{"done":true}'
+lyra artifact data list <artifact> tasks
+```
+
+The documents belong to the artifact, not to a version: publishing a new one keeps them, and
+deleting the artifact deletes them. They follow the artifact's permissions in the API, and the
+artifacts listener doesn't serve them.
+
+Each write gives the document a new revision and records who made it. A write that names the
+revision it read is refused (HTTP 409) when the document changed since. Writes aren't in the
+event log.
+
+A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+`lyra artifact edit <artifact> --database=false` turns the database off and keeps its documents,
+which are back when it's turned on again.
+
 ## Importing
 
 `PUT /api/artifacts/{id}/versions/{number}` stores a version made elsewhere with its own IDs

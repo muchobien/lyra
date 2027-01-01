@@ -70,6 +70,9 @@ components:
         created_at:
           format: date-time
           type: string
+        database:
+          description: Whether the artifact keeps documents.
+          type: boolean
         description:
           type: string
         id:
@@ -107,10 +110,43 @@ components:
         - title
         - description
         - pinned
+        - database
         - created_at
         - updated_at
         - url
         - versions
+      type: object
+    ArtifactDocument:
+      additionalProperties: false
+      properties:
+        collection:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        data:
+          additionalProperties: {}
+          type: object
+        id:
+          type: string
+        revision:
+          description: Grows with each write to the artifact's database.
+          format: int64
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
+        writer:
+          $ref: "#/components/schemas/Actor"
+          description: Who wrote it last.
+      required:
+        - collection
+        - id
+        - data
+        - revision
+        - writer
+        - created_at
+        - updated_at
       type: object
     ArtifactVersion:
       additionalProperties: false
@@ -156,6 +192,9 @@ components:
         created_at:
           format: date-time
           type: string
+        database:
+          description: Whether the artifact keeps documents.
+          type: boolean
         description:
           type: string
         event_id:
@@ -197,6 +236,7 @@ components:
         - title
         - description
         - pinned
+        - database
         - created_at
         - updated_at
         - url
@@ -1015,9 +1055,30 @@ components:
       required:
         - workflow
       type: object
+    DocumentRequest:
+      additionalProperties: false
+      properties:
+        data:
+          additionalProperties: {}
+          type: object
+        revision:
+          description: Write only over this one; 0 creates.
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+      required:
+        - data
+      type: object
     EditArtifactRequest:
       additionalProperties: false
       properties:
+        database:
+          description: Turning it off keeps the documents, out of reach.
+          type:
+            - boolean
+            - "null"
         description:
           type:
             - string
@@ -4105,6 +4166,13 @@ paths:
           schema:
             description: Commit this version is for; defaults to the pull request's head.
             type: string
+        - description: Turns on the artifact's database; false keeps it as it is.
+          explode: false
+          in: query
+          name: database
+          schema:
+            description: Turns on the artifact's database; false keeps it as it is.
+            type: boolean
         - description: owner/name; empty for an artifact outside any repository.
           explode: false
           in: query
@@ -4237,6 +4305,211 @@ paths:
       summary: Change an artifact's title or description, or pin it
       tags:
         - Artifacts
+  /api/artifacts/{id}/documents:
+    get:
+      description: "Scope: read. Refused (409) when the artifact has no database, as are the other calls."
+      operationId: listArtifactDocuments
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Only this collection's documents.
+          explode: false
+          in: query
+          name: collection
+          schema:
+            description: Only this collection's documents.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/ArtifactDocument"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List the documents in an artifact's database, by collection and id
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/documents/{collection}/{document}:
+    delete:
+      description: "Scope: write."
+      operationId: deleteArtifactDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: collection
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+        - in: path
+          name: document
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+        - description: Refuse the deletion (409) unless the document has this revision.
+          explode: false
+          in: query
+          name: revision
+          schema:
+            description: Refuse the deletion (409) unless the document has this revision.
+            format: int64
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedName"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Delete a document
+      tags:
+        - Artifacts
+    get:
+      description: "Scope: read."
+      operationId: getArtifactDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: collection
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+        - in: path
+          name: document
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDocument"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Get a document
+      tags:
+        - Artifacts
+    patch:
+      description: "Scope: write. Fields that data doesn't name stay as they are."
+      operationId: updateArtifactDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: collection
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+        - in: path
+          name: document
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDocument"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Replace some top-level fields of a document
+      tags:
+        - Artifacts
+    put:
+      description: "Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB."
+      operationId: setArtifactDocument
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: collection
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+        - in: path
+          name: document
+          required: true
+          schema:
+            pattern: ^[A-Za-z0-9_-]{1,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactDocument"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Create or replace a document
+      tags:
+        - Artifacts
   /api/artifacts/{id}/versions:
     post:
       description: "Scope: write. Takes the same request body as publishing an artifact."
@@ -4275,6 +4548,13 @@ paths:
           schema:
             description: Commit this version is for; defaults to the pull request's head.
             type: string
+        - description: Turns on the artifact's database; false keeps it as it is.
+          explode: false
+          in: query
+          name: database
+          schema:
+            description: Turns on the artifact's database; false keeps it as it is.
+            type: boolean
       requestBody:
         content:
           application/gzip:

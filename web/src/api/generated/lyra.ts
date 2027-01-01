@@ -22,6 +22,7 @@ import type {
   AddPasskeyRequest,
   AnswerMessageRequest,
   Artifact,
+  ArtifactDocument,
   ArtifactWrite,
   AssetWrite,
   Attachment,
@@ -48,6 +49,7 @@ import type {
   CreateReleaseRequest,
   CreateRepoRequest,
   CreateTokenRequest,
+  DeleteArtifactDocumentParams,
   DeleteBranchParams,
   DeleteReleaseParams,
   DeleteRuleParams,
@@ -56,6 +58,7 @@ import type {
   DeletedName,
   DeletedWithEvent,
   DispatchRequest,
+  DocumentRequest,
   EditArtifactRequest,
   EditItemRequest,
   EditReleaseRequest,
@@ -79,6 +82,7 @@ import type {
   Key,
   Label,
   LabelWrite,
+  ListArtifactDocumentsParams,
   ListArtifactsParams,
   ListCommitsParams,
   ListEventsParams,
@@ -1061,6 +1065,544 @@ export const useEditArtifact = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getEditArtifactMutationOptions(options), queryClient);
+    }
+
+export const getListArtifactDocumentsUrl = (id: string,
+    params?: ListArtifactDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts/${encodeURIComponent(String(id))}/documents?${stringifiedParams}` : `/api/artifacts/${encodeURIComponent(String(id))}/documents`
+}
+
+/**
+ * Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+ * @summary List the documents in an artifact's database, by collection and id
+ */
+export const listArtifactDocuments = async (id: string,
+    params?: ListArtifactDocumentsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactDocument[]> => {
+
+  return orvalFetch<ArtifactDocument[]>(getListArtifactDocumentsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListArtifactDocumentsQueryKey = (id: string,
+    params?: ListArtifactDocumentsParams,) => {
+    return [
+    `/api/artifacts/${id}/documents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListArtifactDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listArtifactDocuments>>, TError = ErrorType<ErrorBody>>(id: string,
+    params?: ListArtifactDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListArtifactDocumentsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArtifactDocuments>>> = ({ signal }) => listArtifactDocuments(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListArtifactDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listArtifactDocuments>>>
+export type ListArtifactDocumentsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+ * @summary List the documents in an artifact's database, by collection and id
+ */
+export function useListArtifactDocuments<TData = Awaited<ReturnType<typeof listArtifactDocuments>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    params: undefined |  ListArtifactDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifactDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifactDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+ * @summary List the documents in an artifact's database, by collection and id
+ */
+export function useListArtifactDocuments<TData = Awaited<ReturnType<typeof listArtifactDocuments>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    params?: ListArtifactDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifactDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifactDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+ * @summary List the documents in an artifact's database, by collection and id
+ */
+export function useListArtifactDocuments<TData = Awaited<ReturnType<typeof listArtifactDocuments>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    params?: ListArtifactDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+ * @summary List the documents in an artifact's database, by collection and id
+ */
+export function useListArtifactDocuments<TData = Awaited<ReturnType<typeof listArtifactDocuments>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    params?: ListArtifactDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactDocuments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListArtifactDocumentsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteArtifactDocumentUrl = (id: string,
+    collection: string,
+    document: string,
+    params?: DeleteArtifactDocumentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/artifacts/${encodeURIComponent(String(id))}/documents/${encodeURIComponent(String(collection))}/${encodeURIComponent(String(document))}?${stringifiedParams}` : `/api/artifacts/${encodeURIComponent(String(id))}/documents/${encodeURIComponent(String(collection))}/${encodeURIComponent(String(document))}`
+}
+
+/**
+ * Scope: write.
+ * @summary Delete a document
+ */
+export const deleteArtifactDocument = async (id: string,
+    collection: string,
+    document: string,
+    params?: DeleteArtifactDocumentParams, options?: Parameters<typeof orvalFetch>[1]): Promise<DeletedName> => {
+
+  return orvalFetch<DeletedName>(getDeleteArtifactDocumentUrl(id,collection,document,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteArtifactDocumentMutationKey = () => ['deleteArtifactDocument'] as const;
+
+export const getDeleteArtifactDocumentMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactDocument>>, TError,DeleteArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactDocument>>, TError,DeleteArtifactDocumentMutationVariables, TContext> => {
+
+const mutationKey = getDeleteArtifactDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteArtifactDocument>>, DeleteArtifactDocumentMutationVariables> = (props) => {
+          const {id,collection,document,params} = props ?? {};
+
+          return  deleteArtifactDocument(id,collection,document,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteArtifactDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteArtifactDocument>>>
+
+    export type DeleteArtifactDocumentMutationError = ErrorType<ErrorBody>
+    export type DeleteArtifactDocumentMutationVariables = {id: string;collection: string;document: string;params?: DeleteArtifactDocumentParams}
+
+    /**
+ * Scope: write.
+ * @summary Delete a document
+ */
+export const useDeleteArtifactDocument = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteArtifactDocument>>, TError,DeleteArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteArtifactDocument>>,
+        TError,
+        DeleteArtifactDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteArtifactDocumentMutationOptions(options), queryClient);
+    }
+
+export const getGetArtifactDocumentUrl = (id: string,
+    collection: string,
+    document: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/documents/${encodeURIComponent(String(collection))}/${encodeURIComponent(String(document))}`
+}
+
+/**
+ * Scope: read.
+ * @summary Get a document
+ */
+export const getArtifactDocument = async (id: string,
+    collection: string,
+    document: string, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactDocument> => {
+
+  return orvalFetch<ArtifactDocument>(getGetArtifactDocumentUrl(id,collection,document),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetArtifactDocumentQueryKey = (id: string,
+    collection: string,
+    document: string,) => {
+    return [
+    `/api/artifacts/${id}/documents/${collection}/${document}`
+    ] as const;
+    }
+
+
+export const getGetArtifactDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getArtifactDocument>>, TError = ErrorType<ErrorBody>>(id: string,
+    collection: string,
+    document: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetArtifactDocumentQueryKey(id,collection,document);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getArtifactDocument>>> = ({ signal }) => getArtifactDocument(id,collection,document, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && collection !== null && collection !== undefined && document !== null && document !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetArtifactDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getArtifactDocument>>>
+export type GetArtifactDocumentQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read.
+ * @summary Get a document
+ */
+export function useGetArtifactDocument<TData = Awaited<ReturnType<typeof getArtifactDocument>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    collection: string,
+    document: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArtifactDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getArtifactDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a document
+ */
+export function useGetArtifactDocument<TData = Awaited<ReturnType<typeof getArtifactDocument>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    collection: string,
+    document: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getArtifactDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getArtifactDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a document
+ */
+export function useGetArtifactDocument<TData = Awaited<ReturnType<typeof getArtifactDocument>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    collection: string,
+    document: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary Get a document
+ */
+export function useGetArtifactDocument<TData = Awaited<ReturnType<typeof getArtifactDocument>>, TError = ErrorType<ErrorBody>>(
+ id: string,
+    collection: string,
+    document: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArtifactDocument>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetArtifactDocumentQueryOptions(id,collection,document,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateArtifactDocumentUrl = (id: string,
+    collection: string,
+    document: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/documents/${encodeURIComponent(String(collection))}/${encodeURIComponent(String(document))}`
+}
+
+/**
+ * Scope: write. Fields that data doesn't name stay as they are.
+ * @summary Replace some top-level fields of a document
+ */
+export const updateArtifactDocument = async (id: string,
+    collection: string,
+    document: string,
+    documentRequest: DocumentRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactDocument> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactDocument>(getUpdateArtifactDocumentUrl(id,collection,document),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(documentRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateArtifactDocumentMutationKey = () => ['updateArtifactDocument'] as const;
+
+export const getUpdateArtifactDocumentMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateArtifactDocument>>, TError,UpdateArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateArtifactDocument>>, TError,UpdateArtifactDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateArtifactDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateArtifactDocument>>, UpdateArtifactDocumentMutationVariables> = (props) => {
+          const {id,collection,document,data} = props ?? {};
+
+          return  updateArtifactDocument(id,collection,document,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateArtifactDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof updateArtifactDocument>>>
+    export type UpdateArtifactDocumentMutationBody = DocumentRequest
+    export type UpdateArtifactDocumentMutationError = ErrorType<ErrorBody>
+    export type UpdateArtifactDocumentMutationVariables = {id: string;collection: string;document: string;data: DocumentRequest}
+
+    /**
+ * Scope: write. Fields that data doesn't name stay as they are.
+ * @summary Replace some top-level fields of a document
+ */
+export const useUpdateArtifactDocument = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateArtifactDocument>>, TError,UpdateArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateArtifactDocument>>,
+        TError,
+        UpdateArtifactDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateArtifactDocumentMutationOptions(options), queryClient);
+    }
+
+export const getSetArtifactDocumentUrl = (id: string,
+    collection: string,
+    document: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/documents/${encodeURIComponent(String(collection))}/${encodeURIComponent(String(document))}`
+}
+
+/**
+ * Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+ * @summary Create or replace a document
+ */
+export const setArtifactDocument = async (id: string,
+    collection: string,
+    document: string,
+    documentRequest: DocumentRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactDocument> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactDocument>(getSetArtifactDocumentUrl(id,collection,document),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(documentRequest)
+  }
+);}
+
+
+
+
+
+export const getSetArtifactDocumentMutationKey = () => ['setArtifactDocument'] as const;
+
+export const getSetArtifactDocumentMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setArtifactDocument>>, TError,SetArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setArtifactDocument>>, TError,SetArtifactDocumentMutationVariables, TContext> => {
+
+const mutationKey = getSetArtifactDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setArtifactDocument>>, SetArtifactDocumentMutationVariables> = (props) => {
+          const {id,collection,document,data} = props ?? {};
+
+          return  setArtifactDocument(id,collection,document,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetArtifactDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof setArtifactDocument>>>
+    export type SetArtifactDocumentMutationBody = DocumentRequest
+    export type SetArtifactDocumentMutationError = ErrorType<ErrorBody>
+    export type SetArtifactDocumentMutationVariables = {id: string;collection: string;document: string;data: DocumentRequest}
+
+    /**
+ * Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+ * @summary Create or replace a document
+ */
+export const useSetArtifactDocument = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setArtifactDocument>>, TError,SetArtifactDocumentMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setArtifactDocument>>,
+        TError,
+        SetArtifactDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetArtifactDocumentMutationOptions(options), queryClient);
     }
 
 export const getAddArtifactVersionUrl = (id: string,

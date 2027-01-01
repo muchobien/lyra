@@ -201,8 +201,8 @@ func (q *Queries) CountRunsByStatus(ctx context.Context) ([]CountRunsByStatusRow
 }
 
 const createArtifact = `-- name: CreateArtifact :exec
-INSERT INTO artifacts (id, repo, pull, name, title, description, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO artifacts (id, repo, pull, name, title, description, database, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateArtifactParams struct {
@@ -212,6 +212,7 @@ type CreateArtifactParams struct {
 	Name        string         `json:"name"`
 	Title       string         `json:"title"`
 	Description string         `json:"description"`
+	Database    bool           `json:"database"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 }
@@ -224,6 +225,7 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 		arg.Name,
 		arg.Title,
 		arg.Description,
+		arg.Database,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -1255,6 +1257,21 @@ func (q *Queries) DeleteArtifact(ctx context.Context, id string) (int64, error) 
 	return result.RowsAffected()
 }
 
+const deleteArtifactDocument = `-- name: DeleteArtifactDocument :exec
+DELETE FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?
+`
+
+type DeleteArtifactDocumentParams struct {
+	ArtifactID string `json:"artifact_id"`
+	Collection string `json:"collection"`
+	ID         string `json:"id"`
+}
+
+func (q *Queries) DeleteArtifactDocument(ctx context.Context, arg DeleteArtifactDocumentParams) error {
+	_, err := q.db.ExecContext(ctx, deleteArtifactDocument, arg.ArtifactID, arg.Collection, arg.ID)
+	return err
+}
+
 const deleteArtifactVersion = `-- name: DeleteArtifactVersion :execrows
 DELETE FROM artifact_versions WHERE artifact_id = ? AND number = ?
 `
@@ -1623,7 +1640,7 @@ func (q *Queries) DeleteVariable(ctx context.Context, arg DeleteVariableParams) 
 }
 
 const getArtifact = `-- name: GetArtifact :one
-SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts WHERE id = ?
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at, "database", data_revision FROM artifacts WHERE id = ?
 `
 
 func (q *Queries) GetArtifact(ctx context.Context, id string) (Artifact, error) {
@@ -1637,6 +1654,57 @@ func (q *Queries) GetArtifact(ctx context.Context, id string) (Artifact, error) 
 		&i.Title,
 		&i.Description,
 		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Database,
+		&i.DataRevision,
+	)
+	return i, err
+}
+
+const getArtifactDataUsage = `-- name: GetArtifactDataUsage :one
+SELECT COUNT(*) AS documents, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS size
+FROM artifact_documents WHERE artifact_id = ?
+`
+
+type GetArtifactDataUsageRow struct {
+	Documents int64 `json:"documents"`
+	Size      int64 `json:"size"`
+}
+
+func (q *Queries) GetArtifactDataUsage(ctx context.Context, artifactID string) (GetArtifactDataUsageRow, error) {
+	row := q.db.QueryRowContext(ctx, getArtifactDataUsage, artifactID)
+	var i GetArtifactDataUsageRow
+	err := row.Scan(&i.Documents, &i.Size)
+	return i, err
+}
+
+const getArtifactDocument = `-- name: GetArtifactDocument :one
+SELECT artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?
+`
+
+type GetArtifactDocumentParams struct {
+	ArtifactID string `json:"artifact_id"`
+	Collection string `json:"collection"`
+	ID         string `json:"id"`
+}
+
+func (q *Queries) GetArtifactDocument(ctx context.Context, arg GetArtifactDocumentParams) (ArtifactDocument, error) {
+	row := q.db.QueryRowContext(ctx, getArtifactDocument, arg.ArtifactID, arg.Collection, arg.ID)
+	var i ArtifactDocument
+	err := row.Scan(
+		&i.ArtifactID,
+		&i.Collection,
+		&i.ID,
+		&i.Data,
+		&i.Size,
+		&i.Revision,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1911,7 +1979,7 @@ func (q *Queries) GetOwner(ctx context.Context, name string) (Owner, error) {
 }
 
 const getPullArtifact = `-- name: GetPullArtifact :one
-SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts WHERE repo = ? AND pull = ? AND name = ? AND pull != 0
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at, "database", data_revision FROM artifacts WHERE repo = ? AND pull = ? AND name = ? AND pull != 0
 `
 
 type GetPullArtifactParams struct {
@@ -1933,6 +2001,8 @@ func (q *Queries) GetPullArtifact(ctx context.Context, arg GetPullArtifactParams
 		&i.Pinned,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Database,
+		&i.DataRevision,
 	)
 	return i, err
 }
@@ -2822,6 +2892,55 @@ func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifact
 	return items, nil
 }
 
+const listArtifactDocuments = `-- name: ListArtifactDocuments :many
+SELECT artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at FROM artifact_documents
+WHERE artifact_id = ?1 AND (?2 = '' OR collection = ?2)
+ORDER BY collection, id
+`
+
+type ListArtifactDocumentsParams struct {
+	ArtifactID string      `json:"artifact_id"`
+	Collection interface{} `json:"collection"`
+}
+
+func (q *Queries) ListArtifactDocuments(ctx context.Context, arg ListArtifactDocumentsParams) ([]ArtifactDocument, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactDocuments, arg.ArtifactID, arg.Collection)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactDocument
+	for rows.Next() {
+		var i ArtifactDocument
+		if err := rows.Scan(
+			&i.ArtifactID,
+			&i.Collection,
+			&i.ID,
+			&i.Data,
+			&i.Size,
+			&i.Revision,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.Machine,
+			&i.Chat,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArtifactHashes = `-- name: ListArtifactHashes :many
 SELECT DISTINCT artifact_files.sha256
 FROM artifact_files JOIN artifact_versions ON artifact_versions.id = artifact_files.version_id
@@ -2894,7 +3013,7 @@ func (q *Queries) ListArtifactVersions(ctx context.Context, artifactID string) (
 }
 
 const listArtifacts = `-- name: ListArtifacts :many
-SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at FROM artifacts ORDER BY pinned DESC, updated_at DESC, id
+SELECT id, repo, pull, name, title, description, pinned, created_at, updated_at, "database", data_revision FROM artifacts ORDER BY pinned DESC, updated_at DESC, id
 `
 
 func (q *Queries) ListArtifacts(ctx context.Context) ([]Artifact, error) {
@@ -2916,6 +3035,8 @@ func (q *Queries) ListArtifacts(ctx context.Context) ([]Artifact, error) {
 			&i.Pinned,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Database,
+			&i.DataRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -4847,6 +4968,17 @@ func (q *Queries) MergePull(ctx context.Context, arg MergePullParams) error {
 	return err
 }
 
+const nextArtifactDataRevision = `-- name: NextArtifactDataRevision :one
+UPDATE artifacts SET data_revision = data_revision + 1 WHERE id = ? RETURNING data_revision
+`
+
+func (q *Queries) NextArtifactDataRevision(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, nextArtifactDataRevision, id)
+	var data_revision int64
+	err := row.Scan(&data_revision)
+	return data_revision, err
+}
+
 const pushDeviceFailed = `-- name: PushDeviceFailed :exec
 UPDATE push_devices SET error = ? WHERE id = ?
 `
@@ -5058,6 +5190,73 @@ func (q *Queries) SavePushDevice(ctx context.Context, arg SavePushDeviceParams) 
 		&i.CreatedAt,
 		&i.SentAt,
 		&i.Error,
+	)
+	return i, err
+}
+
+const setArtifactDocument = `-- name: SetArtifactDocument :one
+INSERT INTO artifact_documents
+	(artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at)
+VALUES (
+	?1, ?2, ?3, ?4, ?5, ?6,
+	?7, ?8, ?9, ?10, ?11, ?12,
+	?13, ?13
+)
+ON CONFLICT (artifact_id, collection, id) DO UPDATE SET
+	data = excluded.data, size = excluded.size, revision = excluded.revision, user = excluded.user,
+	via = excluded.via, agent = excluded.agent, session = excluded.session, machine = excluded.machine,
+	chat = excluded.chat, updated_at = excluded.updated_at
+RETURNING artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at
+`
+
+type SetArtifactDocumentParams struct {
+	ArtifactID string    `json:"artifact_id"`
+	Collection string    `json:"collection"`
+	ID         string    `json:"id"`
+	Data       string    `json:"data"`
+	Size       int64     `json:"size"`
+	Revision   int64     `json:"revision"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	Now        time.Time `json:"now"`
+}
+
+func (q *Queries) SetArtifactDocument(ctx context.Context, arg SetArtifactDocumentParams) (ArtifactDocument, error) {
+	row := q.db.QueryRowContext(ctx, setArtifactDocument,
+		arg.ArtifactID,
+		arg.Collection,
+		arg.ID,
+		arg.Data,
+		arg.Size,
+		arg.Revision,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.Machine,
+		arg.Chat,
+		arg.Now,
+	)
+	var i ArtifactDocument
+	err := row.Scan(
+		&i.ArtifactID,
+		&i.Collection,
+		&i.ID,
+		&i.Data,
+		&i.Size,
+		&i.Revision,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -5567,13 +5766,14 @@ func (q *Queries) TouchTask(ctx context.Context, arg TouchTaskParams) error {
 }
 
 const updateArtifact = `-- name: UpdateArtifact :exec
-UPDATE artifacts SET title = ?, description = ?, pinned = ?, updated_at = ? WHERE id = ?
+UPDATE artifacts SET title = ?, description = ?, pinned = ?, database = ?, updated_at = ? WHERE id = ?
 `
 
 type UpdateArtifactParams struct {
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
 	Pinned      bool      `json:"pinned"`
+	Database    bool      `json:"database"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	ID          string    `json:"id"`
 }
@@ -5583,6 +5783,7 @@ func (q *Queries) UpdateArtifact(ctx context.Context, arg UpdateArtifactParams) 
 		arg.Title,
 		arg.Description,
 		arg.Pinned,
+		arg.Database,
 		arg.UpdatedAt,
 		arg.ID,
 	)

@@ -27,6 +27,7 @@ type artifactPublishOptions struct {
 	note        string
 	commit      string
 	template    string
+	database    bool
 }
 
 func (app *app) artifactCommand() *cobra.Command {
@@ -37,6 +38,7 @@ func (app *app) artifactCommand() *cobra.Command {
 		app.artifactViewCommand(),
 		app.artifactEditCommand(),
 		app.artifactDeleteCommand(),
+		app.artifactDataCommand(),
 		app.artifactTemplatesCommand(),
 	)
 	return artifact
@@ -61,6 +63,9 @@ With --template, the page is built from a template: pass a directory with the im
 the page uses and, for the text, a data.json that fits the template's schema. A template that
 needs no files also takes the JSON file itself. lyra artifact templates lists them.
 
+With --database, the artifact keeps documents that lyra artifact data reads and writes. They
+belong to the artifact, so a new version keeps them, and keeps the database on without the flag.
+
 The output's url always serves the latest version; each entry of versions, newest first, has
 a url that never changes.`,
 		Args: ExactArgs(1),
@@ -84,6 +89,7 @@ a url that never changes.`,
 	flags.StringVarP(&options.note, "note", "n", "", "what changed in this version")
 	flags.StringVar(&options.commit, "commit", "", "commit this version is for (default: the pull request's head)")
 	flags.StringVar(&options.template, "template", "", "build the page from a template of lyra artifact templates")
+	flags.BoolVar(&options.database, "database", false, "turn on the artifact's database")
 	publish.MarkFlagsMutuallyExclusive("id", "repo")
 	publish.MarkFlagsMutuallyExclusive("id", "pr")
 	publish.MarkFlagsMutuallyExclusive("id", "name")
@@ -146,6 +152,7 @@ func (app *app) sendArtifact(
 			Description: &options.description,
 			Note:        &options.note,
 			Commit:      &options.commit,
+			Database:    &options.database,
 		}
 		return app.client.streaming.AddArtifactVersionWithBody(cmd.Context(), options.id, &params, contentType, content)
 	}
@@ -157,6 +164,7 @@ func (app *app) sendArtifact(
 		Description: &options.description,
 		Note:        &options.note,
 		Commit:      &options.commit,
+		Database:    &options.database,
 	}
 	return app.client.streaming.PublishArtifactWithBody(cmd.Context(), &params, contentType, content)
 }
@@ -292,10 +300,10 @@ func (app *app) artifactViewCommand() *cobra.Command {
 
 func (app *app) artifactEditCommand() *cobra.Command {
 	var title, description string
-	var pinned bool
+	var pinned, database bool
 	edit := &cobra.Command{
 		Use:   "edit <id>",
-		Short: "Change an artifact's title or description, or pin it",
+		Short: "Change an artifact's title or description, pin it, or turn its database on or off",
 		Args:  ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var changes lyraapi.EditArtifactRequest
@@ -308,8 +316,11 @@ func (app *app) artifactEditCommand() *cobra.Command {
 			if cmd.Flags().Changed("pin") {
 				changes.Pinned = &pinned
 			}
+			if cmd.Flags().Changed("database") {
+				changes.Database = &database
+			}
 			if changes == (lyraapi.EditArtifactRequest{}) {
-				return UsageError{errors.New("nothing to change; pass --title, --description or --pin")}
+				return UsageError{errors.New("nothing to change; pass --title, --description, --pin or --database")}
 			}
 			return app.show(cmd)(app.client.api.EditArtifact(cmd.Context(), args[0], changes))
 		},
@@ -318,6 +329,7 @@ func (app *app) artifactEditCommand() *cobra.Command {
 	flags.StringVarP(&title, "title", "t", "", "title")
 	flags.StringVarP(&description, "description", "d", "", "description")
 	flags.BoolVar(&pinned, "pin", false, "list the artifact first (--pin=false to unpin)")
+	flags.BoolVar(&database, "database", false, "turn on its database (--database=false hides the documents)")
 	return edit
 }
 

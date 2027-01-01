@@ -50,6 +50,7 @@ type ArtifactDetails struct {
 	Description string `query:"description" doc:"Empty keeps the current one."`
 	Note        string `query:"note" doc:"What changed in this version."`
 	Commit      string `query:"commit" doc:"Commit this version is for; defaults to the pull request's head."`
+	Database    bool   `query:"database" doc:"Turns on the artifact's database; false keeps it as it is."`
 }
 
 type publishArtifactInput struct {
@@ -91,6 +92,7 @@ type editArtifactRequest struct {
 	Title       *string `json:"title,omitzero"`
 	Description *string `json:"description,omitzero"`
 	Pinned      *bool   `json:"pinned,omitzero" doc:"Pinned artifacts are listed first."`
+	Database    *bool   `json:"database,omitzero" doc:"Turning it off keeps the documents, out of reach."`
 }
 
 type editArtifactInput struct {
@@ -243,6 +245,7 @@ func (s *Server) publishArtifact(
 		}
 	}
 	artifact.Description = details.Description
+	artifact.Database = details.Database
 	for _, text := range []string{details.Description, details.Note} {
 		if err := checkText(nil, &text); err != nil {
 			return err
@@ -471,6 +474,9 @@ func (s *Server) handleEditArtifact(r *http.Request, input *editArtifactInput) (
 	}
 	if input.Body.Pinned != nil {
 		artifact.Pinned = *input.Body.Pinned
+	}
+	if input.Body.Database != nil {
+		artifact.Database = *input.Body.Database
 	}
 	if err := checkText(&artifact.Title, &artifact.Description); err != nil {
 		return nil, err

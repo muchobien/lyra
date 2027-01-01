@@ -20,6 +20,7 @@ type Artifact struct {
 	Title       string            `json:"title"`
 	Description string            `json:"description"`
 	Pinned      bool              `json:"pinned"`
+	Database    bool              `json:"database" doc:"Whether the artifact keeps documents."`
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	URL         string            `json:"url" doc:"Serves the latest version."`
@@ -69,6 +70,7 @@ func artifactFromRow(row queries.Artifact) Artifact {
 		Title:       row.Title,
 		Description: row.Description,
 		Pinned:      row.Pinned,
+		Database:    row.Database,
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
 		Versions:    []ArtifactVersion{},
@@ -145,6 +147,7 @@ func createArtifact(ctx context.Context, q *queries.Queries, artifact Artifact) 
 		Name:        artifact.Name,
 		Title:       artifact.Title,
 		Description: artifact.Description,
+		Database:    artifact.Database,
 		CreatedAt:   artifact.CreatedAt,
 		UpdatedAt:   artifact.UpdatedAt,
 	})
@@ -175,6 +178,9 @@ func publishedArtifact(ctx context.Context, q *queries.Queries, wanted Artifact)
 	if wanted.Description != "" {
 		existing.Description = wanted.Description
 	}
+	if wanted.Database {
+		existing.Database = true
+	}
 	existing.UpdatedAt = now()
 	return existing, updateArtifact(ctx, q, existing)
 }
@@ -184,6 +190,7 @@ func updateArtifact(ctx context.Context, q *queries.Queries, artifact Artifact) 
 		Title:       artifact.Title,
 		Description: artifact.Description,
 		Pinned:      artifact.Pinned,
+		Database:    artifact.Database,
 		UpdatedAt:   artifact.UpdatedAt,
 		ID:          artifact.ID,
 	})
@@ -282,13 +289,14 @@ func (s *Store) ImportArtifactVersion(
 ) (Artifact, error) {
 	var imported Artifact
 	err := s.inTx(ctx, func(q *queries.Queries) error {
-		_, err := getArtifact(ctx, q, artifact.ID)
+		existing, err := getArtifact(ctx, q, artifact.ID)
 		if errors.Is(err, ErrNotFound) {
 			_, err = createArtifact(ctx, q, artifact)
 		}
 		if err != nil {
 			return err
 		}
+		artifact.Database = existing.Database
 		if err := updateArtifact(ctx, q, artifact); err != nil {
 			return err
 		}
