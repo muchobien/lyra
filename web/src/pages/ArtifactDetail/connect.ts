@@ -1,5 +1,5 @@
 import { useContext, type SubmitEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { IdentityContext } from "@/api";
 import {
@@ -17,6 +17,7 @@ export function useConnect({ id }: ArtifactDetailProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const identity = useContext(IdentityContext);
+  const { tab = "page" } = useSearch({ from: "/artifacts/$id" });
   const artifact = useGetArtifact(id);
 
   const canWrite =
@@ -68,5 +69,5 @@ export function useConnect({ id }: ArtifactDetailProps) {
     removing.mutate({ id });
   }
 
-  return { artifact, canWrite, editing, removing, retry, togglePinned, submitEdit, remove };
+  return { artifact, tab, canWrite, editing, removing, retry, togglePinned, submitEdit, remove };
 }

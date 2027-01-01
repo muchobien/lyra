@@ -1,0 +1,18 @@
+.lyra-artifact-data-row {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  & summary {
+    cursor: pointer;
+    line-height: var(--control-height);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & [open] summary span {
+    display: none;
+  }
+  & pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
