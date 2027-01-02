@@ -78,6 +78,8 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
 	s.registerArtifacts(api)
+	s.registerArtifactComments(api)
+	s.registerArtifactMessages(api)
 	s.registerArtifactDocuments(api)
 	s.registerRuns(api)
 	s.registerActionsSettings(api)
@@ -763,6 +765,43 @@ func (s *Server) registerArtifacts(api huma.API) {
 		Tags: tags, Summary: "Delete a version of an artifact",
 		Description: "Scope: write. The only version left can't be deleted.",
 	}, s.handleDeleteArtifactVersion)
+}
+
+func (s *Server) registerArtifactComments(api huma.API) {
+	tags := []string{"Artifacts"}
+	comments := "/api/artifacts/{id}/comments"
+	register(api, huma.Operation{
+		OperationID: "listArtifactComments", Method: http.MethodGet, Path: comments, Tags: tags,
+		Summary: "List an artifact's comments, oldest first", Description: "Scope: read.",
+	}, s.handleListArtifactComments)
+	register(api, huma.Operation{
+		OperationID: "commentArtifact", Method: http.MethodPost, Path: comments, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Comment on a version of an artifact", Description: "Scope: write.",
+	}, s.handleCommentArtifact)
+}
+
+func (s *Server) registerArtifactMessages(api huma.API) {
+	tags := []string{"Artifacts"}
+	message := "/api/artifacts/{id}/message"
+	register(api, huma.Operation{
+		OperationID: "challengeArtifactMessage", Method: http.MethodPost, Path: message + "/challenge", Tags: tags,
+		Summary: "Ask for the signature that sending a comment to an artifact's chat needs",
+		Description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, " +
+			"within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was " +
+			"published by no chat or by another one, the comment isn't the caller's, or another one is waiting.",
+	}, s.handleChallengeArtifactMessage)
+	register(api, huma.Operation{
+		OperationID: "sendArtifactMessage", Method: http.MethodPost, Path: message, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Send a comment to the chat that published an artifact",
+		Description: "Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and " +
+			"sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.",
+	}, s.handleSendArtifactMessage)
+	register(api, huma.Operation{
+		OperationID: "answerArtifactMessage", Method: http.MethodPut, Path: message, Tags: tags,
+		Summary: "Take a waiting comment to deliver it, or say why it failed",
+		Description: "Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. " +
+			"With reason, a taken one is marked as failed.",
+	}, s.handleAnswerArtifactMessage)
 }
 
 func (s *Server) registerArtifactDocuments(api huma.API) {

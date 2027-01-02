@@ -43,6 +43,11 @@ page also pins, edits and deletes it, and deletes single versions. An artifact w
 [database](artifacts.md#database) has a Data tab there, which lists its documents, deletes them
 and exports them as JSON.
 
+An artifact's own page has its [comments](artifacts.md#comments) under the frame, and a form to comment on
+the version shown. When a chat published the latest version, a second button
+[sends the comment](artifacts.md#sending-a-comment-to-its-chat) to it, and each sent comment says whether it arrived.
+New versions, comments and replies appear without reloading.
+
 Go renders Markdown without raw HTML, highlights source with Chroma and parses diffs.
 Diffs offer unified and split layouts; narrow screens use unified layout. Large diffs
 are expanded on demand. Binary files have a separate state.

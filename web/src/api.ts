@@ -4,6 +4,8 @@ export { APIError, request } from "./api/transport";
 export type {
   Actor,
   Artifact,
+  ArtifactComment,
+  ArtifactVersion,
   MeView as Identity,
   RepoView as Repository,
   OwnerGroup as Owner,

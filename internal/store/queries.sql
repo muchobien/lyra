@@ -344,6 +344,46 @@ SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?;
 -- name: ListAllArtifactFiles :many
 SELECT DISTINCT sha256, size FROM artifact_files ORDER BY sha256;
 
+-- name: CreateArtifactComment :one
+INSERT INTO artifact_comments
+	(artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: ListArtifactComments :many
+SELECT * FROM artifact_comments WHERE artifact_id = ? ORDER BY id;
+
+-- name: GetArtifactComment :one
+SELECT * FROM artifact_comments WHERE artifact_id = ? AND id = ?;
+
+-- name: ListArtifactMessages :many
+SELECT artifact_messages.*
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_comments.artifact_id = ?;
+
+-- name: SetArtifactMessage :exec
+INSERT OR REPLACE INTO artifact_messages (comment_id, machine, chat, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: AnswerArtifactMessage :exec
+UPDATE artifact_messages SET state = ?, reason = ? WHERE id = ?;
+
+-- name: SetArtifactMessageAnswer :exec
+UPDATE artifact_messages SET answer_event = sqlc.arg(answer_event)
+WHERE state = 'sent' AND answer_event = 0
+	AND artifact_messages.machine = sqlc.arg(machine) AND artifact_messages.chat = sqlc.arg(chat)
+	AND comment_id IN (SELECT id FROM artifact_comments WHERE artifact_id = sqlc.arg(artifact_id));
+
+-- name: ListAnsweredUsers :many
+SELECT DISTINCT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.answer_event = sqlc.arg(event);
+
+-- name: ListUndeliveredUsers :many
+SELECT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.id = sqlc.arg(message) AND artifact_messages.state = 'failed';
+
 -- name: ListArtifactDocuments :many
 SELECT * FROM artifact_documents
 WHERE artifact_id = sqlc.arg(artifact_id) AND (sqlc.arg(collection) = '' OR collection = sqlc.arg(collection))

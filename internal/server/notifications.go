@@ -27,6 +27,7 @@ const (
 	pushFinished = "finished"
 	pushPasskey  = "passkey"
 	pushReview   = "review"
+	pushArtifact = "artifact"
 
 	pushSettle   = 3 * time.Second
 	pushMaxAge   = time.Hour
@@ -212,6 +213,25 @@ func (s *Server) assignedTitle(event store.Event, item store.Item) string {
 	return "New task for " + strings.Join(assignees, ", ")
 }
 
+func artifactNotification(event store.Event) (notification, error) {
+	var data struct {
+		Artifact string `json:"artifact"`
+		Machine  string `json:"machine"`
+		Title    string `json:"title"`
+	}
+	if err := json.Unmarshal(event.Data, &data); err != nil {
+		return notification{}, err
+	}
+	title := map[string]string{
+		"artifact.published":      "New version from " + event.Actor.Machine,
+		"artifact.commented":      "Reply from " + event.Actor.Machine,
+		"artifact.message_failed": "Couldn't send a comment to " + data.Machine,
+	}[event.Action]
+	return notification{
+		Title: title, Body: data.Title, URL: "/artifacts/" + data.Artifact, Tag: "artifact " + data.Artifact,
+	}, nil
+}
+
 func (s *Server) notificationFor(ctx context.Context, event store.Event) (string, notification, error) {
 	kind := map[string]string{
 		"issue.opened":        pushAssigned,
@@ -221,6 +241,10 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 		"issue.closed":        pushFinished,
 		passkeyAdded:          pushPasskey,
 		reviewFailed:          pushReview,
+
+		"artifact.published":      pushArtifact,
+		"artifact.commented":      pushArtifact,
+		"artifact.message_failed": pushArtifact,
 	}[event.Action]
 	if kind == "" || time.Since(event.At) > pushMaxAge {
 		return "", notification{}, nil
@@ -232,6 +256,10 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 			URL:   "/settings?section=passkeys",
 			Tag:   pushPasskey,
 		}, nil
+	}
+	if kind == pushArtifact {
+		message, err := artifactNotification(event)
+		return kind, message, err
 	}
 	if kind == pushReview {
 		pull, err := s.store.Item(ctx, kindPull, event.Repo, event.Item)
@@ -287,7 +315,17 @@ func (s *Server) notificationFor(ctx context.Context, event store.Event) (string
 }
 
 func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []store.PushDevice) error {
+	senders := []string{}
+	if strings.HasPrefix(event.Action, "artifact.") {
+		var err error
+		if senders, err = s.store.ArtifactSenders(ctx, event); err != nil {
+			return err
+		}
+	}
 	wanted := slices.DeleteFunc(slices.Clone(devices), func(device store.PushDevice) bool {
+		if strings.HasPrefix(event.Action, "artifact.") {
+			return !slices.Contains(senders, device.User)
+		}
 		if event.Action == passkeyAdded || event.Action == reviewFailed {
 			return device.User != event.Actor.User
 		}
@@ -307,7 +345,8 @@ func (s *Server) notifyEvent(ctx context.Context, event store.Event, devices []s
 	}
 	var sending sync.WaitGroup
 	for _, device := range wanted {
-		if kind == pushPasskey || kind == pushReview || slices.Contains(device.Events, kind) {
+		always := kind == pushPasskey || kind == pushReview || kind == pushArtifact
+		if always || slices.Contains(device.Events, kind) {
 			sending.Go(func() { s.pushWithRetries(ctx, key, device, message) })
 		}
 	}

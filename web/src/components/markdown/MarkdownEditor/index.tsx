@@ -10,6 +10,7 @@ export function MarkdownEditor({
   onChange,
   required = false,
   placeholder = "Write with Markdown…",
+  maxLength = 65536,
 }: EditorProps) {
   const { preview, change, edit, showPreview } = useLogic({ onChange });
   return (
@@ -30,7 +31,7 @@ export function MarkdownEditor({
         onChange={change}
         placeholder={placeholder}
         required={required}
-        maxLength={65536}
+        maxLength={maxLength}
         hidden={preview}
       />
       {preview && (

@@ -127,6 +127,45 @@ repository deletes its artifacts.
 An upload holds at most 100 MiB in 20,000 files. Each distinct file is stored once in
 [storage](operations.md#storage), however many versions contain it, and removed when none does.
 
+## Comments
+
+An artifact's page in Lyra, the `lyra_url` in what `lyra artifact publish` and `view` print, takes comments
+about the version it shows. So does the command:
+
+```sh
+lyra artifact comment <artifact> --body "The totals on the second chart are wrong"
+lyra artifact comments <artifact>
+```
+
+They follow the artifact's permissions: reading needs `read` and commenting needs `write`. The published
+page doesn't show them and can't add any. A comment holds at most 10,000 characters of Markdown.
+
+Deleting a version keeps its comments, and deleting the artifact deletes them. When a deleted version's
+number is used again, `version_id` tells which of the two a comment is about.
+
+### Sending a comment to its chat
+
+Each version records the machine and chat that published it. A comment can be sent to the chat that
+published the latest version, also when it's about an older one:
+
+- **Signing:** sending needs the signature of a [passkey](authentication.md#passkeys) for
+  that artifact, chat and text, good once and within 5 minutes. A new comment is saved and sent together, so a
+  refused signature saves nothing.
+- **What can be sent:** a new comment, or an earlier one by the same login, as often as needed. Comments by
+  agents can't be sent.
+- **When it's refused (HTTP 409):** the latest version has no recorded chat or machine, another chat published
+  since the page was read, or another comment on the artifact is still waiting.
+- **Delivery:** `lyra machine watch` on the chat's machine takes it once and sends it, also when the chat had
+  finished. One that isn't taken within 10 minutes expires. When the chat can't continue, the comment stays with
+  the reason, and no other chat starts.
+- **What the agent may do:** publish a new version of that artifact and reply with a comment. The message tells it
+  to ask the user in the chat about anything else.
+- **Notifications:** the devices of the login are [told](notifications.md#what-is-sent) when the comment can't be
+  delivered, and when that chat publishes a version or replies.
+
+The comment's `message` says where it went and its state: `waiting`, `sent`, `failed` with the `reason`, or
+`expired`. Only the last time it was sent is kept.
+
 ## Database
 
 An artifact published with `--database` keeps documents: JSON objects, each in a collection.
@@ -203,5 +242,7 @@ artifact outside any repository, and refuses a version that already exists. The 
 
 ## Events
 
-Publishing, editing and deleting record `artifact.published`, `artifact.edited` and
-`artifact.deleted` in the [event log](events.md).
+Publishing, editing, deleting and commenting record `artifact.published`, `artifact.edited`,
+`artifact.deleted` and `artifact.commented`, which includes the text, in the [event log](events.md). Sending a
+comment to its chat records `artifact.message_requested`, also with the text, then `artifact.message_sent` and, when
+it couldn't be delivered, `artifact.message_failed` with the reason.

@@ -24,6 +24,7 @@ type Artifact struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	URL         string            `json:"url" doc:"Serves the latest version."`
+	LyraURL     string            `json:"lyra_url" doc:"Its page in Lyra, with its comments."`
 	Versions    []ArtifactVersion `json:"versions" doc:"Newest first."`
 }
 
@@ -275,7 +276,10 @@ func (s *Store) PublishArtifact(
 			Version:  version.Number,
 		}
 		eventID, err = addEvent(ctx, q, "artifact.published", published.Repo, published.Pull, actor, data)
-		return err
+		if err != nil {
+			return err
+		}
+		return answerArtifactMessages(ctx, q, actor, published.ID, eventID)
 	})
 	return published, eventID, err
 }

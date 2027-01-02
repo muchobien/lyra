@@ -128,7 +128,8 @@ func (s *Server) artifactHostURL(id string) string {
 	return s.artifactsURL.Scheme + "://" + id + "." + s.artifactsURL.Host + "/"
 }
 
-func (s *Server) artifactLinks(artifact store.Artifact) store.Artifact {
+func (s *Server) artifactLinks(r *http.Request, artifact store.Artifact) store.Artifact {
+	artifact.LyraURL = baseURL(r) + "/artifacts/" + artifact.ID
 	artifact.URL = s.artifactHostURL(artifact.ID)
 	for index := range artifact.Versions {
 		artifact.Versions[index].URL = s.artifactHostURL(artifact.Versions[index].ID)
@@ -166,7 +167,7 @@ func (s *Server) handleListArtifacts(r *http.Request, input *listArtifactsInput)
 			!identityFrom(r).can(scopeRead, artifact.Repo) {
 			continue
 		}
-		listed = append(listed, s.artifactLinks(artifact))
+		listed = append(listed, s.artifactLinks(r, artifact))
 	}
 	return reply(listed)
 }
@@ -176,7 +177,7 @@ func (s *Server) handleGetArtifact(r *http.Request, input *ArtifactPath) (*body[
 	if err != nil {
 		return nil, err
 	}
-	return reply(s.artifactLinks(artifact))
+	return reply(s.artifactLinks(r, artifact))
 }
 
 func (s *Server) handlePublishArtifact(w http.ResponseWriter, r *http.Request, input *publishArtifactInput) error {
@@ -266,7 +267,7 @@ func (s *Server) publishArtifact(
 	if err != nil {
 		return missing(err, "artifact not found")
 	}
-	return writeJSON(w, http.StatusCreated, artifactWrite{Artifact: s.artifactLinks(published), EventID: eventID})
+	return writeJSON(w, http.StatusCreated, artifactWrite{Artifact: s.artifactLinks(r, published), EventID: eventID})
 }
 
 func (s *Server) handleImportArtifactVersion(
@@ -306,7 +307,7 @@ func (s *Server) handleImportArtifactVersion(
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusCreated, s.artifactLinks(imported))
+	return writeJSON(w, http.StatusCreated, s.artifactLinks(r, imported))
 }
 
 func (s *Server) receiveArtifact(
@@ -488,7 +489,7 @@ func (s *Server) handleEditArtifact(r *http.Request, input *editArtifactInput) (
 	if err != nil {
 		return nil, missing(err, "artifact not found")
 	}
-	return reply(artifactWrite{Artifact: s.artifactLinks(edited), EventID: eventID})
+	return reply(artifactWrite{Artifact: s.artifactLinks(r, edited), EventID: eventID})
 }
 
 func (s *Server) handleDeleteArtifact(r *http.Request, input *ArtifactPath) (*body[deletedWithEvent], error) {

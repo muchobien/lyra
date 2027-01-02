@@ -59,6 +59,8 @@ type ceremony struct {
 	terms   store.StartTerms
 	message store.MessageTerms
 	review  store.ReviewTerms
+
+	artifactMessage store.ArtifactMessageTerms
 }
 
 type passkeyOptions struct {

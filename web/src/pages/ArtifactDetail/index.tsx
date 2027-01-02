@@ -17,6 +17,7 @@ import { FormDialog } from "@/components/forms/FormDialog";
 import { FormError } from "@/components/forms/FormError";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
+import { ArtifactComments } from "./ArtifactComments";
 import { ArtifactData } from "./ArtifactData";
 import { useConnect, type ArtifactDetailProps } from "./connect";
 
@@ -134,7 +135,11 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
       {database && tab === "data" ? (
         <ArtifactData id={id} canWrite={canWrite} />
       ) : (
-        <ArtifactPanel artifact={artifact.data} canDelete={canWrite} />
+        <ArtifactPanel artifact={artifact.data} canDelete={canWrite}>
+          {(version) => (
+            <ArtifactComments artifact={artifact.data} version={version} canWrite={canWrite} />
+          )}
+        </ArtifactPanel>
       )}
 
       {canWrite && (
@@ -166,8 +171,8 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
           >
             <p>
               {artifact.data.versions.length === 1
-                ? "Its page will be removed, and its address will stop working."
-                : `All ${artifact.data.versions.length} versions will be removed, and their addresses will stop working.`}
+                ? "Its page and comments will be removed, and its address will stop working."
+                : `All ${artifact.data.versions.length} versions and the comments will be removed, and their addresses will stop working.`}
               {database && " Its data will be deleted too."}
             </p>
           </ConfirmDialog>

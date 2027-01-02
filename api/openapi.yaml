@@ -77,6 +77,9 @@ components:
           type: string
         id:
           type: string
+        lyra_url:
+          description: Its page in Lyra, with its comments.
+          type: string
         name:
           description: Identifies the artifact within its pull request.
           type: string
@@ -114,7 +117,89 @@ components:
         - created_at
         - updated_at
         - url
+        - lyra_url
         - versions
+      type: object
+    ArtifactComment:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        body:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        message:
+          $ref: "#/components/schemas/ArtifactMessage"
+          description: Set once it was sent to the artifact's chat.
+        version:
+          description: Number of the version it is about.
+          format: int64
+          type: integer
+        version_id:
+          description: Tells versions apart when a deleted one's number is used again.
+          type: string
+      required:
+        - id
+        - version
+        - version_id
+        - body
+        - author
+        - created_at
+      type: object
+    ArtifactCommentRequest:
+      additionalProperties: false
+      properties:
+        body:
+          description: Markdown.
+          maxLength: 10000
+          type: string
+        version:
+          description: Version it is about; defaults to the latest.
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - body
+      type: object
+    ArtifactCommentWrite:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        body:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        id:
+          format: int64
+          type: integer
+        message:
+          $ref: "#/components/schemas/ArtifactMessage"
+          description: Set once it was sent to the artifact's chat.
+        version:
+          description: Number of the version it is about.
+          format: int64
+          type: integer
+        version_id:
+          description: Tells versions apart when a deleted one's number is used again.
+          type: string
+      required:
+        - event_id
+        - id
+        - version
+        - version_id
+        - body
+        - author
+        - created_at
       type: object
     ArtifactDocument:
       additionalProperties: false
@@ -147,6 +232,61 @@ components:
         - writer
         - created_at
         - updated_at
+      type: object
+    ArtifactMessage:
+      additionalProperties: false
+      properties:
+        chat:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        machine:
+          type: string
+        reason:
+          description: Why it failed.
+          type: string
+        state:
+          description: waiting, sent, failed or expired
+          type: string
+      required:
+        - id
+        - machine
+        - chat
+        - state
+        - reason
+        - created_at
+        - expires_at
+      type: object
+    ArtifactMessageTerms:
+      additionalProperties: false
+      properties:
+        body:
+          description: Text of a new comment, in Markdown.
+          maxLength: 10000
+          type: string
+        chat:
+          description: The chat that published the latest version.
+          minLength: 1
+          type: string
+        comment:
+          description: A comment of the caller to send, instead of a new one.
+          format: int64
+          minimum: 1
+          type: integer
+        version:
+          description: Version the new comment is about; needed with body.
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - chat
       type: object
     ArtifactVersion:
       additionalProperties: false
@@ -202,6 +342,9 @@ components:
           type: integer
         id:
           type: string
+        lyra_url:
+          description: Its page in Lyra, with its comments.
+          type: string
         name:
           description: Identifies the artifact within its pull request.
           type: string
@@ -240,6 +383,7 @@ components:
         - created_at
         - updated_at
         - url
+        - lyra_url
         - versions
       type: object
     Asset:
@@ -4305,6 +4449,65 @@ paths:
       summary: Change an artifact's title or description, or pin it
       tags:
         - Artifacts
+  /api/artifacts/{id}/comments:
+    get:
+      description: "Scope: read."
+      operationId: listArtifactComments
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/ArtifactComment"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List an artifact's comments, oldest first
+      tags:
+        - Artifacts
+    post:
+      description: "Scope: write."
+      operationId: commentArtifact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactCommentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactCommentWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Comment on a version of an artifact
+      tags:
+        - Artifacts
   /api/artifacts/{id}/documents:
     get:
       description: "Scope: read. Refused (409) when the artifact has no database, as are the other calls."
@@ -4508,6 +4711,101 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Create or replace a document
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/message:
+    post:
+      description: "Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires."
+      operationId: sendArtifactMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignedRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactCommentWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Send a comment to the chat that published an artifact
+      tags:
+        - Artifacts
+    put:
+      description: "Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed."
+      operationId: answerArtifactMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactCommentWrite"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Take a waiting comment to deliver it, or say why it failed
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/message/challenge:
+    post:
+      description: "Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting."
+      operationId: challengeArtifactMessage
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactMessageTerms"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasskeyOptions"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Ask for the signature that sending a comment to an artifact's chat needs
       tags:
         - Artifacts
   /api/artifacts/{id}/versions:

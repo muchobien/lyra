@@ -1,13 +1,18 @@
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { type Artifact } from "@/api";
+import { type Artifact, type ArtifactVersion } from "@/api";
 import {
   getGetArtifactQueryKey,
   getListArtifactsQueryKey,
   useDeleteArtifactVersion,
 } from "@/api/generated/lyra";
 
-export type ArtifactPanelProps = { artifact: Artifact; head?: string; canDelete?: boolean };
+export type ArtifactPanelProps = {
+  artifact: Artifact;
+  head?: string;
+  canDelete?: boolean;
+  children?: (version: ArtifactVersion) => ReactNode;
+};
 
 export function useLogic({ artifact }: Pick<ArtifactPanelProps, "artifact">) {
   const queryClient = useQueryClient();

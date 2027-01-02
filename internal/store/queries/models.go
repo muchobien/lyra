@@ -23,6 +23,21 @@ type Artifact struct {
 	DataRevision int64          `json:"data_revision"`
 }
 
+type ArtifactComment struct {
+	ID         int64     `json:"id"`
+	ArtifactID string    `json:"artifact_id"`
+	VersionID  string    `json:"version_id"`
+	Version    int64     `json:"version"`
+	Body       string    `json:"body"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type ArtifactDocument struct {
 	ArtifactID string    `json:"artifact_id"`
 	Collection string    `json:"collection"`
@@ -45,6 +60,18 @@ type ArtifactFile struct {
 	Path      string `json:"path"`
 	Size      int64  `json:"size"`
 	Sha256    string `json:"sha256"`
+}
+
+type ArtifactMessage struct {
+	ID          int64     `json:"id"`
+	CommentID   int64     `json:"comment_id"`
+	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
+	State       string    `json:"state"`
+	Reason      string    `json:"reason"`
+	AnswerEvent int64     `json:"answer_event"`
+	CreatedAt   time.Time `json:"created_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 type ArtifactVersion struct {

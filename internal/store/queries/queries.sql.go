@@ -45,6 +45,21 @@ func (q *Queries) AddItemLabel(ctx context.Context, arg AddItemLabelParams) (int
 	return result.RowsAffected()
 }
 
+const answerArtifactMessage = `-- name: AnswerArtifactMessage :exec
+UPDATE artifact_messages SET state = ?, reason = ? WHERE id = ?
+`
+
+type AnswerArtifactMessageParams struct {
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	ID     int64  `json:"id"`
+}
+
+func (q *Queries) AnswerArtifactMessage(ctx context.Context, arg AnswerArtifactMessageParams) error {
+	_, err := q.db.ExecContext(ctx, answerArtifactMessage, arg.State, arg.Reason, arg.ID)
+	return err
+}
+
 const answerMessage = `-- name: AnswerMessage :exec
 UPDATE item_messages SET state = ?, reason = ? WHERE id = ?
 `
@@ -230,6 +245,59 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const createArtifactComment = `-- name: CreateArtifactComment :one
+INSERT INTO artifact_comments
+	(artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at
+`
+
+type CreateArtifactCommentParams struct {
+	ArtifactID string    `json:"artifact_id"`
+	VersionID  string    `json:"version_id"`
+	Version    int64     `json:"version"`
+	Body       string    `json:"body"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (q *Queries) CreateArtifactComment(ctx context.Context, arg CreateArtifactCommentParams) (ArtifactComment, error) {
+	row := q.db.QueryRowContext(ctx, createArtifactComment,
+		arg.ArtifactID,
+		arg.VersionID,
+		arg.Version,
+		arg.Body,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.Machine,
+		arg.Chat,
+		arg.CreatedAt,
+	)
+	var i ArtifactComment
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.VersionID,
+		&i.Version,
+		&i.Body,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const createArtifactFile = `-- name: CreateArtifactFile :exec
@@ -1662,6 +1730,35 @@ func (q *Queries) GetArtifact(ctx context.Context, id string) (Artifact, error) 
 	return i, err
 }
 
+const getArtifactComment = `-- name: GetArtifactComment :one
+SELECT id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at FROM artifact_comments WHERE artifact_id = ? AND id = ?
+`
+
+type GetArtifactCommentParams struct {
+	ArtifactID string `json:"artifact_id"`
+	ID         int64  `json:"id"`
+}
+
+func (q *Queries) GetArtifactComment(ctx context.Context, arg GetArtifactCommentParams) (ArtifactComment, error) {
+	row := q.db.QueryRowContext(ctx, getArtifactComment, arg.ArtifactID, arg.ID)
+	var i ArtifactComment
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.VersionID,
+		&i.Version,
+		&i.Body,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getArtifactDataUsage = `-- name: GetArtifactDataUsage :one
 SELECT COUNT(*) AS documents, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS size
 FROM artifact_documents WHERE artifact_id = ?
@@ -2910,6 +3007,35 @@ func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifact
 	return items, nil
 }
 
+const listAnsweredUsers = `-- name: ListAnsweredUsers :many
+SELECT DISTINCT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.answer_event = ?1
+`
+
+func (q *Queries) ListAnsweredUsers(ctx context.Context, event int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAnsweredUsers, event)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return nil, err
+		}
+		items = append(items, user)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArtifactCollections = `-- name: ListArtifactCollections :many
 SELECT collection, COUNT(*) AS documents, CAST(MAX(revision) AS INTEGER) AS revision
 FROM artifact_documents WHERE artifact_id = ? GROUP BY collection
@@ -2931,6 +3057,46 @@ func (q *Queries) ListArtifactCollections(ctx context.Context, artifactID string
 	for rows.Next() {
 		var i ListArtifactCollectionsRow
 		if err := rows.Scan(&i.Collection, &i.Documents, &i.Revision); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactComments = `-- name: ListArtifactComments :many
+SELECT id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at FROM artifact_comments WHERE artifact_id = ? ORDER BY id
+`
+
+func (q *Queries) ListArtifactComments(ctx context.Context, artifactID string) ([]ArtifactComment, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactComments, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactComment
+	for rows.Next() {
+		var i ArtifactComment
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArtifactID,
+			&i.VersionID,
+			&i.Version,
+			&i.Body,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.Machine,
+			&i.Chat,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3012,6 +3178,45 @@ func (q *Queries) ListArtifactHashes(ctx context.Context, artifactID string) ([]
 			return nil, err
 		}
 		items = append(items, sha256)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactMessages = `-- name: ListArtifactMessages :many
+SELECT artifact_messages.id, artifact_messages.comment_id, artifact_messages.machine, artifact_messages.chat, artifact_messages.state, artifact_messages.reason, artifact_messages.answer_event, artifact_messages.created_at, artifact_messages.expires_at
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_comments.artifact_id = ?
+`
+
+func (q *Queries) ListArtifactMessages(ctx context.Context, artifactID string) ([]ArtifactMessage, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactMessages, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactMessage
+	for rows.Next() {
+		var i ArtifactMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommentID,
+			&i.Machine,
+			&i.Chat,
+			&i.State,
+			&i.Reason,
+			&i.AnswerEvent,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -4760,6 +4965,35 @@ func (q *Queries) ListTokens(ctx context.Context, user string) ([]Token, error) 
 	return items, nil
 }
 
+const listUndeliveredUsers = `-- name: ListUndeliveredUsers :many
+SELECT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.id = ?1 AND artifact_messages.state = 'failed'
+`
+
+func (q *Queries) ListUndeliveredUsers(ctx context.Context, message int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUndeliveredUsers, message)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return nil, err
+		}
+		items = append(items, user)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUpstreams = `-- name: ListUpstreams :many
 SELECT repo, url, default_branch, sync_interval, synced_at, sync_error, user, created_at FROM upstreams ORDER BY repo
 `
@@ -5311,6 +5545,56 @@ func (q *Queries) SetArtifactDocument(ctx context.Context, arg SetArtifactDocume
 		&i.Data,
 	)
 	return i, err
+}
+
+const setArtifactMessage = `-- name: SetArtifactMessage :exec
+INSERT OR REPLACE INTO artifact_messages (comment_id, machine, chat, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type SetArtifactMessageParams struct {
+	CommentID int64     `json:"comment_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	State     string    `json:"state"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) SetArtifactMessage(ctx context.Context, arg SetArtifactMessageParams) error {
+	_, err := q.db.ExecContext(ctx, setArtifactMessage,
+		arg.CommentID,
+		arg.Machine,
+		arg.Chat,
+		arg.State,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const setArtifactMessageAnswer = `-- name: SetArtifactMessageAnswer :exec
+UPDATE artifact_messages SET answer_event = ?1
+WHERE state = 'sent' AND answer_event = 0
+	AND artifact_messages.machine = ?2 AND artifact_messages.chat = ?3
+	AND comment_id IN (SELECT id FROM artifact_comments WHERE artifact_id = ?4)
+`
+
+type SetArtifactMessageAnswerParams struct {
+	AnswerEvent int64  `json:"answer_event"`
+	Machine     string `json:"machine"`
+	Chat        string `json:"chat"`
+	ArtifactID  string `json:"artifact_id"`
+}
+
+func (q *Queries) SetArtifactMessageAnswer(ctx context.Context, arg SetArtifactMessageAnswerParams) error {
+	_, err := q.db.ExecContext(ctx, setArtifactMessageAnswer,
+		arg.AnswerEvent,
+		arg.Machine,
+		arg.Chat,
+		arg.ArtifactID,
+	)
+	return err
 }
 
 const setClaim = `-- name: SetClaim :exec

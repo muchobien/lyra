@@ -86,6 +86,10 @@ export function useConnect() {
       "artifact.published",
       "artifact.edited",
       "artifact.deleted",
+      "artifact.commented",
+      "artifact.message_requested",
+      "artifact.message_sent",
+      "artifact.message_failed",
     ]) {
       stream.addEventListener(action, refresh);
     }

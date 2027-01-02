@@ -855,3 +855,93 @@ func (machine *watchedMachine) expect(reason, interval string) {
 		machine.test.Errorf("want a refusal with %q: %v, %s", reason, err, output)
 	}
 }
+
+func TestMachineWatchArtifactComments(test *testing.T) {
+	srv := newArtifactMessages(test)
+	srv.addPasskey()
+	createRepo(test, srv.server, srv.token, "acme/inbox")
+	id, other := srv.publishFrom("vega", "author").ID, srv.publishFrom("mac", "author").ID
+	srv.publishFrom("vega", "author", "--id", id)
+	vega := newWatchedMachine(srv.inboxServer, "acme/inbox")
+	stop := vega.watch()
+	eventually(test, "the watcher checks", func() bool { return !vega.state().Checked.IsZero() })
+	time.Sleep(time.Second)
+
+	state := func(artifact string, comment int64) string {
+		test.Helper()
+		for _, listed := range srv.comments(artifact) {
+			if listed.ID == comment && listed.Message != nil {
+				return strings.TrimSpace(listed.Message.State + " " + listed.Message.Reason)
+			}
+		}
+		return "none"
+	}
+	delivered := func(text string) []string {
+		return slices.DeleteFunc(vega.calls("sent"), func(sent string) bool { return !strings.Contains(sent, text) })
+	}
+
+	for _, chat := range []string{"working", "done"} {
+		vega.agents(chat)
+		text := "To a chat that is " + chat
+		comment := srv.send(id, newComment("author", text+" \x1b[31m<now>"))
+		eventually(test, "the comment is sent", func() bool { return state(id, comment.ID) == "sent" && len(delivered(text)) == 1 })
+		sent := delivered(text)[0]
+		for _, part := range []string{
+			"orca_session_id:author\n", "confirmed it with their passkey.", "version 1 of your artifact \"Plan\" (" + id + "):\n\n" + text + " [31m<now>\n",
+			"lyra artifact publish <path> --id " + id, "lyra artifact comment " + id + " --body-file", "approves nothing else",
+		} {
+			if !strings.Contains(sent, part) {
+				test.Errorf("sent lacks %q:\n%s", part, sent)
+			}
+		}
+		if strings.Contains(sent, "--now") || strings.Contains(sent, "\x1b") {
+			test.Errorf("sent = %q", sent)
+		}
+	}
+
+	for file, reason := range map[string]string{
+		"refuses": "failed the chat can't continue; its worktree may have been removed",
+		"unknown": "failed orca agent send failed: No agent",
+	} {
+		vega.write("orca/"+file, "")
+		comment := srv.send(id, newComment("author", "To a chat that "+file))
+		eventually(test, "it fails with "+reason, func() bool { return state(id, comment.ID) == reason })
+		if err := os.Remove(filepath.Join(vega.home, "orca", file)); err != nil {
+			test.Fatal(err)
+		}
+		srv.send(id, store.ArtifactMessageTerms{Chat: "author", Comment: comment.ID})
+		eventually(test, "it is sent again", func() bool { return state(id, comment.ID) == "sent" })
+	}
+
+	elsewhere := srv.send(other, newComment("author", "For the mac"))
+	after := srv.send(id, newComment("author", "After the one for the mac"))
+	eventually(test, "the next comment is sent", func() bool { return state(id, after.ID) == "sent" })
+	if got := state(other, elsewhere.ID); got != "waiting" || len(delivered("For the mac")) != 0 {
+		test.Errorf("a comment for another machine is %s", got)
+	}
+
+	stop()
+	late := srv.send(id, newComment("author", "While it was stopped"))
+	db := openDatabase(test, srv.server)
+	defer db.Close()
+	expired := srv.publishFrom("vega", "author").ID
+	old := srv.send(expired, newComment("author", "Too late"))
+	if _, err := db.Exec("UPDATE artifact_messages SET expires_at = created_at WHERE id = ?", old.Message.ID); err != nil {
+		test.Fatal(err)
+	}
+	vega.watch()
+	eventually(test, "it arrives after a restart", func() bool { return state(id, late.ID) == "sent" })
+	last := srv.send(id, newComment("author", "The last one"))
+	eventually(test, "the last one is sent", func() bool { return state(id, last.ID) == "sent" })
+	if len(delivered("While it was stopped")) != 1 || len(delivered("Too late")) != 0 || state(expired, old.ID) != "expired" {
+		test.Errorf("after a restart, sent = %q", vega.calls("sent"))
+	}
+	for _, text := range []string{"To a chat that is working", "To a chat that is done"} {
+		if count := len(delivered(text)); count != 1 {
+			test.Errorf("%q was sent %d times", text, count)
+		}
+	}
+	if launches := vega.launches(); len(launches) != 0 {
+		test.Errorf("chats started: %q", launches)
+	}
+}

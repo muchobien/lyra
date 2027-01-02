@@ -16,3 +16,12 @@
     overflow-wrap: anywhere;
   }
 }
+
+.lyra-artifact-comment-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  padding: 0 1.25rem 1rem;
+}
