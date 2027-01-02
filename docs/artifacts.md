@@ -26,6 +26,7 @@ lyra artifact publish findings.json --template report        # text and figures 
 | `report` | A summary, key figures and sections of text, tables and images |
 | `options` | Options for a decision, with pros, cons and a recommendation |
 | `walkthrough` | Steps in order, with who does each one |
+| `checklist` | Items to tick, [kept in its database](#templates-that-save) |
 
 The directory holds the images and other files the page uses and a `data.json` with its text.
 `compare` and `gallery` work without one. `lyra artifact templates` prints each template's JSON
@@ -36,6 +37,26 @@ Schema, and publishing is refused when `data.json` doesn't fit it or names a mis
 
 The rendered page and the template's files are part of the version, so changing a template
 doesn't change what's published.
+
+### Templates that save
+
+`options` and `checklist` use the artifact's [database](#database), so publish them with `--database`:
+
+```sh
+lyra artifact publish layout.json --template options --database
+lyra artifact data get <artifact> choice current            # {"option":"Grid","note":"Smaller gaps"}
+
+lyra artifact publish release.json --template checklist --database
+lyra artifact data list <artifact> items                    # ticked and added items
+lyra artifact data set <artifact> items dns --body '{"title":"Check the DNS"}'
+```
+
+- `options` lets the reader pick one and leave a note, in the document `choice/current`. `option` is
+  the option's name, or null for "None of these". Without a database the page only shows the options.
+- `checklist` keeps one document per item in `items`, where `done` is the tick. An item of `data.json`
+  has no document until it's ticked, and keeps its tick in later versions while its `id` is the same.
+  A document with another id and a `title` is an added item; the page adds them too. To tick one with
+  `lyra artifact data set`, pass `--merge` so that it keeps its title.
 
 ### Your own templates
 
@@ -162,7 +183,7 @@ the server can't be reached.
 
 Changes reach `onSnapshot` from every page and from the API. After a lost connection the page
 connects again and reads what it missed. `error` is called when the data can't be read, such as
-when the artifact has no database, and the page keeps trying.
+when the artifact has no database. The page keeps trying, and calls `next` once it can read again.
 
 - Queries run in the page, which reads the whole collection.
 - A version's own address can read the artifact's data, and its writes are refused (HTTP 403).

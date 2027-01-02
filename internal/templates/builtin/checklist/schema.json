@@ -1,0 +1,26 @@
+{
+  "description": "Items to tick, for a runbook or a review. Publish it with --database: ticks and added items are documents in the collection items.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "summary": { "type": "string", "description": "Markdown shown under the title." },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$",
+            "description": "The id of the item's document. Keep it in later versions to keep the tick."
+          },
+          "title": { "type": "string", "minLength": 1 },
+          "body": { "type": "string", "description": "Markdown." }
+        }
+      }
+    }
+  }
+}

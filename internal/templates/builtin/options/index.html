@@ -54,6 +54,32 @@
       .reason {
         margin-bottom: 1.5rem;
       }
+      .option:has(:checked) {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .pick:not([hidden]) {
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+        min-height: 2.75rem;
+        font-weight: 600;
+        & input {
+          width: 1.25rem;
+          height: 1.25rem;
+          margin: 0;
+          accent-color: var(--accent);
+        }
+      }
+      .choice:not([hidden]) {
+        display: grid;
+        gap: 0.8rem;
+        max-width: 46rem;
+        margin-top: 2rem;
+        & .button {
+          justify-self: start;
+        }
+      }
     </style>
   </head>
   <body>
@@ -65,7 +91,8 @@
     {{with .Data.reason}}<div class="prose reason">{{markdown .}}</div>{{end}}
 
     <main class="options">
-      {{range .Data.options}}
+      {{range $index, $option := .Data.options}}
+      {{range $other, $earlier := $.Data.options}}{{if and (lt $other $index) (eq $earlier.name $option.name)}}{{fail (printf "two options have the name %s" $option.name)}}{{end}}{{end}}
       <article class="option">
         {{if .recommended}}<span class="tag">Recommended</span>{{end}}
         <h2>{{.name}}</h2>
@@ -73,8 +100,84 @@
         {{with .summary}}<div class="prose">{{markdown .}}</div>{{end}}
         {{with .pros}}<ul class="pros">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
         {{with .cons}}<ul class="cons">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+        <label class="pick" hidden>
+          <input type="radio" form="choice" name="option" value="{{.name}}" aria-label="Pick {{.name}}" autocomplete="off" required />Pick
+        </label>
       </article>
       {{end}}
     </main>
+
+    <form class="choice" id="choice" hidden>
+      <h2>Your choice</h2>
+      <label class="pick"><input type="radio" name="option" value="" autocomplete="off" required />None of these</label>
+      <label for="note">Note</label>
+      <textarea class="field" id="note" name="note" rows="3" autocomplete="off"></textarea>
+      <button class="button">Save</button>
+      <p class="meta" id="saved" role="status"></p>
+      <p class="meta" id="problem" role="alert"></p>
+    </form>
+
+    <script src="/_/sdk.js"></script>
+    <script type="module">
+      const form = document.querySelector("#choice");
+      const button = form.querySelector("button");
+      const problem = form.querySelector("#problem");
+      const choice = window.lyra?.db.collection("choice").doc("current");
+      let saved;
+      let edits = 0;
+
+      const show = (stored) => {
+        saved = stored;
+        const option = stored.get("option") || "";
+        if (edits === 0) {
+          for (const radio of form.elements.option) {
+            radio.checked = stored.exists && radio.value === option;
+          }
+          form.elements.note.value = stored.get("note") ?? "";
+        }
+        const unsaved = edits > 0 ? " Your changes aren't saved." : "";
+        form.querySelector("#saved").textContent = stored.exists
+          ? `Saved ${stored.updatedAt.toLocaleString()}: ${option || "None of these"}.${unsaved}`
+          : "Nothing saved yet.";
+        problem.textContent = "";
+        form.hidden = false;
+        document.querySelectorAll(".pick").forEach((label) => (label.hidden = false));
+      };
+
+      const edit = () => {
+        edits += 1;
+        show(saved);
+      };
+      form.addEventListener("input", edit);
+      document.querySelector(".options").addEventListener("input", edit);
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const { option, note } = Object.fromEntries(new FormData(form));
+        const sent = edits;
+        button.disabled = true;
+        try {
+          const stored = await choice.set(
+            { option: option || null, note: note.trim() },
+            { revision: saved.revision },
+          );
+          edits -= sent;
+          show(stored);
+        } catch (error) {
+          problem.textContent = `Not saved: ${error.message}`;
+        }
+        button.disabled = false;
+      });
+
+      const start = () =>
+        choice.onSnapshot(show, (error) => {
+          problem.textContent = `The saved choice can't be read: ${error.message}`;
+        });
+      choice?.get().then(start, (error) => {
+        if (error.status !== 409) {
+          start();
+        }
+      });
+    </script>
   </body>
 </html>

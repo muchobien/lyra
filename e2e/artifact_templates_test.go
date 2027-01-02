@@ -38,7 +38,7 @@ func TestArtifactTemplates(test *testing.T) {
 			test.Errorf("template = %+v", template)
 		}
 	}
-	if strings.Join(names, " ") != "compare gallery options report walkthrough" {
+	if strings.Join(names, " ") != "checklist compare gallery options report walkthrough" {
 		test.Errorf("templates = %v", names)
 	}
 
@@ -88,6 +88,9 @@ func TestArtifactTemplates(test *testing.T) {
 	wantPage(published.URL, "Recommended", "<li>Small</li>", "<h2>Two</h2>")
 	publish(&published, data("flow", `{"steps":[{"title":"Push","who":"Agent","code":"a < b"}]}`), "--template", "walkthrough")
 	wantPage(published.URL, `class="tag">Agent`, "a &lt; b")
+	publish(&published, data("release", `{"items":[{"id":"dns","title":"Move <it>","body":"*now*"}]}`),
+		"--template", "checklist", "--database")
+	wantPage(published.URL, `data-id="dns"`, "Move &lt;it&gt;", "<em>now</em>", `src="/_/sdk.js"`)
 
 	empty := filepath.Join(test.TempDir(), "empty")
 	collision := filepath.Join(test.TempDir(), "collision")
@@ -110,6 +113,11 @@ func TestArtifactTemplates(test *testing.T) {
 		{"sections[0].image", []string{data("type", `{"summary":"x","sections":[{"title":"x","image":1}]}`), "--template", "report"}},
 		{"gone.png isn't in the published directory",
 			[]string{data("gone", `{"summary":"x","sections":[{"title":"x","image":"gone.png"}]}`), "--template", "report"}},
+		{"two items have the id a",
+			[]string{data("ids", `{"items":[{"id":"a","title":"x"},{"id":"a","title":"y"}]}`), "--template", "checklist"}},
+		{"items[0].id", []string{data("id", `{"items":[{"id":"a b","title":"x"}]}`), "--template", "checklist"}},
+		{"two options have the name One",
+			[]string{data("names", `{"question":"x","options":[{"name":"One"},{"name":"One"}]}`), "--template", "options"}},
 		{"data.json", []string{data("broken", `{`), "--template", "report"}},
 		{"isn't a directory or a JSON file", []string{filepath.Join(empty, "readme.txt"), "--template", "report"}},
 	} {
@@ -138,7 +146,7 @@ func TestRepositoryTemplates(test *testing.T) {
 
 	var listed []struct{ Name, Description, Source string }
 	lyraJSON(test, srv, token, &listed, "artifact", "templates")
-	if len(listed) != 7 {
+	if len(listed) != 8 {
 		test.Fatalf("templates = %+v", listed)
 	}
 	for _, template := range listed {

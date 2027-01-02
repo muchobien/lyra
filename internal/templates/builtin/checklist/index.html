@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{.Title}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body {
+        max-width: 46rem;
+      }
+      .items {
+        margin: 0.8rem 0 1.5rem;
+        padding: 0;
+        list-style: none;
+      }
+      .item {
+        border-top: 1px solid var(--border);
+        &:last-child {
+          border-bottom: 1px solid var(--border);
+        }
+        & label {
+          display: grid;
+          grid-template-columns: 1.25rem 1fr;
+          gap: 0.8rem;
+          align-items: start;
+          padding: 0.7rem 0;
+          font-weight: 600;
+        }
+        & input {
+          width: 1.25rem;
+          height: 1.25rem;
+          margin: 0.2rem 0 0;
+          accent-color: var(--accent);
+        }
+        & .prose {
+          padding: 0 0 0.9rem 2.05rem;
+          font-size: 0.95rem;
+        }
+        &:has(:checked) label {
+          color: var(--muted);
+          text-decoration: line-through;
+        }
+      }
+      .add:not([hidden]) {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.6rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <h1>{{.Title}}</h1>
+      {{with .Data.summary}}<div class="prose">{{markdown .}}</div>{{end}}
+    </header>
+
+    <p class="meta" id="progress" role="status"></p>
+    <p class="meta" id="problem" role="alert"></p>
+
+    <ul class="items">
+      {{range $index, $item := .Data.items}}
+      {{range $other, $earlier := $.Data.items}}{{if and (lt $other $index) (eq $earlier.id $item.id)}}{{fail (printf "two items have the id %s" $item.id)}}{{end}}{{end}}
+      <li class="item" data-id="{{.id}}">
+        <label><input type="checkbox" autocomplete="off" disabled /><span>{{.title}}</span></label>
+        {{with .body}}<div class="prose">{{markdown .}}</div>{{end}}
+      </li>
+      {{end}}
+    </ul>
+
+    <form class="add" hidden>
+      <input class="field" name="title" aria-label="New item" placeholder="New item" pattern=".*\S.*" autocomplete="off" required />
+      <button class="button">Add</button>
+    </form>
+
+    <template>
+      <li class="item">
+        <label><input type="checkbox" autocomplete="off" /><span></span></label>
+      </li>
+    </template>
+
+    <script src="/_/sdk.js"></script>
+    <script type="module">
+      const list = document.querySelector(".items");
+      const form = document.querySelector(".add");
+      const progress = document.querySelector("#progress");
+      const problem = document.querySelector("#problem");
+      const published = new Set(Array.from(list.children, (row) => row.dataset.id));
+      const items = window.lyra?.db.collection("items");
+      let stored = new Map();
+      let writes = Promise.resolve();
+
+      const addRow = (id) => {
+        const row = document.querySelector("template").content.firstElementChild.cloneNode(true);
+        row.dataset.id = id;
+        list.append(row);
+      };
+
+      const show = ({ docs }) => {
+        stored = new Map(docs.map((item) => [item.id, item]));
+        const added = docs
+          .filter((item) => !published.has(item.id) && typeof item.get("title") === "string")
+          .sort((first, second) => first.createdAt - second.createdAt);
+        const ids = new Set([...published, ...added.map((item) => item.id)]);
+        for (const row of [...list.children]) {
+          if (!ids.delete(row.dataset.id)) {
+            row.remove();
+          }
+        }
+        ids.forEach(addRow);
+        for (const row of list.children) {
+          const item = stored.get(row.dataset.id);
+          const box = row.querySelector("input");
+          box.disabled = false;
+          box.checked = item?.get("done") === true;
+          if (!published.has(row.dataset.id)) {
+            row.querySelector("span").textContent = item.get("title");
+          }
+        }
+        progress.textContent = `${list.querySelectorAll(":checked").length} of ${list.children.length} done`;
+        problem.textContent = "";
+        form.hidden = false;
+      };
+
+      const save = async (id, done) => {
+        const item = stored.get(id);
+        const saved = item
+          ? await items.doc(id).update({ done })
+          : await items.doc(id).set({ done }, { revision: 0 });
+        show({ docs: [...stored.set(id, saved).values()] });
+      };
+
+      list.addEventListener("change", ({ target }) => {
+        const { id } = target.closest("li").dataset;
+        const done = target.checked;
+        writes = writes
+          .then(() => save(id, done))
+          .catch((error) => {
+            show({ docs: [...stored.values()] });
+            problem.textContent = `Not saved: ${error.message}`;
+          });
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const { title } = form.elements;
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+          await items.add({ title: title.value.trim(), done: false });
+          title.value = "";
+          problem.textContent = "";
+        } catch (error) {
+          problem.textContent = `Not added: ${error.message}`;
+        }
+        button.disabled = false;
+      });
+
+      items?.onSnapshot(show, (error) => {
+        problem.textContent = `Ticks can't be read: ${error.message}`;
+      });
+    </script>
+  </body>
+</html>

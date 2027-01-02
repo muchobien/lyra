@@ -89,7 +89,10 @@
         const documents = await readCollection(name);
         collection.listeners.forEach((listener) => notify(listener, documents));
       } catch (error) {
-        collection.listeners.forEach((listener) => call(listener.error, error));
+        collection.listeners.forEach((listener) => {
+          listener.state = null;
+          call(listener.error, error);
+        });
       }
     } while (collection.again);
     collection.loading = false;
