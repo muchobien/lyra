@@ -239,9 +239,12 @@ type AnswerMessageRequest struct {
 
 // Artifact defines model for Artifact.
 type Artifact struct {
-	CreatedAt   time.Time `json:"created_at"`
-	Description string    `json:"description"`
-	Id          string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Database Whether the artifact keeps documents.
+	Database    bool   `json:"database"`
+	Description string `json:"description"`
+	Id          string `json:"id"`
 
 	// Name Identifies the artifact within its pull request.
 	Name   string `json:"name"`
@@ -262,6 +265,19 @@ type Artifact struct {
 	Versions []ArtifactVersion `json:"versions"`
 }
 
+// ArtifactDocument defines model for ArtifactDocument.
+type ArtifactDocument struct {
+	Collection string         `json:"collection"`
+	CreatedAt  time.Time      `json:"created_at"`
+	Data       map[string]any `json:"data"`
+	Id         string         `json:"id"`
+
+	// Revision Grows with each write to the artifact's database.
+	Revision  int64     `json:"revision"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Writer    Actor     `json:"writer"`
+}
+
 // ArtifactVersion defines model for ArtifactVersion.
 type ArtifactVersion struct {
 	// Commit The commit the version was made for, or empty.
@@ -280,10 +296,13 @@ type ArtifactVersion struct {
 
 // ArtifactWrite defines model for ArtifactWrite.
 type ArtifactWrite struct {
-	CreatedAt   time.Time `json:"created_at"`
-	Description string    `json:"description"`
-	EventId     int64     `json:"event_id"`
-	Id          string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Database Whether the artifact keeps documents.
+	Database    bool   `json:"database"`
+	Description string `json:"description"`
+	EventId     int64  `json:"event_id"`
+	Id          string `json:"id"`
 
 	// Name Identifies the artifact within its pull request.
 	Name   string `json:"name"`
@@ -724,8 +743,18 @@ type DispatchRequest struct {
 	Workflow string `json:"workflow"`
 }
 
+// DocumentRequest defines model for DocumentRequest.
+type DocumentRequest struct {
+	Data map[string]any `json:"data"`
+
+	// Revision Write only over this one; 0 creates.
+	Revision *int64 `json:"revision"`
+}
+
 // EditArtifactRequest defines model for EditArtifactRequest.
 type EditArtifactRequest struct {
+	// Database Turning it off keeps the documents, out of reach.
+	Database    *bool   `json:"database"`
 	Description *string `json:"description"`
 
 	// Pinned Pinned artifacts are listed first.
@@ -1968,6 +1997,9 @@ type PublishArtifactParams struct {
 	// Commit Commit this version is for; defaults to the pull request's head.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty"`
 
+	// Database Turns on the artifact's database; false keeps it as it is.
+	Database *bool `form:"database,omitempty" json:"database,omitempty"`
+
 	// Repo owner/name; empty for an artifact outside any repository.
 	Repo *string `form:"repo,omitempty" json:"repo,omitempty"`
 
@@ -1976,6 +2008,18 @@ type PublishArtifactParams struct {
 
 	// Name Publishing a name again on the same pull request adds a version.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
+
+// ListArtifactDocumentsParams defines parameters for ListArtifactDocuments.
+type ListArtifactDocumentsParams struct {
+	// Collection Only this collection's documents.
+	Collection *string `form:"collection,omitempty" json:"collection,omitempty"`
+}
+
+// DeleteArtifactDocumentParams defines parameters for DeleteArtifactDocument.
+type DeleteArtifactDocumentParams struct {
+	// Revision Refuse the deletion (409) unless the document has this revision.
+	Revision *int64 `form:"revision,omitempty" json:"revision,omitempty"`
 }
 
 // AddArtifactVersionParams defines parameters for AddArtifactVersion.
@@ -1991,6 +2035,9 @@ type AddArtifactVersionParams struct {
 
 	// Commit Commit this version is for; defaults to the pull request's head.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty"`
+
+	// Database Turns on the artifact's database; false keeps it as it is.
+	Database *bool `form:"database,omitempty" json:"database,omitempty"`
 }
 
 // ImportArtifactVersionParams defines parameters for ImportArtifactVersion.
@@ -2258,6 +2305,12 @@ type SetReadOnlyJSONRequestBody = ReadOnlyRequest
 
 // EditArtifactJSONRequestBody defines body for EditArtifact for application/json ContentType.
 type EditArtifactJSONRequestBody = EditArtifactRequest
+
+// UpdateArtifactDocumentJSONRequestBody defines body for UpdateArtifactDocument for application/json ContentType.
+type UpdateArtifactDocumentJSONRequestBody = DocumentRequest
+
+// SetArtifactDocumentJSONRequestBody defines body for SetArtifactDocument for application/json ContentType.
+type SetArtifactDocumentJSONRequestBody = DocumentRequest
 
 // CreateKeyJSONRequestBody defines body for CreateKey for application/json ContentType.
 type CreateKeyJSONRequestBody = CreateKeyRequest
@@ -2558,6 +2611,63 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 	EditArtifact(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArtifactDocuments List the documents in an artifact's database, by collection and id
+	//
+	// Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+	//
+	// Corresponds with GET /api/artifacts/{id}/documents (the `ListArtifactDocuments` operationId).
+	ListArtifactDocuments(ctx context.Context, id string, params *ListArtifactDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteArtifactDocument Delete a document
+	//
+	// Scope: write.
+	//
+	// Corresponds with DELETE /api/artifacts/{id}/documents/{collection}/{document} (the `DeleteArtifactDocument` operationId).
+	DeleteArtifactDocument(ctx context.Context, id string, collection string, document string, params *DeleteArtifactDocumentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactDocument Get a document
+	//
+	// Scope: read.
+	//
+	// Corresponds with GET /api/artifacts/{id}/documents/{collection}/{document} (the `GetArtifactDocument` operationId).
+	GetArtifactDocument(ctx context.Context, id string, collection string, document string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateArtifactDocumentWithBody Replace some top-level fields of a document
+	//
+	// Scope: write. Fields that data doesn't name stay as they are.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+	UpdateArtifactDocumentWithBody(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateArtifactDocument Replace some top-level fields of a document
+	//
+	// Scope: write. Fields that data doesn't name stay as they are.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+	UpdateArtifactDocument(ctx context.Context, id string, collection string, document string, body UpdateArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetArtifactDocumentWithBody Create or replace a document
+	//
+	// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+	SetArtifactDocumentWithBody(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetArtifactDocument Create or replace a document
+	//
+	// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+	SetArtifactDocument(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddArtifactVersionWithBody Publish a new version of an artifact
 	//
@@ -4194,6 +4304,133 @@ func (c *Client) EditArtifactWithBody(ctx context.Context, id string, contentTyp
 // Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 func (c *Client) EditArtifact(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEditArtifactRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArtifactDocuments List the documents in an artifact's database, by collection and id
+//
+// Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+//
+// Corresponds with GET /api/artifacts/{id}/documents (the `ListArtifactDocuments` operationId).
+func (c *Client) ListArtifactDocuments(ctx context.Context, id string, params *ListArtifactDocumentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactDocumentsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteArtifactDocument Delete a document
+//
+// Scope: write.
+//
+// Corresponds with DELETE /api/artifacts/{id}/documents/{collection}/{document} (the `DeleteArtifactDocument` operationId).
+func (c *Client) DeleteArtifactDocument(ctx context.Context, id string, collection string, document string, params *DeleteArtifactDocumentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteArtifactDocumentRequest(c.Server, id, collection, document, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifactDocument Get a document
+//
+// Scope: read.
+//
+// Corresponds with GET /api/artifacts/{id}/documents/{collection}/{document} (the `GetArtifactDocument` operationId).
+func (c *Client) GetArtifactDocument(ctx context.Context, id string, collection string, document string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactDocumentRequest(c.Server, id, collection, document)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateArtifactDocumentWithBody Replace some top-level fields of a document
+//
+// Scope: write. Fields that data doesn't name stay as they are.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+func (c *Client) UpdateArtifactDocumentWithBody(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateArtifactDocumentRequestWithBody(c.Server, id, collection, document, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateArtifactDocument Replace some top-level fields of a document
+//
+// Scope: write. Fields that data doesn't name stay as they are.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+func (c *Client) UpdateArtifactDocument(ctx context.Context, id string, collection string, document string, body UpdateArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateArtifactDocumentRequest(c.Server, id, collection, document, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetArtifactDocumentWithBody Create or replace a document
+//
+// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+func (c *Client) SetArtifactDocumentWithBody(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetArtifactDocumentRequestWithBody(c.Server, id, collection, document, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetArtifactDocument Create or replace a document
+//
+// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+func (c *Client) SetArtifactDocument(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetArtifactDocumentRequest(c.Server, id, collection, document, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7704,6 +7941,18 @@ func NewPublishArtifactRequestWithBody(server string, params *PublishArtifactPar
 
 		}
 
+		if params.Database != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "database", *params.Database, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Repo != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "repo", *params.Repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -7871,6 +8120,312 @@ func NewEditArtifactRequestWithBody(server string, id string, contentType string
 	return req, nil
 }
 
+// NewListArtifactDocumentsRequest constructs an http.Request for the ListArtifactDocuments method
+func NewListArtifactDocumentsRequest(server string, id string, params *ListArtifactDocumentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/documents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Collection != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "collection", *params.Collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteArtifactDocumentRequest constructs an http.Request for the DeleteArtifactDocument method
+func NewDeleteArtifactDocumentRequest(server string, id string, collection string, document string, params *DeleteArtifactDocumentParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "collection", collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "document", document, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/documents/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Revision != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "revision", *params.Revision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetArtifactDocumentRequest constructs an http.Request for the GetArtifactDocument method
+func NewGetArtifactDocumentRequest(server string, id string, collection string, document string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "collection", collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "document", document, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/documents/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateArtifactDocumentRequest calls the generic UpdateArtifactDocument builder with application/json body
+func NewUpdateArtifactDocumentRequest(server string, id string, collection string, document string, body UpdateArtifactDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateArtifactDocumentRequestWithBody(server, id, collection, document, "application/json", bodyReader)
+}
+
+// NewUpdateArtifactDocumentRequestWithBody constructs an http.Request for the UpdateArtifactDocument method, with any body, and a specified content type
+func NewUpdateArtifactDocumentRequestWithBody(server string, id string, collection string, document string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "collection", collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "document", document, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/documents/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetArtifactDocumentRequest calls the generic SetArtifactDocument builder with application/json body
+func NewSetArtifactDocumentRequest(server string, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetArtifactDocumentRequestWithBody(server, id, collection, document, "application/json", bodyReader)
+}
+
+// NewSetArtifactDocumentRequestWithBody constructs an http.Request for the SetArtifactDocument method, with any body, and a specified content type
+func NewSetArtifactDocumentRequestWithBody(server string, id string, collection string, document string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "collection", collection, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "document", document, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/documents/" + pathParam1 + "/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewAddArtifactVersionRequestWithBody constructs an http.Request for the AddArtifactVersion method, with any body, and a specified content type
 func NewAddArtifactVersionRequestWithBody(server string, id string, params *AddArtifactVersionParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
@@ -7945,6 +8500,18 @@ func NewAddArtifactVersionRequestWithBody(server string, id string, params *AddA
 		if params.Commit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "commit", *params.Commit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Database != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "database", *params.Database, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -15236,6 +15803,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 	EditArtifactWithResponse(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*EditArtifactResponse, error)
 
+	// ListArtifactDocumentsWithResponse List the documents in an artifact's database, by collection and id
+	//
+	// Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{id}/documents (the `ListArtifactDocuments` operationId).
+	ListArtifactDocumentsWithResponse(ctx context.Context, id string, params *ListArtifactDocumentsParams, reqEditors ...RequestEditorFn) (*ListArtifactDocumentsResponse, error)
+
+	// DeleteArtifactDocumentWithResponse Delete a document
+	//
+	// Scope: write.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/artifacts/{id}/documents/{collection}/{document} (the `DeleteArtifactDocument` operationId).
+	DeleteArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, params *DeleteArtifactDocumentParams, reqEditors ...RequestEditorFn) (*DeleteArtifactDocumentResponse, error)
+
+	// GetArtifactDocumentWithResponse Get a document
+	//
+	// Scope: read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{id}/documents/{collection}/{document} (the `GetArtifactDocument` operationId).
+	GetArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, reqEditors ...RequestEditorFn) (*GetArtifactDocumentResponse, error)
+
+	// UpdateArtifactDocumentWithBodyWithResponse Replace some top-level fields of a document
+	//
+	// Scope: write. Fields that data doesn't name stay as they are.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+	UpdateArtifactDocumentWithBodyWithResponse(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateArtifactDocumentResponse, error)
+
+	// UpdateArtifactDocumentWithResponse Replace some top-level fields of a document
+	//
+	// Scope: write. Fields that data doesn't name stay as they are.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+	UpdateArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, body UpdateArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateArtifactDocumentResponse, error)
+
+	// SetArtifactDocumentWithBodyWithResponse Create or replace a document
+	//
+	// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+	SetArtifactDocumentWithBodyWithResponse(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetArtifactDocumentResponse, error)
+
+	// SetArtifactDocumentWithResponse Create or replace a document
+	//
+	// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+	SetArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*SetArtifactDocumentResponse, error)
+
 	// AddArtifactVersionWithBodyWithResponse Publish a new version of an artifact
 	//
 	// Scope: write. Takes the same request body as publishing an artifact.
@@ -17306,6 +17936,246 @@ func (r EditArtifactResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EditArtifactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArtifactDocumentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ArtifactDocument
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArtifactDocumentsResponse) GetJSON200() *[]ArtifactDocument {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListArtifactDocumentsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArtifactDocumentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArtifactDocumentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArtifactDocumentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArtifactDocumentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteArtifactDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeletedName
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteArtifactDocumentResponse) GetJSON200() *DeletedName {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteArtifactDocumentResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteArtifactDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteArtifactDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteArtifactDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteArtifactDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactDocument
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetArtifactDocumentResponse) GetJSON200() *ArtifactDocument {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetArtifactDocumentResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateArtifactDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactDocument
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateArtifactDocumentResponse) GetJSON200() *ArtifactDocument {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateArtifactDocumentResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateArtifactDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateArtifactDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateArtifactDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateArtifactDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetArtifactDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactDocument
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetArtifactDocumentResponse) GetJSON200() *ArtifactDocument {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetArtifactDocumentResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetArtifactDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetArtifactDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetArtifactDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetArtifactDocumentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23849,6 +24719,111 @@ func (c *ClientWithResponses) EditArtifactWithResponse(ctx context.Context, id s
 	return ParseEditArtifactResponse(rsp)
 }
 
+// ListArtifactDocumentsWithResponse List the documents in an artifact's database, by collection and id
+//
+// Scope: read. Refused (409) when the artifact has no database, as are the other calls.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{id}/documents (the `ListArtifactDocuments` operationId).
+func (c *ClientWithResponses) ListArtifactDocumentsWithResponse(ctx context.Context, id string, params *ListArtifactDocumentsParams, reqEditors ...RequestEditorFn) (*ListArtifactDocumentsResponse, error) {
+	rsp, err := c.ListArtifactDocuments(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArtifactDocumentsResponse(rsp)
+}
+
+// DeleteArtifactDocumentWithResponse Delete a document
+//
+// Scope: write.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/artifacts/{id}/documents/{collection}/{document} (the `DeleteArtifactDocument` operationId).
+func (c *ClientWithResponses) DeleteArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, params *DeleteArtifactDocumentParams, reqEditors ...RequestEditorFn) (*DeleteArtifactDocumentResponse, error) {
+	rsp, err := c.DeleteArtifactDocument(ctx, id, collection, document, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteArtifactDocumentResponse(rsp)
+}
+
+// GetArtifactDocumentWithResponse Get a document
+//
+// Scope: read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{id}/documents/{collection}/{document} (the `GetArtifactDocument` operationId).
+func (c *ClientWithResponses) GetArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, reqEditors ...RequestEditorFn) (*GetArtifactDocumentResponse, error) {
+	rsp, err := c.GetArtifactDocument(ctx, id, collection, document, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactDocumentResponse(rsp)
+}
+
+// UpdateArtifactDocumentWithBodyWithResponse Replace some top-level fields of a document
+//
+// Scope: write. Fields that data doesn't name stay as they are.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+func (c *ClientWithResponses) UpdateArtifactDocumentWithBodyWithResponse(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateArtifactDocumentResponse, error) {
+	rsp, err := c.UpdateArtifactDocumentWithBody(ctx, id, collection, document, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateArtifactDocumentResponse(rsp)
+}
+
+// UpdateArtifactDocumentWithResponse Replace some top-level fields of a document
+//
+// Scope: write. Fields that data doesn't name stay as they are.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/artifacts/{id}/documents/{collection}/{document} (the `UpdateArtifactDocument` operationId).
+func (c *ClientWithResponses) UpdateArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, body UpdateArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateArtifactDocumentResponse, error) {
+	rsp, err := c.UpdateArtifactDocument(ctx, id, collection, document, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateArtifactDocumentResponse(rsp)
+}
+
+// SetArtifactDocumentWithBodyWithResponse Create or replace a document
+//
+// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+func (c *ClientWithResponses) SetArtifactDocumentWithBodyWithResponse(ctx context.Context, id string, collection string, document string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetArtifactDocumentResponse, error) {
+	rsp, err := c.SetArtifactDocumentWithBody(ctx, id, collection, document, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetArtifactDocumentResponse(rsp)
+}
+
+// SetArtifactDocumentWithResponse Create or replace a document
+//
+// Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents and 20 MiB.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
+func (c *ClientWithResponses) SetArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*SetArtifactDocumentResponse, error) {
+	rsp, err := c.SetArtifactDocument(ctx, id, collection, document, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetArtifactDocumentResponse(rsp)
+}
+
 // AddArtifactVersionWithBodyWithResponse Publish a new version of an artifact
 //
 // Scope: write. Takes the same request body as publishing an artifact.
@@ -26825,6 +27800,171 @@ func ParseEditArtifactResponse(rsp *http.Response) (*EditArtifactResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ArtifactWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArtifactDocumentsResponse parses an HTTP response from a ListArtifactDocumentsWithResponse call
+func ParseListArtifactDocumentsResponse(rsp *http.Response) (*ListArtifactDocumentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArtifactDocumentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ArtifactDocument
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteArtifactDocumentResponse parses an HTTP response from a DeleteArtifactDocumentWithResponse call
+func ParseDeleteArtifactDocumentResponse(rsp *http.Response) (*DeleteArtifactDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteArtifactDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeletedName
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactDocumentResponse parses an HTTP response from a GetArtifactDocumentWithResponse call
+func ParseGetArtifactDocumentResponse(rsp *http.Response) (*GetArtifactDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactDocument
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateArtifactDocumentResponse parses an HTTP response from a UpdateArtifactDocumentWithResponse call
+func ParseUpdateArtifactDocumentResponse(rsp *http.Response) (*UpdateArtifactDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateArtifactDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactDocument
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetArtifactDocumentResponse parses an HTTP response from a SetArtifactDocumentWithResponse call
+func ParseSetArtifactDocumentResponse(rsp *http.Response) (*SetArtifactDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetArtifactDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactDocument
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

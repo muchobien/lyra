@@ -285,8 +285,8 @@ RETURNING *;
 SELECT * FROM attachments WHERE repo = ? AND id = ?;
 
 -- name: CreateArtifact :exec
-INSERT INTO artifacts (id, repo, pull, name, title, description, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO artifacts (id, repo, pull, name, title, description, database, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetArtifact :one
 SELECT * FROM artifacts WHERE id = ?;
@@ -298,7 +298,7 @@ SELECT * FROM artifacts WHERE repo = ? AND pull = ? AND name = ? AND pull != 0;
 SELECT * FROM artifacts ORDER BY pinned DESC, updated_at DESC, id;
 
 -- name: UpdateArtifact :exec
-UPDATE artifacts SET title = ?, description = ?, pinned = ?, updated_at = ? WHERE id = ?;
+UPDATE artifacts SET title = ?, description = ?, pinned = ?, database = ?, updated_at = ? WHERE id = ?;
 
 -- name: DeleteArtifact :execrows
 DELETE FROM artifacts WHERE id = ?;
@@ -343,6 +343,47 @@ SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?;
 
 -- name: ListAllArtifactFiles :many
 SELECT DISTINCT sha256, size FROM artifact_files ORDER BY sha256;
+
+-- name: ListArtifactDocuments :many
+SELECT * FROM artifact_documents
+WHERE artifact_id = sqlc.arg(artifact_id) AND (sqlc.arg(collection) = '' OR collection = sqlc.arg(collection))
+ORDER BY collection, id;
+
+-- name: GetArtifactDocument :one
+SELECT * FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?;
+
+-- name: GetServedArtifactDatabase :one
+SELECT artifacts.id, artifacts.database FROM artifacts
+WHERE artifacts.id = sqlc.arg(label)
+	OR artifacts.id = (SELECT artifact_id FROM artifact_versions WHERE artifact_versions.id = sqlc.arg(label));
+
+-- name: ListArtifactCollections :many
+SELECT collection, COUNT(*) AS documents, CAST(MAX(revision) AS INTEGER) AS revision
+FROM artifact_documents WHERE artifact_id = ? GROUP BY collection;
+
+-- name: GetArtifactDataUsage :one
+SELECT COUNT(*) AS documents, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS size
+FROM artifact_documents WHERE artifact_id = ?;
+
+-- name: NextArtifactDataRevision :one
+UPDATE artifacts SET data_revision = data_revision + 1 WHERE id = ? RETURNING data_revision;
+
+-- name: SetArtifactDocument :one
+INSERT INTO artifact_documents
+	(artifact_id, collection, id, data, size, revision, user, via, agent, session, machine, chat, created_at, updated_at)
+VALUES (
+	sqlc.arg(artifact_id), sqlc.arg(collection), sqlc.arg(id), sqlc.arg(data), sqlc.arg(size), sqlc.arg(revision),
+	sqlc.arg(user), sqlc.arg(via), sqlc.arg(agent), sqlc.arg(session), sqlc.arg(machine), sqlc.arg(chat),
+	sqlc.arg(now), sqlc.arg(now)
+)
+ON CONFLICT (artifact_id, collection, id) DO UPDATE SET
+	data = excluded.data, size = excluded.size, revision = excluded.revision, user = excluded.user,
+	via = excluded.via, agent = excluded.agent, session = excluded.session, machine = excluded.machine,
+	chat = excluded.chat, updated_at = excluded.updated_at
+RETURNING *;
+
+-- name: DeleteArtifactDocument :exec
+DELETE FROM artifact_documents WHERE artifact_id = ? AND collection = ? AND id = ?;
 
 -- name: SetImageTag :one
 INSERT INTO images (repo, name, tag, digest, media_type, user, via, agent, session, machine, chat, pushed_at)

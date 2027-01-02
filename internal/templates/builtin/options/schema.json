@@ -1,5 +1,5 @@
 {
-  "description": "Options for a decision, side by side, with their pros, cons and a recommendation.",
+  "description": "Options for a decision, side by side, with their pros, cons and a recommendation. Published with --database, the page saves a pick and a note in the document choice/current.",
   "type": "object",
   "additionalProperties": false,
   "required": ["question", "options"],

@@ -10,15 +10,34 @@ import (
 )
 
 type Artifact struct {
-	ID          string         `json:"id"`
-	Repo        sql.NullString `json:"repo"`
-	Pull        int64          `json:"pull"`
-	Name        string         `json:"name"`
-	Title       string         `json:"title"`
-	Description string         `json:"description"`
-	Pinned      bool           `json:"pinned"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
+	ID           string         `json:"id"`
+	Repo         sql.NullString `json:"repo"`
+	Pull         int64          `json:"pull"`
+	Name         string         `json:"name"`
+	Title        string         `json:"title"`
+	Description  string         `json:"description"`
+	Pinned       bool           `json:"pinned"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	Database     bool           `json:"database"`
+	DataRevision int64          `json:"data_revision"`
+}
+
+type ArtifactDocument struct {
+	ArtifactID string    `json:"artifact_id"`
+	Collection string    `json:"collection"`
+	ID         string    `json:"id"`
+	Size       int64     `json:"size"`
+	Revision   int64     `json:"revision"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Data       string    `json:"data"`
 }
 
 type ArtifactFile struct {

@@ -66,6 +66,8 @@ export interface ArtifactVersion {
 
 export interface Artifact {
   created_at: string;
+  /** Whether the artifact keeps documents. */
+  database: boolean;
   description: string;
   id: string;
   /** Identifies the artifact within its pull request. */
@@ -85,6 +87,8 @@ export interface Artifact {
 
 export interface ArtifactWrite {
   created_at: string;
+  /** Whether the artifact keeps documents. */
+  database: boolean;
   description: string;
   event_id: number;
   id: string;
@@ -109,6 +113,11 @@ export interface DeletedWithEvent {
 }
 
 export interface EditArtifactRequest {
+  /**
+     * Turning it off keeps the documents, out of reach.
+     * @nullable
+     */
+  database?: boolean | null;
   /** @nullable */
   description?: string | null;
   /**
@@ -118,6 +127,36 @@ export interface EditArtifactRequest {
   pinned?: boolean | null;
   /** @nullable */
   title?: string | null;
+}
+
+export type ArtifactDocumentData = {[key: string]: unknown};
+
+export interface ArtifactDocument {
+  collection: string;
+  created_at: string;
+  data: ArtifactDocumentData;
+  id: string;
+  /** Grows with each write to the artifact's database. */
+  revision: number;
+  updated_at: string;
+  /** Who wrote it last. */
+  writer: Actor;
+}
+
+export interface DeletedName {
+  deleted: string;
+}
+
+export type DocumentRequestData = {[key: string]: unknown};
+
+export interface DocumentRequest {
+  data: DocumentRequestData;
+  /**
+     * Write only over this one; 0 creates.
+     * @minimum 0
+     * @nullable
+     */
+  revision?: number | null;
 }
 
 export interface Event {
@@ -410,10 +449,6 @@ export interface RepoView {
   /** Open pull requests. */
   open_pulls: number;
   workflows: boolean;
-}
-
-export interface DeletedName {
-  deleted: string;
 }
 
 export interface EditRepoRequest {
@@ -1696,6 +1731,8 @@ export type PublishArtifactParams = {
   note?: string;
   /** Commit this version is for; defaults to the pull request's head. */
   commit?: string;
+  /** Turns on the artifact's database; false keeps it as it is. */
+  database?: boolean;
   /** owner/name; empty for an artifact outside any repository. */
   repo?: string;
   /**
@@ -1707,6 +1744,19 @@ export type PublishArtifactParams = {
   name?: string;
 };
 
+export type ListArtifactDocumentsParams = {
+  /** Only this collection's documents. */
+  collection?: string;
+};
+
+export type DeleteArtifactDocumentParams = {
+  /**
+   * Refuse the deletion (409) unless the document has this revision.
+   * @minimum 1
+   */
+  revision?: number;
+};
+
 export type AddArtifactVersionParams = {
   /** Defaults to the name for a new artifact; empty keeps the current one. */
   title?: string;
@@ -1716,6 +1766,8 @@ export type AddArtifactVersionParams = {
   note?: string;
   /** Commit this version is for; defaults to the pull request's head. */
   commit?: string;
+  /** Turns on the artifact's database; false keeps it as it is. */
+  database?: boolean;
 };
 
 export type ImportArtifactVersionParams = {

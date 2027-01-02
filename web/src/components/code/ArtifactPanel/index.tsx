@@ -91,7 +91,7 @@ export function ArtifactPanel({ artifact, head, canDelete = false }: ArtifactPan
         <iframe
           key={version.id}
           className="lyra-artifact-panel-page"
-          src={version.url}
+          src={artifact.database && version.id === latest.id ? artifact.url : version.url}
           title={artifact.title}
           loading="lazy"
           sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"

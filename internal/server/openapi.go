@@ -78,6 +78,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
 	s.registerArtifacts(api)
+	s.registerArtifactDocuments(api)
 	s.registerRuns(api)
 	s.registerActionsSettings(api)
 	s.registerRunners(api)
@@ -762,6 +763,36 @@ func (s *Server) registerArtifacts(api huma.API) {
 		Tags: tags, Summary: "Delete a version of an artifact",
 		Description: "Scope: write. The only version left can't be deleted.",
 	}, s.handleDeleteArtifactVersion)
+}
+
+func (s *Server) registerArtifactDocuments(api huma.API) {
+	tags := []string{"Artifacts"}
+	documents := "/api/artifacts/{id}/documents"
+	document := documents + "/{collection}/{document}"
+	register(api, huma.Operation{
+		OperationID: "listArtifactDocuments", Method: http.MethodGet, Path: documents, Tags: tags,
+		Summary:     "List the documents in an artifact's database, by collection and id",
+		Description: "Scope: read. Refused (409) when the artifact has no database, as are the other calls.",
+	}, s.handleListDocuments)
+	register(api, huma.Operation{
+		OperationID: "getArtifactDocument", Method: http.MethodGet, Path: document, Tags: tags,
+		Summary: "Get a document", Description: "Scope: read.",
+	}, s.handleGetDocument)
+	register(api, huma.Operation{
+		OperationID: "setArtifactDocument", Method: http.MethodPut, Path: document, Tags: tags,
+		Summary: "Create or replace a document",
+		Description: "Scope: write. A document holds at most 256 KiB of JSON, and a database 5,000 documents " +
+			"and 20 MiB.",
+	}, s.handleSetDocument)
+	register(api, huma.Operation{
+		OperationID: "updateArtifactDocument", Method: http.MethodPatch, Path: document, Tags: tags,
+		Summary:     "Replace some top-level fields of a document",
+		Description: "Scope: write. Fields that data doesn't name stay as they are.",
+	}, s.handleUpdateDocument)
+	register(api, huma.Operation{
+		OperationID: "deleteArtifactDocument", Method: http.MethodDelete, Path: document, Tags: tags,
+		Summary: "Delete a document", Description: "Scope: write.",
+	}, s.handleDeleteDocument)
 }
 
 func (s *Server) registerRuns(api huma.API) {

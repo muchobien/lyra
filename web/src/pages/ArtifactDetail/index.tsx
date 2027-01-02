@@ -1,18 +1,27 @@
 import { Link } from "@tanstack/react-router";
-import { PencilIcon, PinIcon, PinSlashIcon, TrashIcon } from "@primer/octicons-react";
+import {
+  BrowserIcon,
+  DatabaseIcon,
+  PencilIcon,
+  PinIcon,
+  PinSlashIcon,
+  TrashIcon,
+} from "@primer/octicons-react";
 import { ArtifactPanel } from "@/components/code/ArtifactPanel";
 import { CopyButton } from "@/components/controls/CopyButton";
 import { ErrorNotice } from "@/components/controls/ErrorNotice";
+import { ScrollNavigation } from "@/components/controls/ScrollNavigation";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 import { Field } from "@/components/forms/Field";
 import { FormDialog } from "@/components/forms/FormDialog";
 import { FormError } from "@/components/forms/FormError";
 import "@/styles/controls.css";
 import "@/styles/workspace.css";
+import { ArtifactData } from "./ArtifactData";
 import { useConnect, type ArtifactDetailProps } from "./connect";
 
 export function ArtifactDetail({ id }: ArtifactDetailProps) {
-  const { artifact, canWrite, editing, removing, retry, togglePinned, submitEdit, remove } =
+  const { artifact, tab, canWrite, editing, removing, retry, togglePinned, submitEdit, remove } =
     useConnect({ id });
 
   if (artifact.error) {
@@ -22,7 +31,7 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
     return <output className="lyra-workspace-empty">Loading artifact…</output>;
   }
 
-  const { title, description, pinned, pull, url } = artifact.data;
+  const { title, description, pinned, database, pull, url } = artifact.data;
   const [owner, repo] = artifact.data.repo.split("/");
   return (
     <>
@@ -99,7 +108,34 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
       </div>
       <FormError error={editing.error} />
 
-      <ArtifactPanel artifact={artifact.data} canDelete={canWrite} />
+      {database && (
+        <ScrollNavigation className="lyra-workspace-tabs" label="Artifact sections" active={tab}>
+          <Link
+            to="/artifacts/$id"
+            params={{ id }}
+            search={{ tab: "page" }}
+            aria-current={tab === "page" ? "page" : undefined}
+          >
+            <BrowserIcon size={16} />
+            Page
+          </Link>
+          <Link
+            to="/artifacts/$id"
+            params={{ id }}
+            search={{ tab: "data" }}
+            aria-current={tab === "data" ? "page" : undefined}
+          >
+            <DatabaseIcon size={16} />
+            Data
+          </Link>
+        </ScrollNavigation>
+      )}
+
+      {database && tab === "data" ? (
+        <ArtifactData id={id} canWrite={canWrite} />
+      ) : (
+        <ArtifactPanel artifact={artifact.data} canDelete={canWrite} />
+      )}
 
       {canWrite && (
         <>
@@ -132,6 +168,7 @@ export function ArtifactDetail({ id }: ArtifactDetailProps) {
               {artifact.data.versions.length === 1
                 ? "Its page will be removed, and its address will stop working."
                 : `All ${artifact.data.versions.length} versions will be removed, and their addresses will stop working.`}
+              {database && " Its data will be deleted too."}
             </p>
           </ConfirmDialog>
         </>
