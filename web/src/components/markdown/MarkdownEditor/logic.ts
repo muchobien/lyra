@@ -7,6 +7,7 @@ export type EditorProps = {
   onChange: (value: string) => void;
   required?: boolean;
   placeholder?: string;
+  maxLength?: number;
 };
 
 export function useLogic({ onChange }: Pick<EditorProps, "onChange">) {

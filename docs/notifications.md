@@ -1,6 +1,6 @@
 # Notifications
 
-Lyra sends web push notifications about issues to phones and computers, also while it's
+Lyra sends web push notifications about issues and artifacts to phones and computers, also while it's
 closed there.
 
 ## Turning them on
@@ -23,12 +23,17 @@ removes devices.
 | Tasks that can't start, or stop | A machine [can't start](pull-requests.md#starting-an-issue-on-a-machine) an issue: "Couldn't start on vega". A [claim](pull-requests.md#claims) expires without the issue being closed: "Task stopped on mac" |
 | Tasks an agent closes | "Task finished on vega". Issues closed without an agent name aren't notified |
 
-Every device is also told when a [passkey](authentication.md#passkeys) is added to its login,
-or when a [review sent to an agent](pull-requests.md#sending-a-review-to-the-agent) can't be
-delivered, whatever it chose.
+Every device of a login is also told, whatever it chose:
 
-A notification has the title of the issue or pull request and opens it; its text isn't sent. A newer one
-about the same issue replaces the older one. Notifications are encrypted for the device, so the
+- when a [passkey](authentication.md#passkeys) is added to the login
+- when a [review sent to an agent](pull-requests.md#sending-a-review-to-the-agent) or an
+  [artifact's comment](artifacts.md#sending-a-comment-to-its-chat) can't be delivered. One that expires isn't
+  notified
+- when the chat that got an artifact's comment answers: "New version from vega" or "Reply from vega",
+  whichever comes first, and once for each time a comment is sent
+
+A notification has the title of the issue, pull request or artifact and opens it; its text isn't sent. A
+newer one about the same issue replaces the older one. Notifications are encrypted for the device, so the
 push service sees only when one was sent and to which device.
 
 ## Delivery

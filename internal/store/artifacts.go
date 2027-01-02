@@ -276,7 +276,10 @@ func (s *Store) PublishArtifact(
 			Version:  version.Number,
 		}
 		eventID, err = addEvent(ctx, q, "artifact.published", published.Repo, published.Pull, actor, data)
-		return err
+		if err != nil {
+			return err
+		}
+		return answerArtifactMessages(ctx, q, actor, published.ID, eventID)
 	})
 	return published, eventID, err
 }

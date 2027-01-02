@@ -1,9 +1,10 @@
-import { useContext, type SubmitEvent } from "react";
+import { useContext, useEffect, type SubmitEvent } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { IdentityContext } from "@/api";
 import {
   getGetArtifactQueryKey,
+  getListArtifactCommentsQueryKey,
   getListArtifactsQueryKey,
   useDeleteArtifact,
   useEditArtifact,
@@ -19,6 +20,31 @@ export function useConnect({ id }: ArtifactDetailProps) {
   const identity = useContext(IdentityContext);
   const { tab = "page" } = useSearch({ from: "/artifacts/$id" });
   const artifact = useGetArtifact(id);
+
+  useEffect(() => {
+    const stream = new EventSource("/api/events/stream?action=artifact.*");
+    function refresh() {
+      void queryClient.invalidateQueries({ queryKey: getGetArtifactQueryKey(id) });
+      void queryClient.invalidateQueries({ queryKey: getListArtifactCommentsQueryKey(id) });
+    }
+    function changed(event: MessageEvent<string>) {
+      if (JSON.parse(event.data).data.artifact === id) {
+        refresh();
+      }
+    }
+    stream.onopen = refresh;
+    for (const action of [
+      "artifact.published",
+      "artifact.edited",
+      "artifact.commented",
+      "artifact.message_requested",
+      "artifact.message_sent",
+      "artifact.message_failed",
+    ]) {
+      stream.addEventListener(action, changed);
+    }
+    return () => stream.close();
+  }, [id, queryClient]);
 
   const canWrite =
     !!identity &&

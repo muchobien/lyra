@@ -110,7 +110,10 @@ func addArtifactComment(
 		Version:  version.Number,
 	}
 	eventID, err := addEvent(ctx, q, "artifact.commented", artifact.Repo, artifact.Pull, actor, data)
-	return artifactCommentFromRow(row), eventID, err
+	if err != nil {
+		return ArtifactComment{}, 0, err
+	}
+	return artifactCommentFromRow(row), eventID, answerArtifactMessages(ctx, q, actor, artifact.ID, eventID)
 }
 
 func (s *Store) AddArtifactComment(

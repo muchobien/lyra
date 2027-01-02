@@ -3007,6 +3007,35 @@ func (q *Queries) ListAllRunArtifacts(ctx context.Context) ([]ListAllRunArtifact
 	return items, nil
 }
 
+const listAnsweredUsers = `-- name: ListAnsweredUsers :many
+SELECT DISTINCT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.answer_event = ?1
+`
+
+func (q *Queries) ListAnsweredUsers(ctx context.Context, event int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAnsweredUsers, event)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return nil, err
+		}
+		items = append(items, user)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArtifactCollections = `-- name: ListArtifactCollections :many
 SELECT collection, COUNT(*) AS documents, CAST(MAX(revision) AS INTEGER) AS revision
 FROM artifact_documents WHERE artifact_id = ? GROUP BY collection
@@ -3160,7 +3189,7 @@ func (q *Queries) ListArtifactHashes(ctx context.Context, artifactID string) ([]
 }
 
 const listArtifactMessages = `-- name: ListArtifactMessages :many
-SELECT artifact_messages.id, artifact_messages.comment_id, artifact_messages.machine, artifact_messages.chat, artifact_messages.state, artifact_messages.reason, artifact_messages.created_at, artifact_messages.expires_at
+SELECT artifact_messages.id, artifact_messages.comment_id, artifact_messages.machine, artifact_messages.chat, artifact_messages.state, artifact_messages.reason, artifact_messages.answer_event, artifact_messages.created_at, artifact_messages.expires_at
 FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
 WHERE artifact_comments.artifact_id = ?
 `
@@ -3181,6 +3210,7 @@ func (q *Queries) ListArtifactMessages(ctx context.Context, artifactID string) (
 			&i.Chat,
 			&i.State,
 			&i.Reason,
+			&i.AnswerEvent,
 			&i.CreatedAt,
 			&i.ExpiresAt,
 		); err != nil {
@@ -4935,6 +4965,35 @@ func (q *Queries) ListTokens(ctx context.Context, user string) ([]Token, error) 
 	return items, nil
 }
 
+const listUndeliveredUsers = `-- name: ListUndeliveredUsers :many
+SELECT artifact_comments.user
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_messages.id = ?1 AND artifact_messages.state = 'failed'
+`
+
+func (q *Queries) ListUndeliveredUsers(ctx context.Context, message int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUndeliveredUsers, message)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return nil, err
+		}
+		items = append(items, user)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUpstreams = `-- name: ListUpstreams :many
 SELECT repo, url, default_branch, sync_interval, synced_at, sync_error, user, created_at FROM upstreams ORDER BY repo
 `
@@ -5510,6 +5569,30 @@ func (q *Queries) SetArtifactMessage(ctx context.Context, arg SetArtifactMessage
 		arg.State,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+	)
+	return err
+}
+
+const setArtifactMessageAnswer = `-- name: SetArtifactMessageAnswer :exec
+UPDATE artifact_messages SET answer_event = ?1
+WHERE state = 'sent' AND answer_event = 0
+	AND artifact_messages.machine = ?2 AND artifact_messages.chat = ?3
+	AND comment_id IN (SELECT id FROM artifact_comments WHERE artifact_id = ?4)
+`
+
+type SetArtifactMessageAnswerParams struct {
+	AnswerEvent int64  `json:"answer_event"`
+	Machine     string `json:"machine"`
+	Chat        string `json:"chat"`
+	ArtifactID  string `json:"artifact_id"`
+}
+
+func (q *Queries) SetArtifactMessageAnswer(ctx context.Context, arg SetArtifactMessageAnswerParams) error {
+	_, err := q.db.ExecContext(ctx, setArtifactMessageAnswer,
+		arg.AnswerEvent,
+		arg.Machine,
+		arg.Chat,
+		arg.ArtifactID,
 	)
 	return err
 }

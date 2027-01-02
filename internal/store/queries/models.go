@@ -63,14 +63,15 @@ type ArtifactFile struct {
 }
 
 type ArtifactMessage struct {
-	ID        int64     `json:"id"`
-	CommentID int64     `json:"comment_id"`
-	Machine   string    `json:"machine"`
-	Chat      string    `json:"chat"`
-	State     string    `json:"state"`
-	Reason    string    `json:"reason"`
-	CreatedAt time.Time `json:"created_at"`
-	ExpiresAt time.Time `json:"expires_at"`
+	ID          int64     `json:"id"`
+	CommentID   int64     `json:"comment_id"`
+	Machine     string    `json:"machine"`
+	Chat        string    `json:"chat"`
+	State       string    `json:"state"`
+	Reason      string    `json:"reason"`
+	AnswerEvent int64     `json:"answer_event"`
+	CreatedAt   time.Time `json:"created_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 type ArtifactVersion struct {

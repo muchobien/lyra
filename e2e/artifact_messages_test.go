@@ -2,7 +2,10 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -239,5 +242,80 @@ func TestArtifactMessageRefusals(test *testing.T) {
 	}
 	if sent := srv.send(id, newComment("chat-2", "About the first")); sent.Version != 1 || sent.Message.Machine != "mac" {
 		test.Errorf("sent = %+v, %+v", sent, sent.Message)
+	}
+}
+
+func TestArtifactMessageNotifications(test *testing.T) {
+	service := newPushService(test)
+	pages := freeAddress(test)
+	_, port, _ := net.SplitHostPort(pages)
+	running := startPushServer(test, service, freeAddress(test), filepath.Join(test.TempDir(), "data"),
+		"--artifacts-listen", pages, "--artifacts-url", "http://artifacts.test:"+port)
+	srv := inboxServer{
+		server: running, test: test, token: adminToken(test, running),
+		origin: strings.Replace(running.url, "127.0.0.1", "localhost", 1),
+	}
+	messages := artifactMessages{inboxServer: srv, passkey: newSoftPasskey(test, srv.origin)}
+	for _, path := range []string{"/phone", "/other"} {
+		if status, body := service.register(running, path, []string{"acme/elsewhere"}, []string{"stale"}); status != http.StatusOK {
+			test.Fatalf("register: HTTP %d, %s", status, body)
+		}
+	}
+	db := openDatabase(test, running)
+	defer db.Close()
+	if _, err := db.Exec("UPDATE push_devices SET user = 'someone@example.com' WHERE name = 'other'"); err != nil {
+		test.Fatal(err)
+	}
+
+	messages.addPasskey()
+	id := messages.publishFrom("vega", "author").ID
+	reply := func(machine, chat, text string) {
+		test.Helper()
+		env := []string{"LYRA_MACHINE=" + machine, "LYRA_CHAT=" + chat, "ORCA_AGENT_SESSION_ID="}
+		if result := startLyraWith(test, running, srv.token, env, "artifact", "comment", id, "--body", text)(); result.code != 0 {
+			test.Fatalf("%+v", result)
+		}
+	}
+	want := []pushedMessage{{
+		Title: "Passkey added", Body: "If it wasn't you, remove it in Settings", URL: "/settings?section=passkeys", Tag: "passkey",
+	}}
+	eventually(test, "the new passkey is notified", func() bool { return len(service.messages("/phone")) == 1 })
+	expect := func(title string) {
+		test.Helper()
+		want = append(want, pushedMessage{Title: title, Body: "Plan", URL: "/artifacts/" + id, Tag: "artifact " + id})
+		eventually(test, title, func() bool { return len(service.messages("/phone")) >= len(want) })
+	}
+
+	reply("vega", "author", "Before any was sent")
+	sent := messages.send(id, newComment("author", "First"))
+	reply("vega", "author", "While it waits")
+	messages.answer(http.StatusOK, id, "vega", sent.Message.ID, "", "")
+	reply("vega", "another", "From another chat")
+	reply("mac", "author", "From another machine")
+	messages.publishFrom("vega", "author", "--id", id)
+	expect("New version from vega")
+	reply("vega", "author", "The version is there")
+
+	again := messages.send(id, store.ArtifactMessageTerms{Chat: "author", Comment: sent.ID})
+	messages.answer(http.StatusOK, id, "vega", again.Message.ID, "", "")
+	reply("vega", "author", "Done again")
+	expect("Reply from vega")
+	messages.publishFrom("vega", "author", "--id", id)
+
+	failed := messages.send(id, newComment("author", "Third"))
+	messages.answer(http.StatusOK, id, "vega", failed.Message.ID, "", "")
+	messages.answer(http.StatusOK, id, "vega", failed.Message.ID, "the chat is gone", "")
+	expect("Couldn't send a comment to vega")
+	reply("vega", "author", "After it failed")
+
+	last := messages.send(id, newComment("author", "Fourth"))
+	messages.answer(http.StatusOK, id, "vega", last.Message.ID, "", "")
+	reply("vega", "author", "To the fourth")
+	expect("Reply from vega")
+	if got := service.messages("/phone"); fmt.Sprint(got) != fmt.Sprint(want) {
+		test.Errorf("notifications = %+v, want %+v", got, want)
+	}
+	if got := service.messages("/other"); len(got) != 0 {
+		test.Errorf("notifications for another login = %+v", got)
 	}
 }

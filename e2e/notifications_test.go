@@ -178,9 +178,9 @@ func pushDevices(test *testing.T, srv server) map[string]store.PushDevice {
 	return named
 }
 
-func startPushServer(test *testing.T, service *pushService, address, data string) server {
+func startPushServer(test *testing.T, service *pushService, address, data string, extra ...string) server {
 	test.Helper()
-	srv := startServerAt(test, address, data, "127.0.0.1", "--job-stale-after", "2s", "--push-services", service.URL)
+	srv := startServerAt(test, address, data, "127.0.0.1", append(extra, "--job-stale-after", "2s", "--push-services", service.URL)...)
 	status, body := call(test, http.MethodGet, srv.url+"/api/push/key", tailnet(), "")
 	var key struct {
 		PublicKey string `json:"public_key"`

@@ -82,6 +82,10 @@ const actions: Record<string, Description> = {
   "artifact.published": { icon: BrowserIcon, verb: "published artifact" },
   "artifact.edited": { icon: BrowserIcon, verb: "edited artifact" },
   "artifact.deleted": { icon: BrowserIcon, verb: "deleted artifact" },
+  "artifact.commented": { icon: CommentIcon, verb: "commented on artifact" },
+  "artifact.message_requested": { icon: CommentIcon, verb: "wrote to the chat of artifact" },
+  "artifact.message_sent": { icon: CommentIcon, verb: "delivered a comment on artifact" },
+  "artifact.message_failed": { icon: AlertIcon, verb: "couldn't deliver a comment on artifact" },
 };
 
 type Description = { icon: Icon; verb: string };

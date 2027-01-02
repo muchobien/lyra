@@ -130,7 +130,7 @@ An upload holds at most 100 MiB in 20,000 files. Each distinct file is stored on
 ## Comments
 
 An artifact's page in Lyra, the `lyra_url` in what `lyra artifact publish` and `view` print, takes comments
-about one version:
+about the version it shows. So does the command:
 
 ```sh
 lyra artifact comment <artifact> --body "The totals on the second chart are wrong"
@@ -160,6 +160,8 @@ published the latest version, also when it's about an older one:
   the reason, and no other chat starts.
 - **What the agent may do:** publish a new version of that artifact and reply with a comment. The message tells it
   to ask the user in the chat about anything else.
+- **Notifications:** the devices of the login are [told](notifications.md#what-is-sent) when the comment can't be
+  delivered, and when that chat publishes a version or replies.
 
 The comment's `message` says where it went and its state: `waiting`, `sent`, `failed` with the `reason`, or
 `expired`. Only the last time it was sent is kept.

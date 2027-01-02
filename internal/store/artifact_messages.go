@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 	"time"
@@ -57,6 +58,23 @@ func artifactMessages(ctx context.Context, q *queries.Queries, artifact string) 
 		messages[row.CommentID] = message
 	}
 	return messages, err
+}
+
+func answerArtifactMessages(ctx context.Context, q *queries.Queries, actor Actor, artifact string, event int64) error {
+	return q.SetArtifactMessageAnswer(ctx, queries.SetArtifactMessageAnswerParams{
+		AnswerEvent: event, Machine: actor.Machine, Chat: actor.Chat, ArtifactID: artifact,
+	})
+}
+
+func (s *Store) ArtifactSenders(ctx context.Context, event Event) ([]string, error) {
+	if event.Action != "artifact.message_failed" {
+		return s.queries.ListAnsweredUsers(ctx, event.ID)
+	}
+	var data artifactMessageEvent
+	if err := json.Unmarshal(event.Data, &data); err != nil {
+		return nil, err
+	}
+	return s.queries.ListUndeliveredUsers(ctx, data.Message)
 }
 
 func checkArtifactMessage(
