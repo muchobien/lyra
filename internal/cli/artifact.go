@@ -38,6 +38,8 @@ func (app *app) artifactCommand() *cobra.Command {
 		app.artifactViewCommand(),
 		app.artifactEditCommand(),
 		app.artifactDeleteCommand(),
+		app.artifactCommentCommand(),
+		app.artifactCommentsCommand(),
 		app.artifactDataCommand(),
 		app.artifactTemplatesCommand(),
 	)
@@ -69,7 +71,7 @@ the page can write them. They belong to the artifact, so a new version keeps the
 database on without the flag.
 
 The output's url always serves the latest version; each entry of versions, newest first, has
-a url that never changes.`,
+a url that never changes. lyra_url is the artifact's page in Lyra, where people comment on it.`,
 		Args: ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return app.publishArtifact(cmd, args[0], options)

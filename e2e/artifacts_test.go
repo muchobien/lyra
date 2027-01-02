@@ -22,6 +22,7 @@ type artifactJSON struct {
 	Title    string `json:"title"`
 	Pinned   bool   `json:"pinned"`
 	URL      string `json:"url"`
+	LyraURL  string `json:"lyra_url"`
 	Versions []struct {
 		ID        string `json:"id"`
 		Number    int64  `json:"number"`

@@ -24,6 +24,7 @@ type Artifact struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	URL         string            `json:"url" doc:"Serves the latest version."`
+	LyraURL     string            `json:"lyra_url" doc:"Its page in Lyra, with its comments."`
 	Versions    []ArtifactVersion `json:"versions" doc:"Newest first."`
 }
 

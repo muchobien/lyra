@@ -77,6 +77,9 @@ components:
           type: string
         id:
           type: string
+        lyra_url:
+          description: Its page in Lyra, with its comments.
+          type: string
         name:
           description: Identifies the artifact within its pull request.
           type: string
@@ -114,7 +117,83 @@ components:
         - created_at
         - updated_at
         - url
+        - lyra_url
         - versions
+      type: object
+    ArtifactComment:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        body:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        version:
+          description: Number of the version it is about.
+          format: int64
+          type: integer
+        version_id:
+          description: Tells versions apart when a deleted one's number is used again.
+          type: string
+      required:
+        - id
+        - version
+        - version_id
+        - body
+        - author
+        - created_at
+      type: object
+    ArtifactCommentRequest:
+      additionalProperties: false
+      properties:
+        body:
+          description: Markdown.
+          maxLength: 10000
+          type: string
+        version:
+          description: Version it is about; defaults to the latest.
+          format: int64
+          minimum: 1
+          type: integer
+      required:
+        - body
+      type: object
+    ArtifactCommentWrite:
+      additionalProperties: false
+      properties:
+        author:
+          $ref: "#/components/schemas/Actor"
+        body:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        event_id:
+          format: int64
+          type: integer
+        id:
+          format: int64
+          type: integer
+        version:
+          description: Number of the version it is about.
+          format: int64
+          type: integer
+        version_id:
+          description: Tells versions apart when a deleted one's number is used again.
+          type: string
+      required:
+        - event_id
+        - id
+        - version
+        - version_id
+        - body
+        - author
+        - created_at
       type: object
     ArtifactDocument:
       additionalProperties: false
@@ -202,6 +281,9 @@ components:
           type: integer
         id:
           type: string
+        lyra_url:
+          description: Its page in Lyra, with its comments.
+          type: string
         name:
           description: Identifies the artifact within its pull request.
           type: string
@@ -240,6 +322,7 @@ components:
         - created_at
         - updated_at
         - url
+        - lyra_url
         - versions
       type: object
     Asset:
@@ -4303,6 +4386,65 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
           description: Error
       summary: Change an artifact's title or description, or pin it
+      tags:
+        - Artifacts
+  /api/artifacts/{id}/comments:
+    get:
+      description: "Scope: read."
+      operationId: listArtifactComments
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/ArtifactComment"
+                type: array
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: List an artifact's comments, oldest first
+      tags:
+        - Artifacts
+    post:
+      description: "Scope: write."
+      operationId: commentArtifact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactCommentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactCommentWrite"
+          description: Created
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+          description: Error
+      summary: Comment on a version of an artifact
       tags:
         - Artifacts
   /api/artifacts/{id}/documents:

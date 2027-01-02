@@ -78,6 +78,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerReleases(api)
 	s.registerReleaseFiles(api)
 	s.registerArtifacts(api)
+	s.registerArtifactComments(api)
 	s.registerArtifactDocuments(api)
 	s.registerRuns(api)
 	s.registerActionsSettings(api)
@@ -763,6 +764,19 @@ func (s *Server) registerArtifacts(api huma.API) {
 		Tags: tags, Summary: "Delete a version of an artifact",
 		Description: "Scope: write. The only version left can't be deleted.",
 	}, s.handleDeleteArtifactVersion)
+}
+
+func (s *Server) registerArtifactComments(api huma.API) {
+	tags := []string{"Artifacts"}
+	comments := "/api/artifacts/{id}/comments"
+	register(api, huma.Operation{
+		OperationID: "listArtifactComments", Method: http.MethodGet, Path: comments, Tags: tags,
+		Summary: "List an artifact's comments, oldest first", Description: "Scope: read.",
+	}, s.handleListArtifactComments)
+	register(api, huma.Operation{
+		OperationID: "commentArtifact", Method: http.MethodPost, Path: comments, Tags: tags,
+		DefaultStatus: http.StatusCreated, Summary: "Comment on a version of an artifact", Description: "Scope: write.",
+	}, s.handleCommentArtifact)
 }
 
 func (s *Server) registerArtifactDocuments(api huma.API) {

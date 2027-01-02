@@ -232,6 +232,59 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 	return err
 }
 
+const createArtifactComment = `-- name: CreateArtifactComment :one
+INSERT INTO artifact_comments
+	(artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at
+`
+
+type CreateArtifactCommentParams struct {
+	ArtifactID string    `json:"artifact_id"`
+	VersionID  string    `json:"version_id"`
+	Version    int64     `json:"version"`
+	Body       string    `json:"body"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (q *Queries) CreateArtifactComment(ctx context.Context, arg CreateArtifactCommentParams) (ArtifactComment, error) {
+	row := q.db.QueryRowContext(ctx, createArtifactComment,
+		arg.ArtifactID,
+		arg.VersionID,
+		arg.Version,
+		arg.Body,
+		arg.User,
+		arg.Via,
+		arg.Agent,
+		arg.Session,
+		arg.Machine,
+		arg.Chat,
+		arg.CreatedAt,
+	)
+	var i ArtifactComment
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.VersionID,
+		&i.Version,
+		&i.Body,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createArtifactFile = `-- name: CreateArtifactFile :exec
 INSERT INTO artifact_files (version_id, path, size, sha256) VALUES (?, ?, ?, ?)
 `
@@ -2931,6 +2984,46 @@ func (q *Queries) ListArtifactCollections(ctx context.Context, artifactID string
 	for rows.Next() {
 		var i ListArtifactCollectionsRow
 		if err := rows.Scan(&i.Collection, &i.Documents, &i.Revision); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactComments = `-- name: ListArtifactComments :many
+SELECT id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at FROM artifact_comments WHERE artifact_id = ? ORDER BY id
+`
+
+func (q *Queries) ListArtifactComments(ctx context.Context, artifactID string) ([]ArtifactComment, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactComments, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactComment
+	for rows.Next() {
+		var i ArtifactComment
+		if err := rows.Scan(
+			&i.ID,
+			&i.ArtifactID,
+			&i.VersionID,
+			&i.Version,
+			&i.Body,
+			&i.User,
+			&i.Via,
+			&i.Agent,
+			&i.Session,
+			&i.Machine,
+			&i.Chat,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

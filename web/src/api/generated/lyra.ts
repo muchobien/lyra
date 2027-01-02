@@ -22,6 +22,9 @@ import type {
   AddPasskeyRequest,
   AnswerMessageRequest,
   Artifact,
+  ArtifactComment,
+  ArtifactCommentRequest,
+  ArtifactCommentWrite,
   ArtifactDocument,
   ArtifactWrite,
   AssetWrite,
@@ -1065,6 +1068,211 @@ export const useEditArtifact = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getEditArtifactMutationOptions(options), queryClient);
+    }
+
+export const getListArtifactCommentsUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/comments`
+}
+
+/**
+ * Scope: read.
+ * @summary List an artifact's comments, oldest first
+ */
+export const listArtifactComments = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactComment[]> => {
+
+  return orvalFetch<ArtifactComment[]>(getListArtifactCommentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListArtifactCommentsQueryKey = (id: string,) => {
+    return [
+    `/api/artifacts/${id}/comments`
+    ] as const;
+    }
+
+
+export const getListArtifactCommentsQueryOptions = <TData = Awaited<ReturnType<typeof listArtifactComments>>, TError = ErrorType<ErrorBody>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListArtifactCommentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArtifactComments>>> = ({ signal }) => listArtifactComments(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListArtifactCommentsQueryResult = NonNullable<Awaited<ReturnType<typeof listArtifactComments>>>
+export type ListArtifactCommentsQueryError = ErrorType<ErrorBody>
+
+
+/**
+ * Scope: read.
+ * @summary List an artifact's comments, oldest first
+ */
+export function useListArtifactComments<TData = Awaited<ReturnType<typeof listArtifactComments>>, TError = ErrorType<ErrorBody>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifactComments>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifactComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List an artifact's comments, oldest first
+ */
+export function useListArtifactComments<TData = Awaited<ReturnType<typeof listArtifactComments>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArtifactComments>>,
+          TError,
+          Awaited<ReturnType<typeof listArtifactComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List an artifact's comments, oldest first
+ */
+export function useListArtifactComments<TData = Awaited<ReturnType<typeof listArtifactComments>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Scope: read.
+ * @summary List an artifact's comments, oldest first
+ */
+export function useListArtifactComments<TData = Awaited<ReturnType<typeof listArtifactComments>>, TError = ErrorType<ErrorBody>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listArtifactComments>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListArtifactCommentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCommentArtifactUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/comments`
+}
+
+/**
+ * Scope: write.
+ * @summary Comment on a version of an artifact
+ */
+export const commentArtifact = async (id: string,
+    artifactCommentRequest: ArtifactCommentRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactCommentWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactCommentWrite>(getCommentArtifactUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(artifactCommentRequest)
+  }
+);}
+
+
+
+
+
+export const getCommentArtifactMutationKey = () => ['commentArtifact'] as const;
+
+export const getCommentArtifactMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentArtifact>>, TError,CommentArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentArtifact>>, TError,CommentArtifactMutationVariables, TContext> => {
+
+const mutationKey = getCommentArtifactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentArtifact>>, CommentArtifactMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  commentArtifact(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentArtifactMutationResult = NonNullable<Awaited<ReturnType<typeof commentArtifact>>>
+    export type CommentArtifactMutationBody = ArtifactCommentRequest
+    export type CommentArtifactMutationError = ErrorType<ErrorBody>
+    export type CommentArtifactMutationVariables = {id: string;data: ArtifactCommentRequest}
+
+    /**
+ * Scope: write.
+ * @summary Comment on a version of an artifact
+ */
+export const useCommentArtifact = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentArtifact>>, TError,CommentArtifactMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentArtifact>>,
+        TError,
+        CommentArtifactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentArtifactMutationOptions(options), queryClient);
     }
 
 export const getListArtifactDocumentsUrl = (id: string,

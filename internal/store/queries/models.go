@@ -23,6 +23,21 @@ type Artifact struct {
 	DataRevision int64          `json:"data_revision"`
 }
 
+type ArtifactComment struct {
+	ID         int64     `json:"id"`
+	ArtifactID string    `json:"artifact_id"`
+	VersionID  string    `json:"version_id"`
+	Version    int64     `json:"version"`
+	Body       string    `json:"body"`
+	User       string    `json:"user"`
+	Via        string    `json:"via"`
+	Agent      string    `json:"agent"`
+	Session    string    `json:"session"`
+	Machine    string    `json:"machine"`
+	Chat       string    `json:"chat"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type ArtifactDocument struct {
 	ArtifactID string    `json:"artifact_id"`
 	Collection string    `json:"collection"`

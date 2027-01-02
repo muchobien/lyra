@@ -127,6 +127,22 @@ repository deletes its artifacts.
 An upload holds at most 100 MiB in 20,000 files. Each distinct file is stored once in
 [storage](operations.md#storage), however many versions contain it, and removed when none does.
 
+## Comments
+
+An artifact's page in Lyra, the `lyra_url` in what `lyra artifact publish` and `view` print, takes comments
+about one version:
+
+```sh
+lyra artifact comment <artifact> --body "The totals on the second chart are wrong"
+lyra artifact comments <artifact>
+```
+
+They follow the artifact's permissions: reading needs `read` and commenting needs `write`. The published
+page doesn't show them and can't add any. A comment holds at most 10,000 characters of Markdown.
+
+Deleting a version keeps its comments, and deleting the artifact deletes them. When a deleted version's
+number is used again, `version_id` tells which of the two a comment is about.
+
 ## Database
 
 An artifact published with `--database` keeps documents: JSON objects, each in a collection.
@@ -203,5 +219,5 @@ artifact outside any repository, and refuses a version that already exists. The 
 
 ## Events
 
-Publishing, editing and deleting record `artifact.published`, `artifact.edited` and
-`artifact.deleted` in the [event log](events.md).
+Publishing, editing, deleting and commenting record `artifact.published`, `artifact.edited`,
+`artifact.deleted` and `artifact.commented`, which includes the text, in the [event log](events.md).

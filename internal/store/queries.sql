@@ -344,6 +344,15 @@ SELECT COUNT(*) FROM artifact_files WHERE sha256 = ?;
 -- name: ListAllArtifactFiles :many
 SELECT DISTINCT sha256, size FROM artifact_files ORDER BY sha256;
 
+-- name: CreateArtifactComment :one
+INSERT INTO artifact_comments
+	(artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: ListArtifactComments :many
+SELECT * FROM artifact_comments WHERE artifact_id = ? ORDER BY id;
+
 -- name: ListArtifactDocuments :many
 SELECT * FROM artifact_documents
 WHERE artifact_id = sqlc.arg(artifact_id) AND (sqlc.arg(collection) = '' OR collection = sqlc.arg(collection))

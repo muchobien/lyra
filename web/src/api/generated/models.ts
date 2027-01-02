@@ -70,6 +70,8 @@ export interface Artifact {
   database: boolean;
   description: string;
   id: string;
+  /** Its page in Lyra, with its comments. */
+  lyra_url: string;
   /** Identifies the artifact within its pull request. */
   name: string;
   pinned: boolean;
@@ -92,6 +94,8 @@ export interface ArtifactWrite {
   description: string;
   event_id: number;
   id: string;
+  /** Its page in Lyra, with its comments. */
+  lyra_url: string;
   /** Identifies the artifact within its pull request. */
   name: string;
   pinned: boolean;
@@ -127,6 +131,42 @@ export interface EditArtifactRequest {
   pinned?: boolean | null;
   /** @nullable */
   title?: string | null;
+}
+
+export interface ArtifactComment {
+  author: Actor;
+  body: string;
+  created_at: string;
+  id: number;
+  /** Number of the version it is about. */
+  version: number;
+  /** Tells versions apart when a deleted one's number is used again. */
+  version_id: string;
+}
+
+export interface ArtifactCommentRequest {
+  /**
+     * Markdown.
+     * @maxLength 10000
+     */
+  body: string;
+  /**
+     * Version it is about; defaults to the latest.
+     * @minimum 1
+     */
+  version?: number;
+}
+
+export interface ArtifactCommentWrite {
+  author: Actor;
+  body: string;
+  created_at: string;
+  event_id: number;
+  id: number;
+  /** Number of the version it is about. */
+  version: number;
+  /** Tells versions apart when a deleted one's number is used again. */
+  version_id: string;
 }
 
 export type ArtifactDocumentData = {[key: string]: unknown};

@@ -246,6 +246,9 @@ type Artifact struct {
 	Description string `json:"description"`
 	Id          string `json:"id"`
 
+	// LyraUrl Its page in Lyra, with its comments.
+	LyraUrl string `json:"lyra_url"`
+
 	// Name Identifies the artifact within its pull request.
 	Name   string `json:"name"`
 	Pinned bool   `json:"pinned"`
@@ -263,6 +266,44 @@ type Artifact struct {
 
 	// Versions Newest first.
 	Versions []ArtifactVersion `json:"versions"`
+}
+
+// ArtifactComment defines model for ArtifactComment.
+type ArtifactComment struct {
+	Author    Actor     `json:"author"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+	Id        int64     `json:"id"`
+
+	// Version Number of the version it is about.
+	Version int64 `json:"version"`
+
+	// VersionId Tells versions apart when a deleted one's number is used again.
+	VersionId string `json:"version_id"`
+}
+
+// ArtifactCommentRequest defines model for ArtifactCommentRequest.
+type ArtifactCommentRequest struct {
+	// Body Markdown.
+	Body string `json:"body"`
+
+	// Version Version it is about; defaults to the latest.
+	Version *int64 `json:"version,omitempty"`
+}
+
+// ArtifactCommentWrite defines model for ArtifactCommentWrite.
+type ArtifactCommentWrite struct {
+	Author    Actor     `json:"author"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+	EventId   int64     `json:"event_id"`
+	Id        int64     `json:"id"`
+
+	// Version Number of the version it is about.
+	Version int64 `json:"version"`
+
+	// VersionId Tells versions apart when a deleted one's number is used again.
+	VersionId string `json:"version_id"`
 }
 
 // ArtifactDocument defines model for ArtifactDocument.
@@ -303,6 +344,9 @@ type ArtifactWrite struct {
 	Description string `json:"description"`
 	EventId     int64  `json:"event_id"`
 	Id          string `json:"id"`
+
+	// LyraUrl Its page in Lyra, with its comments.
+	LyraUrl string `json:"lyra_url"`
 
 	// Name Identifies the artifact within its pull request.
 	Name   string `json:"name"`
@@ -2306,6 +2350,9 @@ type SetReadOnlyJSONRequestBody = ReadOnlyRequest
 // EditArtifactJSONRequestBody defines body for EditArtifact for application/json ContentType.
 type EditArtifactJSONRequestBody = EditArtifactRequest
 
+// CommentArtifactJSONRequestBody defines body for CommentArtifact for application/json ContentType.
+type CommentArtifactJSONRequestBody = ArtifactCommentRequest
+
 // UpdateArtifactDocumentJSONRequestBody defines body for UpdateArtifactDocument for application/json ContentType.
 type UpdateArtifactDocumentJSONRequestBody = DocumentRequest
 
@@ -2611,6 +2658,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 	EditArtifact(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArtifactComments List an artifact's comments, oldest first
+	//
+	// Scope: read.
+	//
+	// Corresponds with GET /api/artifacts/{id}/comments (the `ListArtifactComments` operationId).
+	ListArtifactComments(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentArtifactWithBody Comment on a version of an artifact
+	//
+	// Scope: write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+	CommentArtifactWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentArtifact Comment on a version of an artifact
+	//
+	// Scope: write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+	CommentArtifact(ctx context.Context, id string, body CommentArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListArtifactDocuments List the documents in an artifact's database, by collection and id
 	//
@@ -4304,6 +4376,61 @@ func (c *Client) EditArtifactWithBody(ctx context.Context, id string, contentTyp
 // Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 func (c *Client) EditArtifact(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEditArtifactRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArtifactComments List an artifact's comments, oldest first
+//
+// Scope: read.
+//
+// Corresponds with GET /api/artifacts/{id}/comments (the `ListArtifactComments` operationId).
+func (c *Client) ListArtifactComments(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactCommentsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentArtifactWithBody Comment on a version of an artifact
+//
+// Scope: write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+func (c *Client) CommentArtifactWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentArtifactRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentArtifact Comment on a version of an artifact
+//
+// Scope: write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+func (c *Client) CommentArtifact(ctx context.Context, id string, body CommentArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentArtifactRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8111,6 +8238,87 @@ func NewEditArtifactRequestWithBody(server string, id string, contentType string
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListArtifactCommentsRequest constructs an http.Request for the ListArtifactComments method
+func NewListArtifactCommentsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCommentArtifactRequest calls the generic CommentArtifact builder with application/json body
+func NewCommentArtifactRequest(server string, id string, body CommentArtifactJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommentArtifactRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewCommentArtifactRequestWithBody constructs an http.Request for the CommentArtifact method, with any body, and a specified content type
+func NewCommentArtifactRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15803,6 +16011,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/artifacts/{id} (the `EditArtifact` operationId).
 	EditArtifactWithResponse(ctx context.Context, id string, body EditArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*EditArtifactResponse, error)
 
+	// ListArtifactCommentsWithResponse List an artifact's comments, oldest first
+	//
+	// Scope: read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{id}/comments (the `ListArtifactComments` operationId).
+	ListArtifactCommentsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListArtifactCommentsResponse, error)
+
+	// CommentArtifactWithBodyWithResponse Comment on a version of an artifact
+	//
+	// Scope: write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+	CommentArtifactWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentArtifactResponse, error)
+
+	// CommentArtifactWithResponse Comment on a version of an artifact
+	//
+	// Scope: write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+	CommentArtifactWithResponse(ctx context.Context, id string, body CommentArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentArtifactResponse, error)
+
 	// ListArtifactDocumentsWithResponse List the documents in an artifact's database, by collection and id
 	//
 	// Scope: read. Refused (409) when the artifact has no database, as are the other calls.
@@ -17936,6 +18171,102 @@ func (r EditArtifactResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EditArtifactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArtifactCommentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ArtifactComment
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArtifactCommentsResponse) GetJSON200() *[]ArtifactComment {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListArtifactCommentsResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArtifactCommentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArtifactCommentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArtifactCommentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArtifactCommentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CommentArtifactResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ArtifactCommentWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CommentArtifactResponse) GetJSON201() *ArtifactCommentWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CommentArtifactResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CommentArtifactResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommentArtifactResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommentArtifactResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommentArtifactResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24719,6 +25050,51 @@ func (c *ClientWithResponses) EditArtifactWithResponse(ctx context.Context, id s
 	return ParseEditArtifactResponse(rsp)
 }
 
+// ListArtifactCommentsWithResponse List an artifact's comments, oldest first
+//
+// Scope: read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{id}/comments (the `ListArtifactComments` operationId).
+func (c *ClientWithResponses) ListArtifactCommentsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListArtifactCommentsResponse, error) {
+	rsp, err := c.ListArtifactComments(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArtifactCommentsResponse(rsp)
+}
+
+// CommentArtifactWithBodyWithResponse Comment on a version of an artifact
+//
+// Scope: write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+func (c *ClientWithResponses) CommentArtifactWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentArtifactResponse, error) {
+	rsp, err := c.CommentArtifactWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentArtifactResponse(rsp)
+}
+
+// CommentArtifactWithResponse Comment on a version of an artifact
+//
+// Scope: write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/comments (the `CommentArtifact` operationId).
+func (c *ClientWithResponses) CommentArtifactWithResponse(ctx context.Context, id string, body CommentArtifactJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentArtifactResponse, error) {
+	rsp, err := c.CommentArtifact(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentArtifactResponse(rsp)
+}
+
 // ListArtifactDocumentsWithResponse List the documents in an artifact's database, by collection and id
 //
 // Scope: read. Refused (409) when the artifact has no database, as are the other calls.
@@ -27804,6 +28180,72 @@ func ParseEditArtifactResponse(rsp *http.Response) (*EditArtifactResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArtifactCommentsResponse parses an HTTP response from a ListArtifactCommentsWithResponse call
+func ParseListArtifactCommentsResponse(rsp *http.Response) (*ListArtifactCommentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArtifactCommentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ArtifactComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCommentArtifactResponse parses an HTTP response from a CommentArtifactWithResponse call
+func ParseCommentArtifactResponse(rsp *http.Response) (*CommentArtifactResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommentArtifactResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ArtifactCommentWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorBody
