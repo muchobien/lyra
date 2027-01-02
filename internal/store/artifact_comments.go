@@ -15,6 +15,8 @@ type ArtifactComment struct {
 	Body      string    `json:"body"`
 	Author    Actor     `json:"author"`
 	CreatedAt time.Time `json:"created_at"`
+
+	Message *ArtifactMessage `json:"message,omitzero" doc:"Set once it was sent to the artifact's chat."`
 }
 
 type artifactCommentEvent struct {
@@ -39,12 +41,76 @@ func artifactCommentFromRow(row queries.ArtifactComment) ArtifactComment {
 }
 
 func (s *Store) ArtifactComments(ctx context.Context, artifact string) ([]ArtifactComment, error) {
-	rows, err := s.queries.ListArtifactComments(ctx, artifact)
 	comments := []ArtifactComment{}
+	rows, err := s.queries.ListArtifactComments(ctx, artifact)
+	if err != nil {
+		return nil, err
+	}
+	messages, err := artifactMessages(ctx, s.queries, artifact)
 	for _, row := range rows {
-		comments = append(comments, artifactCommentFromRow(row))
+		comment := artifactCommentFromRow(row)
+		comment.Message = messages[row.ID]
+		comments = append(comments, comment)
 	}
 	return comments, err
+}
+
+func getArtifactComment(ctx context.Context, q *queries.Queries, artifact string, id int64) (ArtifactComment, error) {
+	row, err := q.GetArtifactComment(ctx, queries.GetArtifactCommentParams{ArtifactID: artifact, ID: id})
+	if err != nil {
+		return ArtifactComment{}, notFound(err)
+	}
+	comment := artifactCommentFromRow(row)
+	messages, err := artifactMessages(ctx, q, artifact)
+	comment.Message = messages[id]
+	return comment, err
+}
+
+func artifactVersion(artifact Artifact, number int64) (ArtifactVersion, error) {
+	index := slices.IndexFunc(artifact.Versions, func(version ArtifactVersion) bool { return version.Number == number })
+	if index < 0 {
+		return ArtifactVersion{}, ErrNotFound
+	}
+	return artifact.Versions[index], nil
+}
+
+func addArtifactComment(
+	ctx context.Context,
+	q *queries.Queries,
+	actor Actor,
+	artifact Artifact,
+	number int64,
+	text string,
+) (ArtifactComment, int64, error) {
+	version, err := artifactVersion(artifact, number)
+	if err != nil {
+		return ArtifactComment{}, 0, err
+	}
+	row, err := q.CreateArtifactComment(ctx, queries.CreateArtifactCommentParams{
+		ArtifactID: artifact.ID,
+		VersionID:  version.ID,
+		Version:    version.Number,
+		Body:       text,
+		User:       actor.User,
+		Via:        actor.Via,
+		Agent:      actor.Agent,
+		Session:    actor.Session,
+		Machine:    actor.Machine,
+		Chat:       actor.Chat,
+		CreatedAt:  now(),
+	})
+	if err != nil {
+		return ArtifactComment{}, 0, err
+	}
+	data := artifactCommentEvent{
+		Artifact: artifact.ID,
+		Body:     text,
+		Comment:  row.ID,
+		Title:    artifact.Title,
+		Version:  version.Number,
+	}
+	eventID, err := addEvent(ctx, q, "artifact.commented", artifact.Repo, artifact.Pull, actor, data)
+	return artifactCommentFromRow(row), eventID, err
 }
 
 func (s *Store) AddArtifactComment(
@@ -61,40 +127,10 @@ func (s *Store) AddArtifactComment(
 		if err != nil {
 			return err
 		}
-		index := 0
-		if number != 0 {
-			index = slices.IndexFunc(artifact.Versions, func(version ArtifactVersion) bool {
-				return version.Number == number
-			})
+		if number == 0 {
+			number = artifact.Versions[0].Number
 		}
-		if index < 0 {
-			return ErrNotFound
-		}
-		version := artifact.Versions[index]
-		row, err := q.CreateArtifactComment(ctx, queries.CreateArtifactCommentParams{
-			ArtifactID: artifact.ID,
-			VersionID:  version.ID,
-			Version:    version.Number,
-			Body:       text,
-			User:       actor.User,
-			Via:        actor.Via,
-			Agent:      actor.Agent,
-			Session:    actor.Session,
-			Machine:    actor.Machine,
-			Chat:       actor.Chat,
-			CreatedAt:  now(),
-		})
-		if err != nil {
-			return err
-		}
-		comment = artifactCommentFromRow(row)
-		eventID, err = addEvent(ctx, q, "artifact.commented", artifact.Repo, artifact.Pull, actor, artifactCommentEvent{
-			Artifact: artifact.ID,
-			Body:     text,
-			Comment:  comment.ID,
-			Title:    artifact.Title,
-			Version:  version.Number,
-		})
+		comment, eventID, err = addArtifactComment(ctx, q, actor, artifact, number, text)
 		return err
 	})
 	return comment, eventID, err

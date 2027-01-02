@@ -45,6 +45,21 @@ func (q *Queries) AddItemLabel(ctx context.Context, arg AddItemLabelParams) (int
 	return result.RowsAffected()
 }
 
+const answerArtifactMessage = `-- name: AnswerArtifactMessage :exec
+UPDATE artifact_messages SET state = ?, reason = ? WHERE id = ?
+`
+
+type AnswerArtifactMessageParams struct {
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	ID     int64  `json:"id"`
+}
+
+func (q *Queries) AnswerArtifactMessage(ctx context.Context, arg AnswerArtifactMessageParams) error {
+	_, err := q.db.ExecContext(ctx, answerArtifactMessage, arg.State, arg.Reason, arg.ID)
+	return err
+}
+
 const answerMessage = `-- name: AnswerMessage :exec
 UPDATE item_messages SET state = ?, reason = ? WHERE id = ?
 `
@@ -1715,6 +1730,35 @@ func (q *Queries) GetArtifact(ctx context.Context, id string) (Artifact, error) 
 	return i, err
 }
 
+const getArtifactComment = `-- name: GetArtifactComment :one
+SELECT id, artifact_id, version_id, version, body, user, via, agent, session, machine, chat, created_at FROM artifact_comments WHERE artifact_id = ? AND id = ?
+`
+
+type GetArtifactCommentParams struct {
+	ArtifactID string `json:"artifact_id"`
+	ID         int64  `json:"id"`
+}
+
+func (q *Queries) GetArtifactComment(ctx context.Context, arg GetArtifactCommentParams) (ArtifactComment, error) {
+	row := q.db.QueryRowContext(ctx, getArtifactComment, arg.ArtifactID, arg.ID)
+	var i ArtifactComment
+	err := row.Scan(
+		&i.ID,
+		&i.ArtifactID,
+		&i.VersionID,
+		&i.Version,
+		&i.Body,
+		&i.User,
+		&i.Via,
+		&i.Agent,
+		&i.Session,
+		&i.Machine,
+		&i.Chat,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getArtifactDataUsage = `-- name: GetArtifactDataUsage :one
 SELECT COUNT(*) AS documents, CAST(COALESCE(SUM(size), 0) AS INTEGER) AS size
 FROM artifact_documents WHERE artifact_id = ?
@@ -3105,6 +3149,44 @@ func (q *Queries) ListArtifactHashes(ctx context.Context, artifactID string) ([]
 			return nil, err
 		}
 		items = append(items, sha256)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtifactMessages = `-- name: ListArtifactMessages :many
+SELECT artifact_messages.id, artifact_messages.comment_id, artifact_messages.machine, artifact_messages.chat, artifact_messages.state, artifact_messages.reason, artifact_messages.created_at, artifact_messages.expires_at
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_comments.artifact_id = ?
+`
+
+func (q *Queries) ListArtifactMessages(ctx context.Context, artifactID string) ([]ArtifactMessage, error) {
+	rows, err := q.db.QueryContext(ctx, listArtifactMessages, artifactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtifactMessage
+	for rows.Next() {
+		var i ArtifactMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommentID,
+			&i.Machine,
+			&i.Chat,
+			&i.State,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -5404,6 +5486,32 @@ func (q *Queries) SetArtifactDocument(ctx context.Context, arg SetArtifactDocume
 		&i.Data,
 	)
 	return i, err
+}
+
+const setArtifactMessage = `-- name: SetArtifactMessage :exec
+INSERT OR REPLACE INTO artifact_messages (comment_id, machine, chat, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type SetArtifactMessageParams struct {
+	CommentID int64     `json:"comment_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	State     string    `json:"state"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) SetArtifactMessage(ctx context.Context, arg SetArtifactMessageParams) error {
+	_, err := q.db.ExecContext(ctx, setArtifactMessage,
+		arg.CommentID,
+		arg.Machine,
+		arg.Chat,
+		arg.State,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
 }
 
 const setClaim = `-- name: SetClaim :exec

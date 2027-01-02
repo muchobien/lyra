@@ -26,6 +26,7 @@ import type {
   ArtifactCommentRequest,
   ArtifactCommentWrite,
   ArtifactDocument,
+  ArtifactMessageTerms,
   ArtifactWrite,
   AssetWrite,
   Attachment,
@@ -1811,6 +1812,279 @@ export const useSetArtifactDocument = <TError = ErrorType<ErrorBody>,
         TContext
       > => {
       return useMutation(getSetArtifactDocumentMutationOptions(options), queryClient);
+    }
+
+export const getSendArtifactMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/message`
+}
+
+/**
+ * Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a comment to the chat that published an artifact
+ */
+export const sendArtifactMessage = async (id: string,
+    signedRequest: SignedRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactCommentWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactCommentWrite>(getSendArtifactMessageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signedRequest)
+  }
+);}
+
+
+
+
+
+export const getSendArtifactMessageMutationKey = () => ['sendArtifactMessage'] as const;
+
+export const getSendArtifactMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendArtifactMessage>>, TError,SendArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendArtifactMessage>>, TError,SendArtifactMessageMutationVariables, TContext> => {
+
+const mutationKey = getSendArtifactMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendArtifactMessage>>, SendArtifactMessageMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendArtifactMessage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendArtifactMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendArtifactMessage>>>
+    export type SendArtifactMessageMutationBody = SignedRequest
+    export type SendArtifactMessageMutationError = ErrorType<ErrorBody>
+    export type SendArtifactMessageMutationVariables = {id: string;data: SignedRequest}
+
+    /**
+ * Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+ * @summary Send a comment to the chat that published an artifact
+ */
+export const useSendArtifactMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendArtifactMessage>>, TError,SendArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendArtifactMessage>>,
+        TError,
+        SendArtifactMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendArtifactMessageMutationOptions(options), queryClient);
+    }
+
+export const getAnswerArtifactMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/message`
+}
+
+/**
+ * Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+ * @summary Take a waiting comment to deliver it, or say why it failed
+ */
+export const answerArtifactMessage = async (id: string,
+    answerMessageRequest: AnswerMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<ArtifactCommentWrite> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<ArtifactCommentWrite>(getAnswerArtifactMessageUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(answerMessageRequest)
+  }
+);}
+
+
+
+
+
+export const getAnswerArtifactMessageMutationKey = () => ['answerArtifactMessage'] as const;
+
+export const getAnswerArtifactMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerArtifactMessage>>, TError,AnswerArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerArtifactMessage>>, TError,AnswerArtifactMessageMutationVariables, TContext> => {
+
+const mutationKey = getAnswerArtifactMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerArtifactMessage>>, AnswerArtifactMessageMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  answerArtifactMessage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerArtifactMessageMutationResult = NonNullable<Awaited<ReturnType<typeof answerArtifactMessage>>>
+    export type AnswerArtifactMessageMutationBody = AnswerMessageRequest
+    export type AnswerArtifactMessageMutationError = ErrorType<ErrorBody>
+    export type AnswerArtifactMessageMutationVariables = {id: string;data: AnswerMessageRequest}
+
+    /**
+ * Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+ * @summary Take a waiting comment to deliver it, or say why it failed
+ */
+export const useAnswerArtifactMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerArtifactMessage>>, TError,AnswerArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerArtifactMessage>>,
+        TError,
+        AnswerArtifactMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerArtifactMessageMutationOptions(options), queryClient);
+    }
+
+export const getChallengeArtifactMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/artifacts/${encodeURIComponent(String(id))}/message/challenge`
+}
+
+/**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+ * @summary Ask for the signature that sending a comment to an artifact's chat needs
+ */
+export const challengeArtifactMessage = async (id: string,
+    artifactMessageTerms: ArtifactMessageTerms, options?: Parameters<typeof orvalFetch>[1]): Promise<PasskeyOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return orvalFetch<PasskeyOptions>(getChallengeArtifactMessageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(artifactMessageTerms)
+  }
+);}
+
+
+
+
+
+export const getChallengeArtifactMessageMutationKey = () => ['challengeArtifactMessage'] as const;
+
+export const getChallengeArtifactMessageMutationOptions = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeArtifactMessage>>, TError,ChallengeArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof challengeArtifactMessage>>, TError,ChallengeArtifactMessageMutationVariables, TContext> => {
+
+const mutationKey = getChallengeArtifactMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof challengeArtifactMessage>>, ChallengeArtifactMessageMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  challengeArtifactMessage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChallengeArtifactMessageMutationResult = NonNullable<Awaited<ReturnType<typeof challengeArtifactMessage>>>
+    export type ChallengeArtifactMessageMutationBody = ArtifactMessageTerms
+    export type ChallengeArtifactMessageMutationError = ErrorType<ErrorBody>
+    export type ChallengeArtifactMessageMutationVariables = {id: string;data: ArtifactMessageTerms}
+
+    /**
+ * Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+ * @summary Ask for the signature that sending a comment to an artifact's chat needs
+ */
+export const useChallengeArtifactMessage = <TError = ErrorType<ErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof challengeArtifactMessage>>, TError,ChallengeArtifactMessageMutationVariables, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof challengeArtifactMessage>>,
+        TError,
+        ChallengeArtifactMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChallengeArtifactMessageMutationOptions(options), queryClient);
     }
 
 export const getAddArtifactVersionUrl = (id: string,

@@ -353,6 +353,21 @@ RETURNING *;
 -- name: ListArtifactComments :many
 SELECT * FROM artifact_comments WHERE artifact_id = ? ORDER BY id;
 
+-- name: GetArtifactComment :one
+SELECT * FROM artifact_comments WHERE artifact_id = ? AND id = ?;
+
+-- name: ListArtifactMessages :many
+SELECT artifact_messages.*
+FROM artifact_messages JOIN artifact_comments ON artifact_comments.id = artifact_messages.comment_id
+WHERE artifact_comments.artifact_id = ?;
+
+-- name: SetArtifactMessage :exec
+INSERT OR REPLACE INTO artifact_messages (comment_id, machine, chat, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: AnswerArtifactMessage :exec
+UPDATE artifact_messages SET state = ?, reason = ? WHERE id = ?;
+
 -- name: ListArtifactDocuments :many
 SELECT * FROM artifact_documents
 WHERE artifact_id = sqlc.arg(artifact_id) AND (sqlc.arg(collection) = '' OR collection = sqlc.arg(collection))

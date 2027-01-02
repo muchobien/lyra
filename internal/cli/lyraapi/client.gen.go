@@ -270,10 +270,11 @@ type Artifact struct {
 
 // ArtifactComment defines model for ArtifactComment.
 type ArtifactComment struct {
-	Author    Actor     `json:"author"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
-	Id        int64     `json:"id"`
+	Author    Actor            `json:"author"`
+	Body      string           `json:"body"`
+	CreatedAt time.Time        `json:"created_at"`
+	Id        int64            `json:"id"`
+	Message   *ArtifactMessage `json:"message,omitempty"`
 
 	// Version Number of the version it is about.
 	Version int64 `json:"version"`
@@ -293,11 +294,12 @@ type ArtifactCommentRequest struct {
 
 // ArtifactCommentWrite defines model for ArtifactCommentWrite.
 type ArtifactCommentWrite struct {
-	Author    Actor     `json:"author"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
-	EventId   int64     `json:"event_id"`
-	Id        int64     `json:"id"`
+	Author    Actor            `json:"author"`
+	Body      string           `json:"body"`
+	CreatedAt time.Time        `json:"created_at"`
+	EventId   int64            `json:"event_id"`
+	Id        int64            `json:"id"`
+	Message   *ArtifactMessage `json:"message,omitempty"`
 
 	// Version Number of the version it is about.
 	Version int64 `json:"version"`
@@ -317,6 +319,36 @@ type ArtifactDocument struct {
 	Revision  int64     `json:"revision"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Writer    Actor     `json:"writer"`
+}
+
+// ArtifactMessage defines model for ArtifactMessage.
+type ArtifactMessage struct {
+	Chat      string    `json:"chat"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Id        int64     `json:"id"`
+	Machine   string    `json:"machine"`
+
+	// Reason Why it failed.
+	Reason string `json:"reason"`
+
+	// State waiting, sent, failed or expired
+	State string `json:"state"`
+}
+
+// ArtifactMessageTerms defines model for ArtifactMessageTerms.
+type ArtifactMessageTerms struct {
+	// Body Text of a new comment, in Markdown.
+	Body *string `json:"body,omitempty"`
+
+	// Chat The chat that published the latest version.
+	Chat string `json:"chat"`
+
+	// Comment A comment of the caller to send, instead of a new one.
+	Comment *int64 `json:"comment,omitempty"`
+
+	// Version Version the new comment is about; needed with body.
+	Version *int64 `json:"version,omitempty"`
 }
 
 // ArtifactVersion defines model for ArtifactVersion.
@@ -2359,6 +2391,15 @@ type UpdateArtifactDocumentJSONRequestBody = DocumentRequest
 // SetArtifactDocumentJSONRequestBody defines body for SetArtifactDocument for application/json ContentType.
 type SetArtifactDocumentJSONRequestBody = DocumentRequest
 
+// SendArtifactMessageJSONRequestBody defines body for SendArtifactMessage for application/json ContentType.
+type SendArtifactMessageJSONRequestBody = SignedRequest
+
+// AnswerArtifactMessageJSONRequestBody defines body for AnswerArtifactMessage for application/json ContentType.
+type AnswerArtifactMessageJSONRequestBody = AnswerMessageRequest
+
+// ChallengeArtifactMessageJSONRequestBody defines body for ChallengeArtifactMessage for application/json ContentType.
+type ChallengeArtifactMessageJSONRequestBody = ArtifactMessageTerms
+
 // CreateKeyJSONRequestBody defines body for CreateKey for application/json ContentType.
 type CreateKeyJSONRequestBody = CreateKeyRequest
 
@@ -2740,6 +2781,60 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
 	SetArtifactDocument(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendArtifactMessageWithBody Send a comment to the chat that published an artifact
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+	SendArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendArtifactMessage Send a comment to the chat that published an artifact
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+	SendArtifactMessage(ctx context.Context, id string, body SendArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerArtifactMessageWithBody Take a waiting comment to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+	AnswerArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerArtifactMessage Take a waiting comment to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+	AnswerArtifactMessage(ctx context.Context, id string, body AnswerArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeArtifactMessageWithBody Ask for the signature that sending a comment to an artifact's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+	ChallengeArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChallengeArtifactMessage Ask for the signature that sending a comment to an artifact's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+	ChallengeArtifactMessage(ctx context.Context, id string, body ChallengeArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddArtifactVersionWithBody Publish a new version of an artifact
 	//
@@ -4558,6 +4653,120 @@ func (c *Client) SetArtifactDocumentWithBody(ctx context.Context, id string, col
 // Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
 func (c *Client) SetArtifactDocument(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetArtifactDocumentRequest(c.Server, id, collection, document, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendArtifactMessageWithBody Send a comment to the chat that published an artifact
+//
+// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+func (c *Client) SendArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendArtifactMessageRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendArtifactMessage Send a comment to the chat that published an artifact
+//
+// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+func (c *Client) SendArtifactMessage(ctx context.Context, id string, body SendArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendArtifactMessageRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerArtifactMessageWithBody Take a waiting comment to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+func (c *Client) AnswerArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerArtifactMessageRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerArtifactMessage Take a waiting comment to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+func (c *Client) AnswerArtifactMessage(ctx context.Context, id string, body AnswerArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerArtifactMessageRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeArtifactMessageWithBody Ask for the signature that sending a comment to an artifact's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+func (c *Client) ChallengeArtifactMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeArtifactMessageRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChallengeArtifactMessage Ask for the signature that sending a comment to an artifact's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+func (c *Client) ChallengeArtifactMessage(ctx context.Context, id string, body ChallengeArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChallengeArtifactMessageRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8625,6 +8834,147 @@ func NewSetArtifactDocumentRequestWithBody(server string, id string, collection 
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendArtifactMessageRequest calls the generic SendArtifactMessage builder with application/json body
+func NewSendArtifactMessageRequest(server string, id string, body SendArtifactMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendArtifactMessageRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSendArtifactMessageRequestWithBody constructs an http.Request for the SendArtifactMessage method, with any body, and a specified content type
+func NewSendArtifactMessageRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAnswerArtifactMessageRequest calls the generic AnswerArtifactMessage builder with application/json body
+func NewAnswerArtifactMessageRequest(server string, id string, body AnswerArtifactMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerArtifactMessageRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAnswerArtifactMessageRequestWithBody constructs an http.Request for the AnswerArtifactMessage method, with any body, and a specified content type
+func NewAnswerArtifactMessageRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/message"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChallengeArtifactMessageRequest calls the generic ChallengeArtifactMessage builder with application/json body
+func NewChallengeArtifactMessageRequest(server string, id string, body ChallengeArtifactMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChallengeArtifactMessageRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewChallengeArtifactMessageRequestWithBody constructs an http.Request for the ChallengeArtifactMessage method, with any body, and a specified content type
+func NewChallengeArtifactMessageRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/artifacts/" + pathParam0 + "/message/challenge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -16101,6 +16451,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/artifacts/{id}/documents/{collection}/{document} (the `SetArtifactDocument` operationId).
 	SetArtifactDocumentWithResponse(ctx context.Context, id string, collection string, document string, body SetArtifactDocumentJSONRequestBody, reqEditors ...RequestEditorFn) (*SetArtifactDocumentResponse, error)
 
+	// SendArtifactMessageWithBodyWithResponse Send a comment to the chat that published an artifact
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+	SendArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendArtifactMessageResponse, error)
+
+	// SendArtifactMessageWithResponse Send a comment to the chat that published an artifact
+	//
+	// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+	SendArtifactMessageWithResponse(ctx context.Context, id string, body SendArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendArtifactMessageResponse, error)
+
+	// AnswerArtifactMessageWithBodyWithResponse Take a waiting comment to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+	AnswerArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerArtifactMessageResponse, error)
+
+	// AnswerArtifactMessageWithResponse Take a waiting comment to deliver it, or say why it failed
+	//
+	// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+	AnswerArtifactMessageWithResponse(ctx context.Context, id string, body AnswerArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerArtifactMessageResponse, error)
+
+	// ChallengeArtifactMessageWithBodyWithResponse Ask for the signature that sending a comment to an artifact's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+	ChallengeArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeArtifactMessageResponse, error)
+
+	// ChallengeArtifactMessageWithResponse Ask for the signature that sending a comment to an artifact's chat needs
+	//
+	// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+	ChallengeArtifactMessageWithResponse(ctx context.Context, id string, body ChallengeArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeArtifactMessageResponse, error)
+
 	// AddArtifactVersionWithBodyWithResponse Publish a new version of an artifact
 	//
 	// Scope: write. Takes the same request body as publishing an artifact.
@@ -18507,6 +18911,150 @@ func (r SetArtifactDocumentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetArtifactDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendArtifactMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ArtifactCommentWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendArtifactMessageResponse) GetJSON201() *ArtifactCommentWrite {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendArtifactMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendArtifactMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendArtifactMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendArtifactMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendArtifactMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerArtifactMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactCommentWrite
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerArtifactMessageResponse) GetJSON200() *ArtifactCommentWrite {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AnswerArtifactMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerArtifactMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerArtifactMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerArtifactMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerArtifactMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChallengeArtifactMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PasskeyOptions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *ErrorBody
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChallengeArtifactMessageResponse) GetJSON200() *PasskeyOptions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChallengeArtifactMessageResponse) GetJSONDefault() *ErrorBody {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChallengeArtifactMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChallengeArtifactMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChallengeArtifactMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChallengeArtifactMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25200,6 +25748,96 @@ func (c *ClientWithResponses) SetArtifactDocumentWithResponse(ctx context.Contex
 	return ParseSetArtifactDocumentResponse(rsp)
 }
 
+// SendArtifactMessageWithBodyWithResponse Send a comment to the chat that published an artifact
+//
+// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+func (c *ClientWithResponses) SendArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendArtifactMessageResponse, error) {
+	rsp, err := c.SendArtifactMessageWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendArtifactMessageResponse(rsp)
+}
+
+// SendArtifactMessageWithResponse Send a comment to the chat that published an artifact
+//
+// Scope: write, with the signature of one of the caller's passkeys. Saves a new comment and sends it, or sends an earlier one again. The chat's machine delivers it; after 10 minutes it expires.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/message (the `SendArtifactMessage` operationId).
+func (c *ClientWithResponses) SendArtifactMessageWithResponse(ctx context.Context, id string, body SendArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendArtifactMessageResponse, error) {
+	rsp, err := c.SendArtifactMessage(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendArtifactMessageResponse(rsp)
+}
+
+// AnswerArtifactMessageWithBodyWithResponse Take a waiting comment to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+func (c *ClientWithResponses) AnswerArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerArtifactMessageResponse, error) {
+	rsp, err := c.AnswerArtifactMessageWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerArtifactMessageResponse(rsp)
+}
+
+// AnswerArtifactMessageWithResponse Take a waiting comment to deliver it, or say why it failed
+//
+// Scope: write, from the chat's machine. A comment can be taken once, and is sent from then on. With reason, a taken one is marked as failed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{id}/message (the `AnswerArtifactMessage` operationId).
+func (c *ClientWithResponses) AnswerArtifactMessageWithResponse(ctx context.Context, id string, body AnswerArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerArtifactMessageResponse, error) {
+	rsp, err := c.AnswerArtifactMessage(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerArtifactMessageResponse(rsp)
+}
+
+// ChallengeArtifactMessageWithBodyWithResponse Ask for the signature that sending a comment to an artifact's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+func (c *ClientWithResponses) ChallengeArtifactMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChallengeArtifactMessageResponse, error) {
+	rsp, err := c.ChallengeArtifactMessageWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeArtifactMessageResponse(rsp)
+}
+
+// ChallengeArtifactMessageWithResponse Ask for the signature that sending a comment to an artifact's chat needs
+//
+// Scope: write. Returns the options for navigator.credentials.get. The signature is good once, within 5 minutes, for this artifact, chat and comment. Returns 409 when the latest version was published by no chat or by another one, the comment isn't the caller's, or another one is waiting.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{id}/message/challenge (the `ChallengeArtifactMessage` operationId).
+func (c *ClientWithResponses) ChallengeArtifactMessageWithResponse(ctx context.Context, id string, body ChallengeArtifactMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ChallengeArtifactMessageResponse, error) {
+	rsp, err := c.ChallengeArtifactMessage(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChallengeArtifactMessageResponse(rsp)
+}
+
 // AddArtifactVersionWithBodyWithResponse Publish a new version of an artifact
 //
 // Scope: write. Takes the same request body as publishing an artifact.
@@ -28407,6 +29045,105 @@ func ParseSetArtifactDocumentResponse(rsp *http.Response) (*SetArtifactDocumentR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ArtifactDocument
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendArtifactMessageResponse parses an HTTP response from a SendArtifactMessageWithResponse call
+func ParseSendArtifactMessageResponse(rsp *http.Response) (*SendArtifactMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendArtifactMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ArtifactCommentWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerArtifactMessageResponse parses an HTTP response from a AnswerArtifactMessageWithResponse call
+func ParseAnswerArtifactMessageResponse(rsp *http.Response) (*AnswerArtifactMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerArtifactMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactCommentWrite
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChallengeArtifactMessageResponse parses an HTTP response from a ChallengeArtifactMessageWithResponse call
+func ParseChallengeArtifactMessageResponse(rsp *http.Response) (*ChallengeArtifactMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChallengeArtifactMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PasskeyOptions
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

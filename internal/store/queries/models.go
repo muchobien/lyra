@@ -62,6 +62,17 @@ type ArtifactFile struct {
 	Sha256    string `json:"sha256"`
 }
 
+type ArtifactMessage struct {
+	ID        int64     `json:"id"`
+	CommentID int64     `json:"comment_id"`
+	Machine   string    `json:"machine"`
+	Chat      string    `json:"chat"`
+	State     string    `json:"state"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 type ArtifactVersion struct {
 	ID         string    `json:"id"`
 	ArtifactID string    `json:"artifact_id"`

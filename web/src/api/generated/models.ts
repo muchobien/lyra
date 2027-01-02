@@ -133,11 +133,25 @@ export interface EditArtifactRequest {
   title?: string | null;
 }
 
+export interface ArtifactMessage {
+  chat: string;
+  created_at: string;
+  expires_at: string;
+  id: number;
+  machine: string;
+  /** Why it failed. */
+  reason: string;
+  /** waiting, sent, failed or expired */
+  state: string;
+}
+
 export interface ArtifactComment {
   author: Actor;
   body: string;
   created_at: string;
   id: number;
+  /** Set once it was sent to the artifact's chat. */
+  message?: ArtifactMessage;
   /** Number of the version it is about. */
   version: number;
   /** Tells versions apart when a deleted one's number is used again. */
@@ -163,6 +177,8 @@ export interface ArtifactCommentWrite {
   created_at: string;
   event_id: number;
   id: number;
+  /** Set once it was sent to the artifact's chat. */
+  message?: ArtifactMessage;
   /** Number of the version it is about. */
   version: number;
   /** Tells versions apart when a deleted one's number is used again. */
@@ -197,6 +213,46 @@ export interface DocumentRequest {
      * @nullable
      */
   revision?: number | null;
+}
+
+export interface SignedRequest {
+  /** The signature of a passkey, as the browser's JSON. */
+  credential: unknown;
+}
+
+export interface AnswerMessageRequest {
+  /** @minimum 1 */
+  id: number;
+  /** Why it couldn't be sent; at most 1 KiB. */
+  reason?: string;
+}
+
+export interface ArtifactMessageTerms {
+  /**
+     * Text of a new comment, in Markdown.
+     * @maxLength 10000
+     */
+  body?: string;
+  /**
+     * The chat that published the latest version.
+     * @minLength 1
+     */
+  chat: string;
+  /**
+     * A comment of the caller to send, instead of a new one.
+     * @minimum 1
+     */
+  comment?: number;
+  /**
+     * Version the new comment is about; needed with body.
+     * @minimum 1
+     */
+  version?: number;
+}
+
+export interface PasskeyOptions {
+  /** In the form PublicKeyCredential.parse…OptionsFromJSON reads. */
+  public_key: unknown;
 }
 
 export interface Event {
@@ -377,19 +433,9 @@ export interface ChallengePasskeyRequest {
   remove?: number;
 }
 
-export interface PasskeyOptions {
-  /** In the form PublicKeyCredential.parse…OptionsFromJSON reads. */
-  public_key: unknown;
-}
-
 export interface BeginPasskeyRequest {
   /** The signature of an existing passkey. */
   credential?: unknown;
-}
-
-export interface SignedRequest {
-  /** The signature of a passkey, as the browser's JSON. */
-  credential: unknown;
 }
 
 export interface PushDevice {
@@ -897,13 +943,6 @@ export interface CommentWrite {
   path?: string;
   review_id?: number;
   side?: string;
-}
-
-export interface AnswerMessageRequest {
-  /** @minimum 1 */
-  id: number;
-  /** Why it couldn't be sent; at most 1 KiB. */
-  reason?: string;
 }
 
 /**

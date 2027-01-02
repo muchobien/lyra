@@ -30,8 +30,9 @@ lyra token create --name claude --scope write --repo 'krosf/*' --expires 720h
 ## Passkeys
 
 A browser and an agent that share a login look the same to Lyra. A passkey tells them apart:
-[starting an issue on a machine](pull-requests.md#starting-an-issue-on-a-machine) needs its
-signature, made with a face, a fingerprint or the device's PIN. Nothing else asks for one.
+[starting an issue on a machine](pull-requests.md#starting-an-issue-on-a-machine) and sending a
+message, a review or [an artifact's comment](artifacts.md#sending-a-comment-to-its-chat) to a chat
+need its signature, made with a face, a fingerprint or the device's PIN.
 
 Add them in **Settings**, then **Passkeys**. They belong to the login.
 
