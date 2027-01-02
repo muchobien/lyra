@@ -155,7 +155,11 @@ published the latest version, also when it's about an older one:
   agents can't be sent.
 - **When it's refused (HTTP 409):** the latest version has no recorded chat or machine, another chat published
   since the page was read, or another comment on the artifact is still waiting.
-- **Delivery:** the chat's machine takes it once. One that isn't taken within 10 minutes expires.
+- **Delivery:** `lyra machine watch` on the chat's machine takes it once and sends it, also when the chat had
+  finished. One that isn't taken within 10 minutes expires. When the chat can't continue, the comment stays with
+  the reason, and no other chat starts.
+- **What the agent may do:** publish a new version of that artifact and reply with a comment. The message tells it
+  to ask the user in the chat about anything else.
 
 The comment's `message` says where it went and its state: `waiting`, `sent`, `failed` with the `reason`, or
 `expired`. Only the last time it was sent is kept.

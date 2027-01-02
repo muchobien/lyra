@@ -75,8 +75,10 @@ type watchedEvent struct {
 	Item   int64         `json:"item"`
 	Actor  lyraapi.Actor `json:"actor"`
 	Data   struct {
-		State string `json:"state"`
-		SHA   string `json:"sha"`
+		State    string `json:"state"`
+		SHA      string `json:"sha"`
+		Artifact string `json:"artifact"`
+		Title    string `json:"title"`
 	} `json:"data"`
 }
 
@@ -96,12 +98,7 @@ func (app *app) machineCommand(version string) *cobra.Command {
 	return machine
 }
 
-func (app *app) machineWatchCommand(version string) *cobra.Command {
-	interval := 5 * time.Minute
-	watch := &cobra.Command{
-		Use:   "watch",
-		Short: "Start the issues assigned to this machine as Orca chats, until stopped",
-		Long: `Watch the open issues of one repository that are assigned to this machine, and work on them as
+const watchHelp = `Watch the open issues of one repository that are assigned to this machine, and work on them as
 chats in this machine's Orca (https://www.onorca.dev). Run one per machine, as a service.
 
 It needs "machine" and a "watch" object in ~/.config/lyra/config.json:
@@ -156,13 +153,24 @@ sends more. A person can also send one of its reviews to that chat, with their p
 can't continue, a new Claude chat gets it, in the branch's worktree or a new one, review-<number>.
 From then on, the new chat gets the notices too.
 
+A person can also send a comment on an artifact, with their passkey, to the chat on this machine that
+published its latest version. That chat is told that it may publish a new version and reply with a
+comment. If it can't continue, the comment shows why, and no other chat starts.
+
 "autostart" decides where a chat starts, not what it can reach on this machine. The chats have
 the permissions Orca gives them.
 
 The chats it started and its last check are in $XDG_STATE_HOME/lyra/machine-watch.json
 (~/.local/state/lyra/machine-watch.json). It prints nothing on stdout, and one line on stderr
-for each issue and each new problem.`,
-		Args: ExactArgs(0),
+for each issue and each new problem.`
+
+func (app *app) machineWatchCommand(version string) *cobra.Command {
+	interval := 5 * time.Minute
+	watch := &cobra.Command{
+		Use:   "watch",
+		Short: "Start the issues assigned to this machine as Orca chats, until stopped",
+		Long:  watchHelp,
+		Args:  ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if interval < time.Second || interval > longestClaimCheck {
 				return UsageError{errors.New("--interval must be from 1s to 10m")}
@@ -280,7 +288,11 @@ func (watcher *machineWatcher) run(ctx context.Context, interval time.Duration) 
 		case <-ticker.C:
 		case event := <-pulls:
 			if err := watcher.notify(ctx, event); err != nil {
-				watcher.log.Printf("%s#%d: its chat wasn't told: %v", event.Repo, event.Item, err)
+				name := fmt.Sprintf("%s#%d", event.Repo, event.Item)
+				if event.Data.Artifact != "" {
+					name = "artifact " + event.Data.Artifact
+				}
+				watcher.log.Printf("%s: its chat wasn't told: %v", name, err)
 			}
 			watcher.state.Event, due = event.ID, event.Action == "pr.opened"
 		case err := <-streams:
@@ -307,6 +319,7 @@ func (watcher *machineWatcher) follow(
 		params := lyraapi.StreamEventsParams{
 			Action: &[]string{
 				"issue.*", "pr.opened", "pr.review", "pr.checks", "pr.conflicted", "pr.message_requested",
+				"artifact.message_requested",
 			},
 		}
 		if last != 0 {
@@ -318,7 +331,7 @@ func (watcher *machineWatcher) follow(
 				return false, err
 			}
 			last = event.ID
-			if strings.HasPrefix(event.Action, "pr.") {
+			if !strings.HasPrefix(event.Action, "issue.") {
 				select {
 				case pulls <- event:
 				case <-ctx.Done():
@@ -594,6 +607,9 @@ func (watcher *machineWatcher) renew(ctx context.Context, number int64, chat, st
 }
 
 func (watcher *machineWatcher) notify(ctx context.Context, event watchedEvent) error {
+	if event.Action == "artifact.message_requested" {
+		return watcher.deliverComment(ctx, event.Data.Artifact, event.Data.Title)
+	}
 	if event.Action == "pr.opened" ||
 		event.Action == "pr.review" && event.Data.State == "approved" ||
 		event.Action == "pr.checks" && event.Data.State != "failure" {
@@ -729,6 +745,43 @@ This chat has its own new worktree. Fetch origin and work on a detached checkout
 	watcher.log.Printf("%s#%d: sent a review to a new chat", name, pull.Number)
 	watcher.state.Chats[key] = chat
 	return watcher.save()
+}
+
+func (watcher *machineWatcher) deliverComment(ctx context.Context, id, title string) error {
+	comments, _, err := decode[[]lyraapi.ArtifactComment](watcher.client.api.ListArtifactComments(ctx, id))
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(comments, func(comment lyraapi.ArtifactComment) bool {
+		message := comment.Message
+		return message != nil && message.State == "waiting" && message.Machine == watcher.client.machine
+	})
+	if index < 0 {
+		return nil
+	}
+	comment := comments[index]
+	taken := lyraapi.AnswerMessageRequest{Id: comment.Message.Id}
+	if _, err := read(watcher.client.api.AnswerArtifactMessage(ctx, id, taken)); err != nil {
+		return err
+	}
+	text := fmt.Sprintf(`The user sent you this comment from Lyra and confirmed it with their passkey.
+It is about version %[1]d of your artifact "%[2]s" (%[3]s):
+
+%[4]s
+
+You may publish a new version of that artifact, as you did before but with its id, and reply on its page:
+  lyra artifact publish <path> --id %[3]s --note "<what changed>"
+  lyra artifact comment %[3]s --body-file <file>
+The comment approves nothing else. If it needs other changes or a decision, ask with the AskUserQuestion
+tool; the user answers in this chat.`, comment.Version, printable(title), id, printable(comment.Body))
+	if err := sendToChat(ctx, comment.Message.Chat, text); err != nil {
+		reason := truncate(redact(err.Error()))
+		failed := lyraapi.AnswerMessageRequest{Id: comment.Message.Id, Reason: &reason}
+		_, answerErr := read(watcher.client.api.AnswerArtifactMessage(ctx, id, failed))
+		return errors.Join(err, answerErr)
+	}
+	watcher.log.Printf("artifact %s: sent a comment to its chat", id)
+	return nil
 }
 
 func branchWorktree(ctx context.Context, folder, branch string) (string, error) {
